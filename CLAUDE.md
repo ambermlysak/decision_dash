@@ -54,7 +54,7 @@ These decisions are settled (rationale in `DESIGN.md`). Do not relitigate them
 silently; flag if a task conflicts.
 
 1. **Surfaces:** four tabs — **Today** (regime line · action queue · levels watch
-   · Radar · session-brief stack + timeline · calendar · your-movers · sector heat strip),
+   · Radar · session-brief stack + timeline (06:00 → 07:15 → 11:30 → 13:15) · calendar · your-movers · sector heat strip),
    **Names**, **Options**, **Diversify** — plus the per-ticker page (hero decision
    block + 4 collapsed evidence groups: Technicals / Positioning / Street & story
    / Record). No Midday tab, no momentum scanner, no IPO calendar, no market-wide
@@ -309,6 +309,47 @@ least once:
   by a later write. Making the Worker merge instead of replace is a trading_dash
   task. Phase 8's frontend answer is a per-slot bank in `localStorage`
   (`dd:brief-slots`) — see the session-brief rules below.
+- **`/api/daily` now carries FOUR slots — `postOpen{}` is the fourth** (trading_dash
+  `345f9c3`, 2026-11-13; probed live 2026-11-16). Per trading_dash's docs the four
+  are four independent KV keys merged at read (`daily:snapshot` · `daily:postopen`
+  · `daily:midday` · `daily:eod`), each written by one job, a sibling cleared only
+  on a PT-date rollover. `postOpen` is **`daily:postopen`, schema 1**, written
+  07:15 PT with a 07:30 PT retry: a SECOND reading of the morning that reads the
+  06:00 record and never writes it. Shape: `schema · body · ts · dataAsOf ·
+  complete · baseline ('06:00'|'none') · ptDate · reason · inputs{baselineParts[],
+  missingSources[], indexSymbols, sectorSymbols, watchlistNames, movers, atLevel,
+  termSpread, scheduledReleasesToday, stopReason} · _instr{phase, …}`.
+  - **`ts` is ALWAYS the real write time** — no `ts: 0` sentinel; the Worker's
+    dedup carries a content term (`complete === true && ptDate === today`), so a
+    refusal is both servable and retryable. **`dataAsOf` is the freshest CASH-index
+    `regularMarketTime`**, not the run time; individual names may be older.
+  - **FIVE `_instr.phase` outcomes, each written with a fixed `complete`:**
+    `complete` (true) · `degraded` (false — a down source named in
+    `inputs.missingSources` and in the body; the narrative stands) · `refused`
+    (false — `market-snapshot-unavailable` or `snapshot-predates-open`, fired
+    BEFORE the Claude call) · `generation-failed` (false — `no-narrative`) ·
+    `truncated` (false — `answer-truncated`).
+  - **EVERY phase carries a `body`, and for three of them it is NOT a narrative.**
+    `refused` / `generation-failed` / `truncated` store the Worker's own fixed
+    statement of why there is no reading. **A truncated answer is DISCARDED, not
+    stored** (`stopReason === 'max_tokens'`, read in `generatePostOpenRead`), so
+    there is no cut-off paragraph to render — the task prompt for phase 17 assumed
+    there was; the Worker code is authoritative. On a refusal fired before the
+    counts (refusals 1 and 2) `inputs` carries only `baselineParts` +
+    `missingSources`; every count is field-absent there, not null.
+  - **THE KEY IS THE DISCRIMINATOR.** `handleDailyGet` emits `postOpen: postOpen ||
+    null` on its SNAPSHOT envelope, so on a Worker at or after `345f9c3` the key is
+    always present there; `null` means KV served nothing (no write, or a KV read
+    failure — the Worker serves `null` for both). That envelope always carries
+    `midday` too, on older Workers as well, which is how it is recognised. The
+    no-snapshot FALLBACK envelope (`{loading, ts, _meta}`) carries no slot keys on
+    ANY Worker, so there the absence proves nothing. `marketLevels` (on the 06:00
+    record, same commit) also proves the deploy, but it sits on a different record;
+    the key presence is the direct test.
+  - `_instr` on a normal morning **shares the invocation** with morning-rows'
+    sweep, so its `capCost` is a per-job measurement only when `invocationCapCost
+    === capCost`; the card flags the shared case. Measured live 2026-11-16 07:16
+    PT: `capCost 12`, `invocationCapCost 12` — that firing ran alone.
 - **The verdict store now serves ONE record shape — the Worker normalises at
   the READ boundary** (Worker deploy confirmed live 2026-08-20). Records read
   `{rating, confidence, recommendation, drivers[]|null, summary, ts, schemaEra,
@@ -969,6 +1010,55 @@ least once:
   times; printing the reader's local clock beside a slot labelled "11:30" reads
   as the job running hours late.
 
+- **THE 07:15 POST-OPEN READ IS THE FOURTH SLOT, rendered between the 06:00 card
+  and the 11:30 one** (phase 17). It follows every rule above and adds no
+  mechanism: own card, own as-of in PT, the trading day from
+  `ptPartsOf(queueNow()).iso`, the same `dd:brief-slots` bank under the same
+  rules. Its state function is `poBriefState()` (every new name is `poBrief*` /
+  `PO_BRIEF_*`), called from `briefSlotStates()` for the slot flagged `custom`;
+  the other three slots' path is untouched and their cards were measured
+  byte-identical to the previous commit's (`outerHTML` 1008 / 567 / 516 chars).
+  - **Labelled 07:15 even when the 07:30 retry wrote it**; the card's `written`
+    time is the real `ts`. **Both times render on the face**: `written <ts>` and
+    `prices as of <dataAsOf> (freshest index quote)` — on a non-narrative card,
+    `quote snapshot as of`, because that card shows no prices.
+  - **The day is the record's own `ptDate` CROSS-CHECKED against its `ts`.** Agree
+    and equal today → card; agree on another date → `other-day` on the timeline,
+    never a card; disagree (or either unusable) → `undated`, shown with the
+    mismatch named on the face.
+  - **Schema gate first: `schema !== 1` → `unknown-schema`**, timeline only, and no
+    field beyond `schema` is read. An off-schema record is never banked.
+  - **Rendering reads `_instr.phase` AND `complete` together.** A record whose two
+    flags disagree with the pairing the Worker writes renders `inconsistent`,
+    naming both, neither preferred. `complete` / `degraded` render as narrative
+    cards (degraded naming `missingSources` on the face); `refused` /
+    `generation-failed` / `truncated` render as a dim `.po-finding` card — the
+    Worker's reason code and its own statement verbatim, under distinct heads
+    (*Worker declined* / *Generation failed* / *Truncated … discarded*). A refusal
+    is BANKED like any dated record: newest `ts` wins, so the 07:30 retry replaces
+    a 07:15 refusal.
+  - **`baseline` and `complete` are independent.** `baseline: 'none'` renders *no
+    06:00 baseline today* even on a complete record; `baselineParts: ['prose']`
+    renders *compared against the 06:00 prose only — numeric levels not banked*;
+    `['levels']` alone is named too (the Worker documents it as a real state).
+  - **The absence states, on the queue clock:** before 07:15 → `pending`;
+    07:15–07:35 → `pending` (inside the firing window); after 07:35 →
+    `not-written` when the key proves the Worker has the slot, `absent-unproven`
+    on the no-snapshot fallback envelope (names both causes). `field-absent` (the
+    snapshot envelope lacks the key — an older Worker) outranks the clock, since it
+    is proven. Weekends/closures → `no-session`.
+  - **`inputs` render in the expander, verbatim by field name**, with absent
+    (`not published`), `null` (`null — not measured`) and `0` as three different
+    renders. **The slot is not fed to `buildQueue()`.**
+  - **`?clock=` moves the derivation, not the payload** — at a test clock of 07:10
+    the live 07:16 record still renders as a card. Same as every other slot; a
+    record dated after the test clock is not guarded against.
+- **A `*/15` INSIDE A BLOCK COMMENT CLOSES IT** (phase 17). Writing the Worker's
+  cron expression into a `/* … */` comment ended the comment at `*/` and broke the
+  whole script block — every surface on the page, not just the brief. Spell cron
+  expressions out in prose inside comments, and syntax-check the extracted
+  `<script>` (`node --check`) before loading the page.
+
 ## Render-scope facts (2026-08-20)
 
 - **`index.html` is ONE `<script>` block (lines ~778–4720), so every render helper
@@ -1109,6 +1199,7 @@ Status is never conveyed by color alone.
 | 14 | **Print vs tape** — `GET /api/printtape?date=` in the shared sweep (two ET dates, no polling); a `print-tape` card kind above the level cards for every `divergent: true` record inside its pre-open window, demoting to a **Rest** group once the open passes; a *Print vs tape* hero vline under Catalyst rendering all three answers; the scan-failure banner and a day-state clause on the queue footnote | this commit |
 | 15 | **Print-vs-tape schema 2 + the NYSE calendar** — a strict schema gate rendering an off-schema record as a stated fact in its own uncapped **Not read** group; the tape rendered as the PAIR of windows it now is, both readings with their own PT quote times and the verdict's window named in words; `consensusSource` / `consensusBankedTs` on the footer with the quarter-roll caveat on a live pass; `GET /api/calendar/holidays` replacing every weekday walk on the page (phase, deadlines, print-tape dates, the brief's no-session state) with a named weekday fallback; and a carry-over clause on the queue footnote derived from the prior date's own envelope | this commit |
 | 16 | **Print-vs-tape schema 3 — stages, the release-read revenue source, and an honest banner** — `PT_SCHEMA` 3 with 1 and 2 both on the mismatch path; queue membership moved from `divergent === true` onto `stage`, so a `candidate` (gate 1 fired, revenue half open) cards beside a `divergent` with its own amber chip; the ticker vline renders all FIVE stages by name with the record's own `stageReason`; the revenue line names its source (`release via Claude` / `yahoo`) with that source's as-of and renders a `revenueConflict` as BOTH figures plus the delta in amber rather than picking one; guidance separated into *not asked* (below gate 1) vs *release read pending* (in scope, not landed); and the scan-failure banner reconciled against the records so a day whose passes failed but whose records were written later reads as an info line, not a warning | this commit |
+| 17 | **The 07:15 post-open read** — `postOpen{}` from `/api/daily` (trading_dash `345f9c3`) as the fourth brief slot, 06:00 → 07:15 → 11:30 → 13:15: schema gate, ptDate×ts cross-check, five `_instr.phase` outcomes rendered from phase AND `complete` (narrative card / dim finding card / `inconsistent`), write time and prices as-of both on the face, baseline notes, `inputs` verbatim in the expander, the key-presence discriminator splitting `not-written` / `field-absent` / `absent-unproven`, and the existing bank; the other three cards unchanged | this commit |
 | 12 | **Ticker Earnings block** — `/api/earnings` rendered in four parts (header + facts + model read + provenance) in place of a `JSON.stringify(...).slice(0,240)` fallthrough that was the only branch that ever ran; the payload shape recorded in this file so it is never rediscovered by spending; `#build-tag` wired to `DD_BUILD` | this commit |
 
 Doc-sync commits: `557329e` (phase-1 payload facts), `e626a64` (phase-5 payload

@@ -308,6 +308,17 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
 }
 .brief .full { display: none; font-size: 12.5px; color: var(--ink-1); line-height: 1.65; margin-top: 9px; }
 .brief.open .full { display: block; }
+/* 07:15 post-open read. A refusal-family record is a FINDING: dim and neutral,
+ * by ink tier and never by opacity (phase 9). */
+.brief.po-finding { background: var(--bg-0); }
+.brief .po-flags { display: flex; flex-direction: column; gap: 3px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin: 2px 0 8px; }
+.brief .po-flags .amb { color: var(--amber); }
+.brief .po-flags .dim { color: var(--ink-3); }
+.brief .po-state { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.brief .po-stmt { font-size: 12px; color: var(--ink-3); line-height: 1.55; }
+.brief .po-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 3px 14px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 9px; }
+.brief .po-inputs b { color: var(--ink-0); font-weight: 500; }
+.brief .po-inputs .dim { color: var(--ink-3); }
 .tl { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
 .tl .t { display: flex; gap: 10px; font-size: 11.5px; color: var(--ink-2); align-items: baseline; }
 .tl .t .tm { font-family: var(--mono); font-size: 10px; color: var(--ink-3); min-width: 46px; }
@@ -969,7 +980,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'ptschema3-stages-1';
+const DD_BUILD = 'postopen-slot-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1715,8 +1726,9 @@ function isoDayDiff(fromIso, toIso) {
 
 /* THE SESSION BRIEF IS A STACK, NOT A CARD.
  *
- * The Worker writes THREE narrative records into ONE per-PT-date `/daily`
- * payload — the 06:00 open (top-level `headline` + `open{}`), the 11:30 midday
+ * The Worker writes FOUR narrative records into ONE per-PT-date `/daily`
+ * payload — the 06:00 open (top-level `headline` + `open{}`), the 07:15
+ * post-open read (`postOpen{}`, trading_dash 345f9c3), the 11:30 midday
  * pulse (`midday{}`) and the 13:15 close recap (`eod{}`). They live under
  * separate keys, so a later job never overwrites an earlier one and all three
  * persist to the rollover. Phases 2–7 read only the morning record, so the
@@ -1741,6 +1753,18 @@ const BRIEF_SLOTS = [
       body: d.open?.body || '',
       ts: d.ts, complete: undefined, instr: d._instr, loading: d.loading === true,
     }),
+  },
+  /* THE 07:15 POST-OPEN READ (trading_dash 345f9c3, `daily:postopen`). A SECOND
+   * reading of the morning, not a replacement — the 06:00 card stays above it and
+   * the comparison is the point. Its shape and its refusals differ enough from
+   * the other three (schema gate, ptDate×ts cross-check, five `_instr.phase`
+   * outcomes, a key-presence discriminator) that it has its own state function,
+   * `poBriefState()`; it still feeds the SAME stack, timeline and bank. Labelled
+   * 07:15 even when the 07:30 retry wrote it — the card's as-of carries the real
+   * write time. */
+  {
+    key: 'postOpen', label: 'Post-open read', cron: '07:15', dueMin: 7 * 60 + 15,
+    custom: true, pick: () => ({}),
   },
   {
     key: 'midday', label: 'Midday pulse', cron: '11:30', dueMin: 11 * 60 + 30,
@@ -1856,6 +1880,11 @@ function briefSlotStates(d) {
   let banked = false;
 
   const out = BRIEF_SLOTS.map(s => {
+    if (s.custom) {
+      const po = poBriefState(s, d, now, bank, dayStatus);
+      if (po.bankedNow) banked = true;
+      return po;
+    }
     const r = s.pick(d) || {};
     const hasContent = Boolean(r.headline || r.body);
     /* The slot's own PT date, from its own timestamp. `/daily` has a 24h TTL, so
@@ -1909,7 +1938,7 @@ function renderBrief() {
    * is its own dishonesty — but it says on its face that its day is unconfirmed. */
   const shown = slots.filter(s => s.st === 'today' || s.st === 'held' || s.st === 'undated');
   el.innerHTML = (shown.length
-    ? `<div class="brief-stack">${shown.map(briefCard).join('')}</div>`
+    ? `<div class="brief-stack">${shown.map(s => s.custom ? poBriefCard(s) : briefCard(s)).join('')}</div>`
     : briefNoneCard(slots)) + briefTimeline(slots);
 }
 
@@ -1983,6 +2012,7 @@ function briefTimeline(slots) {
       detail ? ` <span class="why">${esc(detail)}</span>` : ''}</span></div>`;
 
   const rows = slots.map(s => {
+    if (s.custom) return poBriefTimelineRow(s, mk);
     switch (s.st) {
       case 'today':
         return mk(s.cron, s.label, 'done', `written ${fmtClockPt(s.ts)}`);
@@ -2018,6 +2048,347 @@ function briefTimeline(slots) {
     briefStoreWarn ? ` · <span class="amb">slot bank unavailable (${esc(briefStoreWarn)}) — only what the current payload carries can be shown</span>` : ''}</span></div>`);
 
   return `<div class="tl">${rows.join('')}</div>`;
+}
+
+/* ── 2b. the 07:15 post-open read ─────────────────────────────────────────── */
+
+/* The schema this page reads. STRICT EQUALITY, the print-tape rule: a record at
+ * another schema has a field layout this page does not know, so it renders as a
+ * named state and no field beyond `schema` is read off it. */
+const PO_BRIEF_SCHEMA = 1;
+/* The Worker fires at 07:15 and 07:30 PT (`postOpenDueAt`, h === 7 && m 15–44 on
+ * a every-15-minute cron). These are copies of that schedule for the ABSENCE states only —
+ * nothing here re-derives a record's content from them. */
+const PO_BRIEF_RETRY_MIN = 7 * 60 + 30;
+const PO_BRIEF_GRACE_MIN = 7 * 60 + 35;
+/* Each `_instr.phase` the Worker's `store()` can write, with the `complete` value
+ * that phase is always written with. A record whose two flags disagree is not
+ * silently resolved toward either — it renders as `inconsistent`, naming both. */
+const PO_BRIEF_PHASES = {
+  complete: true, degraded: false, truncated: false, refused: false, 'generation-failed': false,
+};
+/* The narrative phases. The other three carry a `body` too, but it is the
+ * WORKER'S OWN fixed statement of why there is no narrative (a refusal, a
+ * discarded truncation, an empty answer) — rendered verbatim as a statement,
+ * never styled as a reading of the open. Measured in trading_dash 345f9c3's
+ * `generatePostOpenRead`: a `max_tokens` answer is DISCARDED, not stored. */
+const PO_BRIEF_NARRATIVE = new Set(['complete', 'degraded']);
+
+/** The one shape the card and the bank read, live or banked. Only what renders. */
+function poBriefBankable(p) {
+  const ins = p._instr || p.instr || null;
+  return {
+    schema: p.schema, body: typeof p.body === 'string' ? p.body : '',
+    ts: p.ts, dataAsOf: p.dataAsOf, complete: p.complete, baseline: p.baseline,
+    ptDate: p.ptDate, reason: p.reason,
+    inputs: (p.inputs && typeof p.inputs === 'object') ? p.inputs : (p.inputs === undefined ? undefined : null),
+    instr: ins ? {
+      phase: ins.phase, measured: ins.measured, capCost: ins.capCost,
+      invocationCapCost: ins.invocationCapCost, settledRejected: ins.settledRejected,
+    } : null,
+  };
+}
+
+/** Which outcome a record is — read from `_instr.phase` AND `complete` together.
+ *  `complete === <expected>` is the test, never a truthiness check. */
+function poBriefKind(r) {
+  const ph = r.instr ? r.instr.phase : undefined;
+  if (ph === undefined) {
+    return { kind: 'inconsistent',
+      detail: `no _instr.phase on the record · complete ${JSON.stringify(r.complete)} · reason ${JSON.stringify(r.reason ?? null)}` };
+  }
+  if (Object.prototype.hasOwnProperty.call(PO_BRIEF_PHASES, ph) && r.complete === PO_BRIEF_PHASES[ph]) {
+    return { kind: ph, detail: '' };
+  }
+  return { kind: 'inconsistent',
+    detail: `_instr.phase ${JSON.stringify(ph)} with complete ${JSON.stringify(r.complete)} · reason ${JSON.stringify(r.reason ?? null)}` };
+}
+
+/** The record's day, from its OWN ptDate cross-checked against its ts. Agreeing
+ *  → that date; anything else → null plus the mismatch, named. */
+function poBriefDay(p) {
+  const tsIso = isNum(p.ts) && p.ts > 0 ? ptPartsOf(p.ts).iso : null;
+  const pdOk = typeof p.ptDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.ptDate);
+  if (tsIso && pdOk && tsIso === p.ptDate) return { iso: tsIso, mismatch: null };
+  const mismatch = !tsIso
+    ? `ts ${p.ts === undefined ? 'absent' : `unusable (${JSON.stringify(p.ts)})`}${pdOk ? ` · ptDate ${p.ptDate}` : ''}`
+    : !pdOk
+      ? `ptDate ${p.ptDate === undefined ? 'absent' : `malformed (${JSON.stringify(p.ptDate)})`} · ts reads ${tsIso} PT`
+      : `ptDate ${p.ptDate} but ts reads ${tsIso} PT`;
+  return { iso: null, mismatch };
+}
+
+/** The post-open slot's state. Same contract as the generic path in
+ *  `briefSlotStates()` — the same clock, the same bank, the same state names
+ *  where the meaning is the same — plus the states only this slot has:
+ *    unknown-schema · pending-retry · not-written · field-absent · absent-unproven
+ *
+ *  THE DISCRIMINATOR. trading_dash's `handleDailyGet` emits `postOpen: postOpen
+ *  || null` on its SNAPSHOT envelope, so on a Worker at or after 345f9c3 the KEY
+ *  IS ALWAYS PRESENT there and a null value means KV served nothing. That same
+ *  envelope also always carries `midday` (older Workers too), which is how the
+ *  snapshot envelope is recognised. The no-snapshot FALLBACK envelope
+ *  (`{loading, ts, _meta}`) carries no slot keys on ANY Worker, so on it the
+ *  absence proves nothing and ONE state names both possibilities. */
+function poBriefState(s, d, now, bank, dayStatus) {
+  const has = k => Object.prototype.hasOwnProperty.call(d, k);
+  const base = { ...s, nowIso: now.iso, nowMin: now.minutes,
+                 dayReason: dayStatus.reason, daySource: dayStatus.source };
+  const p = d.postOpen;
+  let live = null, undated = null, otherDay = null, unknownSchema = null;
+
+  if (p && typeof p === 'object') {
+    if (p.schema !== PO_BRIEF_SCHEMA) {
+      unknownSchema = p.schema;           // and nothing else is read off it
+    } else {
+      const day = poBriefDay(p);
+      const norm = poBriefBankable(p);
+      if (!day.iso) undated = { rec: norm, mismatch: day.mismatch };
+      else if (day.iso !== now.iso) otherDay = day.iso;
+      else live = norm;
+    }
+  }
+
+  /* THE BANK — the phase-8 rules unchanged: a real ts on today's PT date, newest
+   * ts wins (so a 07:30 retry replaces a 07:15 write), one PT date at a time,
+   * and `?clock=` never writes (`briefStoreWrite` enforces that). A refusal is
+   * banked too: it is a real, dated record with its own reason, not a
+   * placeholder — the Worker gives this slot no `ts: 0` sentinel. */
+  let bankedNow = false;
+  const prior = bank[s.key] || null;
+  if (live && (!prior || !isNum(prior.ts) || live.ts > prior.ts)) {
+    bank[s.key] = live; bankedNow = true;
+  }
+  const rec = bank[s.key] && bank[s.key].schema === PO_BRIEF_SCHEMA ? bank[s.key] : null;
+
+  if (rec) {
+    const fromLive = Boolean(live && live.ts === rec.ts);
+    return { ...base, ...rec, ...poBriefKind(rec), st: fromLive ? 'today' : 'held',
+             tsIso: now.iso, bankedNow };
+  }
+  if (undated) {
+    return { ...base, ...undated.rec, ...poBriefKind(undated.rec), st: 'undated',
+             mismatch: undated.mismatch, tsIso: null, bankedNow };
+  }
+  if (otherDay) return { ...base, st: 'other-day', tsIso: otherDay, bankedNow };
+  if (unknownSchema !== null) return { ...base, st: 'unknown-schema', schemaSeen: unknownSchema, bankedNow };
+  if (!dayStatus.open) return { ...base, st: 'no-session', bankedNow };
+
+  /* ABSENT. Key present (null) proves this Worker has the slot; key absent on
+   * the snapshot envelope proves it does not; key absent on the fallback
+   * envelope proves nothing. */
+  const keyPresent = has('postOpen');
+  const snapshotEnvelope = has('midday');
+  if (!keyPresent && snapshotEnvelope) return { ...base, st: 'field-absent', bankedNow };
+  const clockSt = now.minutes < s.dueMin ? 'pending'
+    : now.minutes < PO_BRIEF_GRACE_MIN ? 'pending-retry'
+    : (keyPresent ? 'not-written' : 'absent-unproven');
+  return { ...base, st: clockSt, proven: keyPresent, bankedNow };
+}
+
+/** The 06:00 comparison the record says it had. `baseline` and `complete` are
+ *  INDEPENDENT — a complete read can still have had no baseline. */
+function poBriefBaselineNotes(r) {
+  const out = [];
+  const parts = r.inputs && Array.isArray(r.inputs.baselineParts) ? r.inputs.baselineParts : null;
+  if (r.baseline === 'none') {
+    out.push(['amb', 'no 06:00 baseline today — the 06:00 briefing record was absent when this ran']);
+    if (parts && parts.length) out.push(['amb', `but baselineParts lists ${parts.join(', ')} — the record disagrees with itself`]);
+    return out;
+  }
+  if (r.baseline !== '06:00') {
+    out.push(['amb', r.baseline === undefined ? 'baseline not published on this record'
+      : `baseline ${JSON.stringify(r.baseline)} — not a value this page knows`]);
+    return out;
+  }
+  if (!parts) {
+    out.push(['dim', 'which half of the 06:00 record was compared is not published (inputs.baselineParts absent)']);
+  } else if (parts.includes('prose') && !parts.includes('levels')) {
+    out.push(['amb', 'compared against the 06:00 prose only — numeric levels not banked']);
+  } else if (parts.includes('levels') && !parts.includes('prose')) {
+    out.push(['amb', 'compared against the 06:00 numeric levels only — no 06:00 prose']);
+  } else if (!parts.length) {
+    out.push(['amb', 'baseline 06:00 with an empty baselineParts — the record disagrees with itself']);
+  }
+  return out;
+}
+
+/** Evidence on demand. Verbatim field names, and `null` / `0` / absent are
+ *  three different renders: 0 movers is a real count. */
+function poBriefInputs(r) {
+  const inp = r.inputs;
+  if (inp === undefined) return `<div class="po-inputs"><span>no inputs block on this record</span></div>`;
+  if (inp === null) return `<div class="po-inputs"><span>inputs: null</span></div>`;
+  const cell = (k, gloss) => {
+    const v = inp[k];
+    const val = !Object.prototype.hasOwnProperty.call(inp, k)
+      ? `<span class="dim">not published</span>`
+      : v === null ? `<span class="dim">null — not measured</span>`
+      : `<b>${esc(typeof v === 'number' ? String(v) : JSON.stringify(v))}</b>`;
+    return `<span title="${esc(gloss)}">${esc(k)} ${val}</span>`;
+  };
+  const list = (k) => {
+    const v = inp[k];
+    if (!Object.prototype.hasOwnProperty.call(inp, k)) return `<span>${esc(k)} <span class="dim">not published</span></span>`;
+    if (!Array.isArray(v)) return `<span>${esc(k)} <b>${esc(JSON.stringify(v))}</b></span>`;
+    return `<span>${esc(k)} <b>${v.length ? esc(v.join(' · ')) : '[] (none)'}</b></span>`;
+  };
+  return `<div class="po-inputs">
+    ${cell('indexSymbols', 'index / futures / rates / vol symbols that resolved')}
+    ${cell('sectorSymbols', 'sector ETFs that resolved')}
+    ${cell('watchlistNames', 'watchlist names whose quotes resolved')}
+    ${cell('movers', 'watchlist names past the Worker’s move gate')}
+    ${cell('atLevel', 'watchlist names at/through or approaching their regression-channel level')}
+    ${cell('scheduledReleasesToday', 'macro releases on today’s schedule (dates only — no actuals)')}
+    ${cell('termSpread', 'VIX − VIX3M at the snapshot; negative = contango')}
+    ${cell('stopReason', 'the model call’s stop reason')}
+    ${list('baselineParts')}
+    ${list('missingSources')}
+  </div>`;
+}
+
+/** Retry context for a non-complete record, on the shared queue clock. A
+ *  complete record dedups the 07:30 firing out, so it gets none. */
+function poBriefRetryNote(r) {
+  if (r.kind === 'complete' || r.st === 'undated' || !isNum(r.ts)) return '';
+  const wMin = ptPartsOf(r.ts).minutes;
+  if (wMin >= PO_BRIEF_RETRY_MIN) return 'written by the 07:30 PT retry — the last firing today';
+  if (r.nowMin < PO_BRIEF_GRACE_MIN) return 'the 07:30 PT retry may still replace this record';
+  return 'the 07:30 PT retry has passed without replacing this record';
+}
+
+function poBriefProv(r) {
+  const ins = r.instr;
+  const head = `source /api/daily · postOpen · schema ${esc(r.schema)}`;
+  if (!ins) return `${head} · no _instr on the postOpen record`;
+  /* The Worker's own docs: on a normal morning this job shares the invocation
+   * with morning-rows, so its capCost is only a measurement when it ran alone. */
+  const shared = isNum(ins.invocationCapCost) && isNum(ins.capCost) && ins.invocationCapCost > ins.capCost
+    ? ` · <span class="amb">shared invocation (capCost ${ins.invocationCapCost} total) — not an isolated measurement</span>` : '';
+  return `${head} · job phase <b>${esc(ins.phase || 'unnamed')}</b> · ${ins.measured === true
+    ? `capCost ${esc(ins.capCost)}` : 'not instrumented (measured false)'}${
+    ins.settledRejected ? ` · <span class="amb">${esc(ins.settledRejected)} rejected</span>` : ''}${shared}`;
+}
+
+const PO_BRIEF_FINDING_HEAD = {
+  refused: 'Worker declined — no post-open narrative today',
+  'generation-failed': 'Generation failed — the model call returned no usable narrative',
+  truncated: 'Truncated — the model’s answer hit the token cap and was discarded, not stored',
+};
+
+function poBriefCard(s) {
+  const id = `brief-card-${s.key}`;
+  const narrative = PO_BRIEF_NARRATIVE.has(s.kind);
+  const written = fmtClockPt(s.ts);
+  const writtenBit = written ? `<span>written ${esc(written)}</span>`
+    : `<span class="amb">write time not published</span>`;
+  const pxClock = fmtClockPt(s.dataAsOf);
+  const pxBit = s.dataAsOf === undefined
+    ? `<span class="amb">prices as-of not published</span>`
+    : s.dataAsOf === null
+      ? `<span class="amb">no prices — the record carries no cash-index print (dataAsOf null)</span>`
+      : pxClock
+        ? `<span title="dataAsOf is the FRESHEST cash-index quote time on the snapshot, not the run time — individual names may be older">${
+            narrative ? 'prices' : 'quote snapshot'} as of ${esc(pxClock)} (freshest index quote)</span>`
+        : `<span class="amb">dataAsOf unreadable (${esc(JSON.stringify(s.dataAsOf))})</span>`;
+  const held = s.st === 'held'
+    ? `<span class="amb" title="the current /daily payload does not carry this postOpen record at this ts. This is the copy this browser received earlier today, with its own as-of; nothing about it is regenerated.">held locally · not in the current /daily</span>`
+    : '';
+
+  const flags = [];
+  if (s.st === 'undated') flags.push(['amb', `day unconfirmed — ${s.mismatch}; this page cannot confirm it is ${s.nowIso}'s`]);
+  if (s.kind === 'inconsistent') flags.push(['amb', `record flags disagree — ${s.detail}; shown unconfirmed, neither flag preferred`]);
+  if (s.kind === 'degraded') {
+    const ms = s.inputs && Array.isArray(s.inputs.missingSources) ? s.inputs.missingSources : null;
+    flags.push(['amb', ms && ms.length
+      ? `degraded — sources down: ${ms.join('; ')}`
+      : `degraded — the record names no missing source (reason ${JSON.stringify(s.reason ?? null)})`]);
+  }
+  if (narrative || s.kind === 'inconsistent') flags.push(...poBriefBaselineNotes(s));
+  const retry = poBriefRetryNote(s);
+  const flagsHtml = flags.length
+    ? `<div class="po-flags">${flags.map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('')}</div>` : '';
+
+  let main;
+  let rest = '';
+  if (narrative || s.kind === 'inconsistent') {
+    /* Three sentences visible, the rest expands — the same split as briefCard().
+     * An inconsistent record's body is shown dim: whether it is a narrative or
+     * the Worker's refusal statement is exactly what its flags fail to say. */
+    const sentences = String(s.body || '').split(/(?<=[.!?])\s+(?=[A-Z"'])/);
+    const visible = sentences.slice(0, 3).join(' ');
+    rest = sentences.slice(3).join(' ');
+    const cls = narrative ? 'sub' : 'po-stmt';
+    main = visible ? `<div class="${cls}">${esc(visible)}</div>`
+      : `<div class="${cls}" style="color:var(--amber)">This record carries no body.</div>`;
+  } else {
+    /* A REFUSED MEASUREMENT IS A FINDING (honesty rule 7): dim, neutral, the
+     * Worker's own reason and statement verbatim — never a blank. "The Worker
+     * declined" and "the model call failed" are different facts and the head
+     * says which. */
+    main = `<div class="po-state">${esc(PO_BRIEF_FINDING_HEAD[s.kind])}</div>
+      <div class="po-flags"><span>reason <b>${esc(s.reason == null ? 'null' : s.reason)}</b></span>${
+        retry ? `<span>${esc(retry)}</span>` : ''}</div>
+      ${s.body ? `<div class="po-stmt">The Worker’s statement: “${esc(s.body)}”</div>` : ''}`;
+  }
+  const retryFace = narrative && retry ? `<div class="po-flags"><span>${esc(retry)}</span></div>` : '';
+
+  return `<div class="brief${narrative ? '' : ' po-finding'}" id="${id}" data-po-kind="${esc(s.kind)}">
+    <div class="slot"><span class="nm">${esc(s.label)}</span><span>${s.cron} PT job</span>${writtenBit}${pxBit}${held}</div>
+    ${flagsHtml}${main}${retryFace}
+    <div class="full">${rest ? `<div>${esc(rest)}</div>` : ''}${poBriefInputs(s)}</div>
+    <span class="more" onclick="document.getElementById('${id}').classList.toggle('open')">${
+      rest ? 'full read · inputs ▸' : 'inputs ▸'}</span>
+    <div class="prov">${poBriefProv(s)}</div>
+  </div>`;
+}
+
+function poBriefTimelineRow(s, mk) {
+  const L = s.label;
+  const written = fmtClockPt(s.ts);
+  const kindLabel = {
+    complete: '', degraded: ' — degraded', truncated: ' — truncated, discarded',
+    refused: ' — Worker declined', 'generation-failed': ' — generation failed',
+    inconsistent: ' — record flags disagree',
+  };
+  switch (s.st) {
+    case 'today':
+    case 'held': {
+      const suffix = (kindLabel[s.kind] ?? '') + (s.st === 'held' ? ' — held locally' : '');
+      const cls = s.kind === 'complete' ? 'done' : 'missing';
+      const detail = [`written ${written}`,
+        s.kind === 'complete' || s.kind === 'degraded' ? null : `reason ${s.reason ?? 'null'}`,
+        s.st === 'held' ? 'the current /daily does not carry it at this ts' : null].filter(Boolean).join('; ');
+      return mk(s.cron, L + suffix, cls, detail);
+    }
+    case 'undated':
+      return mk(s.cron, `${L} — day unconfirmed`, 'missing', `shown; ${s.mismatch}`);
+    case 'other-day':
+      return mk(s.cron, `${L} — belongs to ${s.tsIso}`, 'missing',
+        `not rendered as ${s.nowIso}'s; ptDate and ts agree on ${s.tsIso}`);
+    case 'unknown-schema':
+      return mk(s.cron, `${L} — record schema ${s.schemaSeen}`, 'missing',
+        `this page reads schema ${PO_BRIEF_SCHEMA}; no field of it is rendered`);
+    case 'no-session':
+      return mk(s.cron, `${L} — no session`, 'pend',
+        `${s.nowIso} is ${s.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure' : 'a weekend'}`
+        + (s.daySource === 'calendar' ? ' per GET /api/calendar/holidays' : ''));
+    case 'pending':
+      return mk(s.cron, `${L} — pending`, 'pend', `not yet ${s.cron} PT`);
+    case 'pending-retry':
+      return mk(s.cron, `${L} — pending`, 'pend',
+        `past ${s.cron} PT with no record yet — inside the 07:15 / 07:30 PT firing window${
+          s.proven ? '' : ' (no-snapshot envelope: this payload cannot show whether the Worker has the slot)'}`);
+    case 'not-written':
+      return mk(s.cron, `${L} — not written`, 'missing',
+        `this Worker publishes postOpen and serves null: no record for ${s.nowIso} — neither the 07:15 nor the 07:30 PT firing wrote one, or the Worker's KV read of it failed (both serve null)`);
+    case 'field-absent':
+      return mk(s.cron, `${L} — not published by this Worker`, 'missing',
+        'the /daily snapshot envelope carries no postOpen key — a Worker predating trading_dash 345f9c3');
+    default:   // absent-unproven
+      return mk(s.cron, `${L} — none, cause unknown`, 'missing',
+        `past 07:35 PT; this is the no-snapshot fallback envelope, which carries no slot keys on any Worker — an older Worker and an unwritten slot read identically here`);
+  }
 }
 
 /* ── 3. calendar ──────────────────────────────────────────────────────────── */
