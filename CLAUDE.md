@@ -9,8 +9,9 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status: all phases 0–7 are SHIPPED.** The dashboard is feature-complete against
-the design contract and live at
+**Status (as of 2026-11-27): phases 0–17 are SHIPPED**, the last on 2026-11-16
+(`200f8cf`). Phases 0–7 made the dashboard feature-complete against the design
+contract (2026-08-19); 8–17 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
 commit of each phase.
 
@@ -78,7 +79,9 @@ silently; flag if a task conflicts.
 4. **Earnings timing is a first-class input.** BMO → the hold/exit deadline was
    the *prior* session's close and the report day is reaction-only. AMC → the
    deadline is that day's close. **As built**, the Worker classifies from
-   `calendarEvents.earnings.earningsDate` (04:00–09:30 ET = BMO, ≥16:00 ET = AMC)
+   `calendarEvents.earnings.earningsDate` — Yahoo's fixed UTC anchors first
+   (`12:30:00Z` = BMO, `20:00:00Z` = AMC, trading_dash `b1c3a9e`), then the
+   wall-clock fallback (04:00–09:30 ET = BMO, ≥16:00 ET = AMC) —
    and ships `earningsTs` / `earningsSession` / `earningsIsEstimate` on every
    watchlist row; `unknown` → assume the earlier deadline **and label the
    assumption**. Estimated dates render `est.`
@@ -182,10 +185,19 @@ least once:
   Worker's own reuse rule on `/api/long/:ticker` (trading_dash, same-day fix). The
   row still RENDERS as a finding with its reason while the refetch is in flight —
   this changed the refetch gate and nothing about the display.
-- The watchlist batch carries **no `earningsTimestamp`** — only a preformatted
-  `earningsDate` string and an integer `daysToEarnings`. BMO/AMC therefore cannot
-  be derived on this surface; render no timing tag rather than inferring one.
-  Adding the timestamp is a trading_dash task.
+- **The watchlist batch carries earnings SESSION TIMING on every row**, read in
+  `handleWatchlistBatch` off one `calendarEvents.earnings` object so all of it
+  describes one report: `earningsDate` (a preformatted `"Mon D, 'YY"` string),
+  `daysToEarnings` (integer, see below), `earningsTs` (the raw first
+  `earningDate` entry as ISO 8601 UTC, or `null`), `earningsSession` (always one
+  of `bmo` | `amc` | `unknown` — **never null**, so `unknown` is the Worker saying
+  it could not tell and a MISSING key is an older Worker) and
+  `earningsIsEstimate`. `index.html` reads all three (`sessionTag()` /
+  `estimateTag()`, the queue's deadline tiers). There is still no field named
+  `earningsTimestamp`; the session is derived Worker-side, never on this page.
+  *History: until trading_dash `97f5be5` (2026-08-18) the batch carried only
+  `earningsDate` + `daysToEarnings`, and this bullet said BMO/AMC could not be
+  derived here.*
 - **`daysToEarnings` goes negative** when the stored date is behind the report
   (seen at −13). Any "earnings within N days" filter needs a lower bound of 0 or
   it pulls stale past-dated rows into the urgent group.
@@ -284,31 +296,34 @@ least once:
   "Shorts rising" beside a line reading "−9.7% vs prior", the label and the
   number contradicting each other on one screen. **Sort on `settlementDate`;
   never trust array order for a time series.** Found in phase 5.
-- **The `/api/daily` slot-merge deploy is UNCONFIRMED from this repo as of
-  2026-08-20 11:05 PT.** The cleanup task expected merged records to carry a
-  `ptDate`; the live payload carries **none** — not at the top level, not on the
-  `open` slot (`keys=body,headline`), and there is no `midday`/`eod` yet today.
-  This does NOT prove the deploy is missing: `_meta.asOf` is
-  `2026-08-20T13:01:07.331Z` (06:01 PT) with `ttlSeconds: 86400`, so the object
-  on the wire was **written by this morning's 06:00 cron** and, if `ptDate` is
-  stamped on WRITE rather than on read, its absence is expected until the next
-  slot writes. `/api/analysis` normalises on READ and visibly changed; `/daily`
-  shows no read-path change. **The frontend cannot distinguish "write-path
-  change, not yet exercised" from "not deployed" — the 11:30 PT midday run is
-  the first write that would settle it.** Until then the whole-payload-rewrite
-  fact below stands as written and the per-slot bank stays.
-- **`/api/daily` carries THREE narrative records in ONE per-PT-date object**, and
-  a re-run of the briefing job **REPLACES THAT OBJECT WHOLE**. The slots are the
-  06:00 open (top-level `headline` + `open{}`), the 11:30 pulse (`midday{}` —
-  its body field is **`narrative`**, not `body`) and the 13:15 close (`eod{}` —
-  `body`, plus `complete`). Only the close carries `complete`; each slot carries
-  its own `_instr`. **Measured 2026-08-19: at 17:56 PT the payload served open
-  06:02 / midday 11:31 / eod 13:13; at 18:11 PT a fresh `_instr.phase: briefing`
-  run had rewritten it to open 18:11 / eod 18:11 with `midday` GONE.** So the
-  slots do not simply accumulate to the rollover — an earlier one can be dropped
-  by a later write. Making the Worker merge instead of replace is a trading_dash
-  task. Phase 8's frontend answer is a per-slot bank in `localStorage`
-  (`dd:brief-slots`) — see the session-brief rules below.
+- **`/api/daily` is FOUR independent KV keys MERGED AT READ by
+  `handleDailyGet`** — `daily:snapshot` (the 06:00 `open{}` plus the top-level
+  `headline` / `newsCards` / …) · `daily:postopen` (07:15, `postOpen{}`) ·
+  `daily:midday` (11:30, `midday{}` — its body field is **`narrative`**, not
+  `body`) · `daily:eod` (13:15, `eod{}` — `body` plus `complete`). Each job writes
+  only its own key; nothing writes a combined object; a sibling is cleared
+  **only on a PT-date rollover** (`purgeStaleDailySlots()`), and every writer
+  stamps `ptDate`. This is trading_dash's documented current state
+  (its CLAUDE.md "KV records", ARCHITECTURE.md §`/api/daily`). So a later write
+  on the same PT day can no longer drop an earlier slot.
+  *History, kept because the bank exists because of it:* until trading_dash
+  `254d10e` (2026-08-20) `generateDailySnapshot` deleted the sibling keys on
+  EVERY write. Measured 2026-08-19: 17:56 PT served open 06:02 / midday 11:31 /
+  eod 13:13; an 18:11 PT request-path self-heal rewrote it to open 18:11 / eod
+  18:11 with `midday` GONE. From this repo the merge deploy was recorded as
+  UNCONFIRMED on 2026-08-20 11:05 PT; it is not re-probed in this file since,
+  and the four-key fact above is taken from trading_dash's docs and code, not a
+  probe from here.
+  **What the `dd:brief-slots` bank is still for.** It is no longer a defence
+  against a whole-payload rewrite. It still (a) holds a slot this browser
+  received across a later read that serves nothing for it — the no-snapshot
+  fallback envelope carries no slot keys at all, and `postOpen: null` is the
+  Worker's answer for a KV read failure as well as for no write; (b) keeps the
+  newest-`ts` record per slot, so a wire that later serves an OLDER or no record
+  for a slot renders the banked one marked `held locally`; and (c) does nothing
+  visible on an ordinary day, because a banked slot whose `ts` matches the wire
+  renders with no marker. See
+  the session-brief rules below; gap 7 for its per-origin limit.
 - **`/api/daily` now carries FOUR slots — `postOpen{}` is the fourth** (trading_dash
   `345f9c3`, 2026-11-13; probed live 2026-11-16). Per trading_dash's docs the four
   are four independent KV keys merged at read (`daily:snapshot` · `daily:postopen`
@@ -766,6 +781,62 @@ least once:
   the next is deliberately NOT projected from cadence — a projected date renders
   identically to a declared one.
 
+- **Fundamentals and peers — what the Worker reads, what reaches this page, and
+  what this page renders** (read from trading_dash `worker.js` on 2026-11-27,
+  no live call).
+  - **Two different fundamentals sets feed the two verdict writers**, both from
+    Yahoo `quoteSummary` (`price, summaryDetail, defaultKeyStatistics,
+    financialData, assetProfile, recommendationTrend`):
+    - **`refreshTickerAnalysis`** (the nightly verdict) puts into its FUNDAMENTALS
+      prompt block: sector · industry · trailing P/E · forward P/E · PEG · net
+      margin (`profitMargins`) · revenue growth · earnings growth · debt/equity ·
+      ROE. (Short % of float, institutional ownership, dividend yield and the
+      analyst mean target ride in its separate SENTIMENT block.)
+    - **`gatherSynthesisFacts`** (`POST /api/ai/synthesis`) builds
+      `facts.fundamentals` = trailing P/E · forward P/E · price/book · profit
+      margin · revenue growth · ROE · debt/equity · market cap · short % of
+      float. No PEG, no earnings growth, no industry — the two writers of the
+      SAME `analysis:` key are prompted with different evidence.
+  - **Neither set is returned to this page.** Both are consumed as prompt text
+    only. `refreshTickerAnalysis` writes `{...analysis, ts}` to `analysis:`;
+    `handleAi` writes `{...result, ts}` and returns `{ticker, type, analysis,
+    ts, _meta}` — no `facts`. `GET /api/analysis/:ticker` serves the normalised
+    verdict record (`rating/confidence/recommendation/drivers/summary/ts` +
+    `schemaEra`/`driversSource`). So **a verdict's evidence is not inspectable
+    from any payload this page fetches**, and a fundamentals evidence group
+    cannot be built by re-reading the verdict.
+  - **Where this page renders a fundamental today — two places, from two other
+    payloads:**
+    1. The **Names expander** chips, from `/api/watchlist/batch` (its own
+       `quoteSummary` read): `fwd P/E` (`forwardPE`), `P/E` (`pe`, trailing),
+       `short` (`shortPct`), `analyst` upside (`targetMean` vs price), `52w`,
+       `sector`.
+    2. The ticker page's **Earnings block `Profile` line**, from
+       `/api/earnings` `facts.profile`: trailing P/E · forward P/E · margin ·
+       rev growth · target. (`profile.marketCap` and `currentPrice` arrive and
+       are not rendered there.) The ticker page also fetches `/api/quote/:ticker`
+       — a raw `quoteSummary` passthrough including `financialData` and
+       `defaultKeyStatistics` — but reads only targets, ratings and 52w from it.
+  - **`GET /api/peers/:ticker` exists and this page does not call it.**
+    `handlePeers` is a passthrough: it fetches Yahoo
+    `/v6/finance/recommendationsbysymbol/{ticker}`, attaches
+    `_meta = srcMeta('Yahoo Finance', {delayed: true, ttlSeconds: TTL.fund})`,
+    and returns Yahoo's body otherwise untouched. Origin-allowlist only (the
+    global `isAllowedOrigin` 403); no KV, no `requireSecret`, no `aiGuard`, no
+    reshaping — so the shape is **Yahoo's**, not the Worker's, and is not
+    recorded in trading_dash's code. (Yahoo's usual body is
+    `finance.result[].{symbol, recommendedSymbols[].{symbol, score}}`; that is
+    from Yahoo's public shape, NOT probed from here — probe before building on
+    it.) It returns symbols and a similarity score only: no fundamentals for the
+    peers, so a peer comparison is N more fetches, not one.
+  - **Cash flow, gross margin and operating margin are READ nowhere** — no
+    reference in `worker.js` or `index.html` (`freeCashflow`,
+    `operatingCashflow`, `grossMargins`, `operatingMargins` all 0 hits), and no
+    Worker call requests a cash-flow statement module. Caveat: Yahoo's
+    `financialData` module normally carries all four, and `/api/quote` passes
+    that module through whole, so they may already be on the wire unread —
+    unverified, since checking needs a live call.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -963,8 +1034,11 @@ least once:
   carries identical provenance, sub-lines and as-ofs to a queue card — there is
   no second card renderer and no sub-queue.
 
-## Session-brief facts (phase 8)
+## Session-brief facts (phases 8, 17)
 
+- **FOUR slots, in session order: 06:00 open → 07:15 post-open read → 11:30
+  pulse → 13:15 close.** Phases 8–16 built and measured the stack with three;
+  where a fact below names only three, it was measured then.
 - **The brief is a STACK, not a card.** Every slot published for the current
   trading day renders in session order, each with its own as-of. Rendering only
   the 06:00 record — which is what phases 2–7 did — meant the 11:30 and 13:15
@@ -979,9 +1053,12 @@ least once:
   `/daily` has a 24h TTL, so between the rollover and the next 06:00 run the
   endpoint still serves YESTERDAY's whole object. A record from another PT date
   renders as `other-day` on the timeline and NEVER as a card. Verified: clock
-  2026-08-19 23:59 → 3 cards; 2026-08-20 00:01 → 0 cards.
-- **The per-slot bank (`localStorage` `dd:brief-slots`) exists because the Worker
-  replaces the whole payload** (see the interface facts above). Rules, all
+  2026-08-19 23:59 → 3 cards; 2026-08-20 00:01 → 0 cards (measured when the
+  stack had three slots, before phase 17 added 07:15; the rollover rule is the
+  same for all four).
+- **The per-slot bank (`localStorage` `dd:brief-slots`) was built because the
+  Worker used to replace the whole payload**; it merges at read now and the bank
+  stays for the narrower reasons in the interface facts above. Rules, all
   load-bearing: only content with a real ts on today's PT date is banked;
   **newest ts wins per slot**, so a revision replaces and an absence never does;
   **one PT date at a time** — a bank stamped with any other date is dropped
@@ -998,14 +1075,18 @@ least once:
   on the wire renders as an ordinary card with **no marker**; the marker appears
   only when the bank holds a record `/daily` no longer serves, or serves at a
   different `ts`. It was never an unconditional "this came from the bank" badge,
-  so a Worker that merges instead of replacing needs no frontend change here —
-  the marker simply stops appearing as divergence stops happening.
+  so the Worker's move to merge-at-read (trading_dash `254d10e`) needed no
+  frontend change here — the marker simply stops appearing as divergence stops
+  happening.
 - **A slot that has not run renders as a state, never as content.** The states
   are `today` · `held` · `undated` · `other-day` · `refused` (`eod.complete ===
   false`, the Worker's own placeholder) · `generating` (`middayLoading` /
   `eodLoading`) · `no-session` (weekend) · `pending` · `missing`. `complete ===
   false` IS THE TEST, never `!complete` — absent means an older Worker, and a
-  real summary must not be relabelled as a failed one.
+  real summary must not be relabelled as a failed one. These are the states of
+  the 06:00 / 11:30 / 13:15 slots; the 07:15 slot has its own set
+  (`unknown-schema`, `inconsistent`, `not-written`, `field-absent`,
+  `absent-unproven`, …), listed below.
 - **As-ofs render in PT** (`fmtClockPt`), because the slots are named for PT cron
   times; printing the reader's local clock beside a slot labelled "11:30" reads
   as the job running hours late.
@@ -1061,7 +1142,8 @@ least once:
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE `<script>` block (lines ~778–4720), so every render helper
+- **`index.html` is ONE inline `<script>` block (lines 957–7919 of 7921 as of `200f8cf`; the
+  only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
   for Diversify beside the phase-1 `function trendCell(s)` that renders the Names
@@ -1082,7 +1164,10 @@ least once:
   honesty rule 1 — one quantity under another's label — and it reads as
   plausible data, which is why it survived four commits unreported. **Assert the
   `<td>` count per row against the `<th>` count** when a table renderer changes;
-  `renderNames()` now verifies at 6/6 across 39 rows.
+  `renderNames()` was verified at 6/6 across 39 rows **in a browser, once**
+  (`b5d7f7b`, re-checked at 40 rows in `4c48c4d`). That is a verification, not
+  an invariant: no code in `index.html` asserts cells-per-row against the header
+  count (see *Specified, never built*).
 
 - **A badge hand-written in markup is a badge free to lie** (phase 12).
   `#build-tag` in the nav read `verdict-p11-1` and **nothing in the page ever
@@ -1177,7 +1262,9 @@ WCAG 1.4.3 excludes inactive UI components.
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
-## Build plan — ALL PHASES SHIPPED
+## Build plan — phases 0–17 shipped (as of 2026-11-27)
+
+Rows are in phase order; `fix` rows sit where they landed chronologically.
 
 | phase | what | commit |
 |---|---|---|
@@ -1193,23 +1280,28 @@ Status is never conveyed by color alone.
 | 8 | **Session-brief stack** — all slots published for the current trading day, stacked with per-slot as-of; per-slot bank against the Worker's whole-payload rewrite | `504d1bb` |
 | 9 | **Ticker verdict auto-fetch + refresh button in every branch; two record shapes normalised; WCAG AA ink palette** | `ecc8086` |
 | fix | **Names column shift** — phase 7's `trendCell` shadowed phase 1's; renamed to `divTrendCell`. Names lost its Trend `<td>`, spilling 39 spans above the table and shifting every later column left | `b5d7f7b` |
-| 10 | **Queue amendments** — HOLDs excluded on verdict grounds, tier-aware cap (1–4 uncapped, tier-5 fills to 6), tier-5 ordered by \|recRank\| with structure as a tiebreak, clickable cut chips expanding through `queueCard()`, expansion state moved into `state` so the 30-second re-render preserves it | `4c48c4d`… |
-| 11 | **Daily top-3 options ranking** — the `top3` rider stored beside `macro`, the Top plays strip above the Options table (decomposable score, P(BE)\|cov, ¼-Kelly, episodes-to-50%, gap+drift, pool counts, exclusions), one informational queue line, a modal section rendered from `gates`, and `window.DD_BUILD` | this commit |
-| 13 | **Top-3 serving window** — the Worker now walks back 5 calendar days over 7-day retention, so `top3: null` stopped meaning "no record under today's PT date"; the null copy, the modal's serving-window paragraph and the state comments now state the claim the Worker actually makes, and the stale render was re-checked against fixtures on both clocks | this commit |
-| 14 | **Print vs tape** — `GET /api/printtape?date=` in the shared sweep (two ET dates, no polling); a `print-tape` card kind above the level cards for every `divergent: true` record inside its pre-open window, demoting to a **Rest** group once the open passes; a *Print vs tape* hero vline under Catalyst rendering all three answers; the scan-failure banner and a day-state clause on the queue footnote | this commit |
-| 15 | **Print-vs-tape schema 2 + the NYSE calendar** — a strict schema gate rendering an off-schema record as a stated fact in its own uncapped **Not read** group; the tape rendered as the PAIR of windows it now is, both readings with their own PT quote times and the verdict's window named in words; `consensusSource` / `consensusBankedTs` on the footer with the quarter-roll caveat on a live pass; `GET /api/calendar/holidays` replacing every weekday walk on the page (phase, deadlines, print-tape dates, the brief's no-session state) with a named weekday fallback; and a carry-over clause on the queue footnote derived from the prior date's own envelope | this commit |
-| 16 | **Print-vs-tape schema 3 — stages, the release-read revenue source, and an honest banner** — `PT_SCHEMA` 3 with 1 and 2 both on the mismatch path; queue membership moved from `divergent === true` onto `stage`, so a `candidate` (gate 1 fired, revenue half open) cards beside a `divergent` with its own amber chip; the ticker vline renders all FIVE stages by name with the record's own `stageReason`; the revenue line names its source (`release via Claude` / `yahoo`) with that source's as-of and renders a `revenueConflict` as BOTH figures plus the delta in amber rather than picking one; guidance separated into *not asked* (below gate 1) vs *release read pending* (in scope, not landed); and the scan-failure banner reconciled against the records so a day whose passes failed but whose records were written later reads as an info line, not a warning | this commit |
-| 17 | **The 07:15 post-open read** — `postOpen{}` from `/api/daily` (trading_dash `345f9c3`) as the fourth brief slot, 06:00 → 07:15 → 11:30 → 13:15: schema gate, ptDate×ts cross-check, five `_instr.phase` outcomes rendered from phase AND `complete` (narrative card / dim finding card / `inconsistent`), write time and prices as-of both on the face, baseline notes, `inputs` verbatim in the expander, the key-presence discriminator splitting `not-written` / `field-absent` / `absent-unproven`, and the existing bank; the other three cards unchanged | this commit |
-| 12 | **Ticker Earnings block** — `/api/earnings` rendered in four parts (header + facts + model read + provenance) in place of a `JSON.stringify(...).slice(0,240)` fallthrough that was the only branch that ever ran; the payload shape recorded in this file so it is never rediscovered by spending; `#build-tag` wired to `DD_BUILD` | this commit |
+| 10 | **Queue amendments** — HOLDs excluded on verdict grounds, tier-aware cap (1–4 uncapped, tier-5 fills to 6), tier-5 ordered by \|recRank\| with structure as a tiebreak, clickable cut chips expanding through `queueCard()`, expansion state moved into `state` so the 30-second re-render preserves it | `0c37c06` |
+| fix | **Client-side verdict normalisers deleted** — `verdictCall()` / `verdictDrivers()` had become identity functions once the Worker normalised the record at the read boundary (trading_dash `254d10e`); every surface now reads `recommendation` / `drivers` directly | `4c48c4d` |
+| 11 | **Daily top-3 options ranking** — the `top3` rider stored beside `macro`, the Top plays strip above the Options table (decomposable score, P(BE)\|cov, ¼-Kelly, episodes-to-50%, gap+drift, pool counts, exclusions), one informational queue line, a modal section rendered from `gates`, and `window.DD_BUILD` | `c163265` |
+| 12 | **Ticker Earnings block** — `/api/earnings` rendered in four parts (header + facts + model read + provenance) in place of a `JSON.stringify(...).slice(0,240)` fallthrough that was the only branch that ever ran; the payload shape recorded in this file so it is never rediscovered by spending; `#build-tag` wired to `DD_BUILD` | `ea298d0` |
+| 13 | **Top-3 serving window** — the Worker now walks back 5 calendar days over 7-day retention, so `top3: null` stopped meaning "no record under today's PT date"; the null copy, the modal's serving-window paragraph and the state comments now state the claim the Worker actually makes, and the stale render was re-checked against fixtures on both clocks | `1ce11b8` |
+| 14 | **Print vs tape** — `GET /api/printtape?date=` in the shared sweep (two ET dates, no polling); a `print-tape` card kind above the level cards for every `divergent: true` record inside its pre-open window, demoting to a **Rest** group once the open passes; a *Print vs tape* hero vline under Catalyst rendering all three answers; the scan-failure banner and a day-state clause on the queue footnote | `3a528f1` |
+| 15 | **Print-vs-tape schema 2 + the NYSE calendar** — a strict schema gate rendering an off-schema record as a stated fact in its own uncapped **Not read** group; the tape rendered as the PAIR of windows it now is, both readings with their own PT quote times and the verdict's window named in words; `consensusSource` / `consensusBankedTs` on the footer with the quarter-roll caveat on a live pass; `GET /api/calendar/holidays` replacing every weekday walk on the page (phase, deadlines, print-tape dates, the brief's no-session state) with a named weekday fallback; and a carry-over clause on the queue footnote derived from the prior date's own envelope | `e4119b2` |
+| fix | **An error long row is never a satisfied cache** — `ensureLongRow` refetches on `row.status === 'error'` as well as on age, mirroring the Worker's own reuse rule; display unchanged | `58d8791` |
+| 16 | **Print-vs-tape schema 3 — stages, the release-read revenue source, and an honest banner** — `PT_SCHEMA` 3 with 1 and 2 both on the mismatch path; queue membership moved from `divergent === true` onto `stage`, so a `candidate` (gate 1 fired, revenue half open) cards beside a `divergent` with its own amber chip; the ticker vline renders all FIVE stages by name with the record's own `stageReason`; the revenue line names its source (`release via Claude` / `yahoo`) with that source's as-of and renders a `revenueConflict` as BOTH figures plus the delta in amber rather than picking one; guidance separated into *not asked* (below gate 1) vs *release read pending* (in scope, not landed); and the scan-failure banner reconciled against the records so a day whose passes failed but whose records were written later reads as an info line, not a warning | `9686468` |
+| 17 | **The 07:15 post-open read** — `postOpen{}` from `/api/daily` (trading_dash `345f9c3`) as the fourth brief slot, 06:00 → 07:15 → 11:30 → 13:15: schema gate, ptDate×ts cross-check, five `_instr.phase` outcomes rendered from phase AND `complete` (narrative card / dim finding card / `inconsistent`), write time and prices as-of both on the face, baseline notes, `inputs` verbatim in the expander, the key-presence discriminator splitting `not-written` / `field-absent` / `absent-unproven`, and the existing bank; the other three cards unchanged | `200f8cf` |
 
-Doc-sync commits: `557329e` (phase-1 payload facts), `e626a64` (phase-5 payload
-facts).
+Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
+(phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
+as-built after phase 7), `c9d5348` (the brief bank is per origin). Repo
+bootstrap, also row-less: `0264044` (initial commit), `93ea650` (delete README.md).
 
 ### Known gaps — carried forward from the phase reports
 
 These are stated, not fixed. Each is a real limit of the built surfaces.
 
-1. **~~No NYSE holiday calendar client-side~~ — CLOSED 2026-09-01 (phase 15).**
+1. **~~No NYSE holiday calendar client-side~~ — CLOSED 2026-09-01 (phase 15,
+   `e4119b2`).**
    It was a weekday rule only and Thanksgiving 2026-11-26 measured `intraday`.
    `GET /api/calendar/holidays` now publishes the Worker's own table and every
    trading-day walk on this page reads it; 2026-11-26 measures `post-close`, and
@@ -1222,12 +1314,19 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
    endpoint returns `earlyCloses: null` WITH its reason, so the 1:00pm ET closes
    after Thanksgiving and on Christmas Eve read as full sessions on this page
    exactly as they do in the Worker's crons.
-2. **Post-DST AMC prints classify `unknown`** (phase 2/3). Yahoo appears to encode
-   after-close prints at a fixed `20:00Z`, which is 16:00 ET under EDT but 15:00 ET
-   under EST — mid-session, so it fails the ≥16:00 cut. Expect roughly half the
-   year's AMC names to read `unknown` and fall back to the earlier (BMO) deadline.
-   Widening the cut to 15:00 would be guessing at Yahoo's intent. BMO is
-   unaffected. Full write-up in trading_dash's CLAUDE.md.
+2. **~~Post-DST AMC prints classify `unknown`~~ — CLOSED Worker-side by
+   trading_dash `b1c3a9e` (2026-08-18); this entry was not updated until
+   2026-11-27.** The gap as written: Yahoo encodes after-close prints at a fixed
+   `20:00Z`, which is 16:00 ET under EDT but 15:00 ET under EST — mid-session, so
+   the wall-clock ≥16:00 cut read them `unknown` (10 of 28 AMC names in the
+   Worker's measurement). `earningsTimingFrom()` now decodes the two fixed UTC
+   anchors FIRST, by exact equality (`12:30:00Z` → `bmo`, `20:00:00Z` → `amc`),
+   and keeps the ET wall-clock windows only as the fallback for a non-anchor
+   time. **Residual, stated by the Worker:** an anchor is a convention, not an
+   observation, so a genuine report at exactly 20:00:00Z that really was
+   mid-session would read AMC. Design contract #4 now names the anchors too.
+   Nothing on this page changed — the session arrives
+   pre-classified. Not re-measured from this repo under EST.
 3. **Tax character (qualified vs ordinary) is NOT derivable and is not shipped**
    (phase 7). DESIGN.md round-2 item 3 asked for it. No Yahoo module carries it,
    and it depends on the issuer's own 1099-DIV allocation *and* on the holder's
@@ -1253,11 +1352,15 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
    2026-08-19: the local copy held the 11:31 midday and rendered it `held
    locally`; the live site, which never saw that payload, correctly rendered
    `missing`. More generally the bank can only hold a slot this browser actually
-   received: if the Worker rewrites `/daily` and drops the 11:30 pulse before you
-   load the page that day, that pulse is gone for good on this surface and
-   nothing client-side can recover it. The real fix is making the Worker merge
-   rather than replace, which is a trading_dash task. The stack degrades
-   correctly (the slot reads `missing`, not blank), but it degrades.
+   received. **The worst case that motivated this entry is closed Worker-side**:
+   `/daily` is separate keys merged at read (four since `345f9c3`), and since
+   trading_dash `254d10e` (2026-08-20) a sibling is cleared only on a PT-date
+   rollover, so a same-day write no longer drops a slot before you load the
+   page. What remains is the per-origin, per-profile limit itself, and
+   any slot the Worker stops serving (a KV read failure, the no-snapshot fallback
+   envelope) before this browser fetched it — nothing client-side can recover
+   that. The stack degrades correctly (the slot reads `missing`, not blank), but
+   it degrades.
 8. **The top-3 strip has never been rendered against a LIVE published record**
    (phase 11). The `top3:{PT-date}` key is written by a 1:15pm PT cron and the
    work was done that morning, so the live envelope carried `top3: null`
@@ -1278,6 +1381,10 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
    and it means the live stale check needs the morning after the first 1:15pm PT
    run under the 7-day TTL. The stale path is verified only against fixtures,
    on both the real clock and `?clock=`.
+   **STILL OPEN as of 2026-11-27.** No commit, doc entry or verification note in
+   this repo after 2026-08-31 records a live top-3 record rendering — fresh or
+   stale. It may well have rendered on the live site since; nothing here says
+   it was checked, so it is not closed.
 9. **The print-tape card has never rendered from a LIVE record at all, and the
    reason changed on 2026-09-01** (phases 14, 15). Phase 14 left this open with
    three live records that were all `divergent: null` — only the REFUSED state was
@@ -1332,18 +1439,67 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
    `revActualSource: 'release-via-claude'`, `releaseRead`, a real
    `revenueConflict` if Yahoo ever disagrees, and a `carryOver` pass entry with a
    real `ranOn` and `written`.
-10. **The two-date fetch's holiday gap is CLOSED; its cousin is not** (phases 14,
+   **STILL OPEN as of 2026-11-27.** The only commit after 2026-09-03 (`200f8cf`,
+   the 07:15 slot) does not touch print-tape, and nothing in this repo records a
+   live schema-3 day index rendering. Same caveat as gap 8: unchecked, not
+   known-broken.
+10. **The two-date fetch's holiday gap is CLOSED (`e4119b2`); its cousin is not** (phases 14,
    15). `printTapeDates()` walks the NYSE calendar now, so after a Monday holiday
    it asks for the Friday. **But the fallback still inherits the old behaviour**:
    with the calendar fetch failed, the walk is the weekday rule again and an AMC
    print on the Friday before a Monday holiday is unreachable from Tuesday's page
    — one wasted KV assembly answering `ran: false`, not a wrong render, and the
    footnote says the calendar is unavailable. Nothing verifies the two together
-   on a real holiday, because the next one is 2026-09-07.
+   on a real holiday: this was written before Labor Day 2026-09-07, and as of
+   2026-11-27 nothing in this repo records a check on it or on Thanksgiving
+   2026-11-26. The next NYSE holiday is Christmas 2026-12-25.
 11. **`?clock=` cannot exercise the bank's WRITE path** (phase 8), by design — a
    test clock that could write would be able to corrupt real state. The write
    path is therefore verified on the real clock with recorded payloads, and the
    read/reset path with the test clock. Nothing verifies the two together.
+
+## Specified, never built
+
+Recorded 2026-11-27. Each was confirmed absent on that date: no commit in
+`git log` and no code in `index.html` (grep for the named identifier, and a read
+of the relevant renderer). **The specification dates are as given in the
+2026-11-27 review; the specs themselves are not recorded anywhere in this repo,
+so the dates could not be checked here.** None of these is a gap in a built
+surface — they are things that were asked for and not started.
+
+| specified | item | confirmed absent |
+|---|---|---|
+| 2026-11-05 | **Header re-read button** (`rereadAll`) — one control that re-runs the shared sweep | `rereadAll` / `reread`: 0 hits in `index.html`; no commit |
+| 2026-08-25 | **Names: filter-by-verdict chips** | no filter control in `renderNames()` |
+| 2026-08-25 | **Names: column sorting** | the six Names `<th>` carry no handler; order is the fixed attention sort |
+| 2026-08-25 | **Swing promoted to a main Names column** | Names is still 6 columns (Ticker · Verdict · Key level · Trend · Earnings · Options); Swing lives in the expander chips |
+| 2026-08-25 | **Street ratings graphic** | `groupStreet()` renders the distribution as a text line (`N strong buy · N buy · …`), no graphic |
+| 2026-08-25 | **Chart-pattern reinstatement, with no confidence number** | patterns remain behind the old-terminal escape hatch (design contract #7) |
+| 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | none; the 6/6 checks in `b5d7f7b` / `4c48c4d` were one-off browser verifications |
+
+**The one-time global-scope collision audit was never done as a task.** No
+commit or doc entry records one; the only collision check on record is the
+`trendCell` fix itself (`b5d7f7b`). A quick read-only check on 2026-11-27 (for
+this doc round, not the audit): 213 column-0 `function` declarations in the
+inline script, **0 duplicate names**, and 0 duplicate column-0 `const`/`let`/`var`
+names. That covers top-level declarations only — not nested helpers, not names
+assigned onto `window`, and not a shadowing that lives inside one function.
+
+### Agreed next projects — NOT STARTED
+
+1. **Fundamentals evidence group + peer comparison on the ticker page.** A fifth
+   evidence group. Inputs exist only partly (see *Fundamentals and peers* above):
+   the verdict's own fundamentals are prompt-only and never returned, so the
+   group would read `/api/quote`'s passthrough or a new Worker endpoint, and
+   `/api/peers` returns symbols only. The honesty rules apply unchanged — every
+   figure with its source and as-of, `—` with a reason where Yahoo omits one.
+2. **Position awareness** — CSV import, lots held in the browser only, **no
+   broker connection**. This is the first thing that would give the app position
+   sizes (gap 5), and so the first thing that could make a coverage figure a
+   weight rather than a count; until it ships, the "counts, never percentages"
+   rule stands.
+3. **Trade journal and mistake review**, built on the same browser-held store as
+   (2).
 
 ## Working pattern
 

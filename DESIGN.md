@@ -5,7 +5,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 
 ---
 
-> ## BUILT — status as of 2026-08-19
+> ## BUILT — status as of 2026-11-27
 >
 > **This document is the design rationale and the cut list. It is NOT the
 > as-built spec.** Everything below was the argument for the rebuild; the
@@ -13,7 +13,9 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> All phases 0–7 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–17 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–17 (to
+> 2026-11-16) extended it. `CLAUDE.md`'s build plan lists every commit.
 > Four tabs — **Today · Names · Options · Diversify** — plus the per-ticker page.
 >
 > **Where as-built diverges from this document:**
@@ -26,6 +28,12 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | Radar universe = S&P 500 + Nasdaq 100 (§Round 2 #2) | Yahoo screeners (`day_gainers`, `most_actives`) + banked sector picks, ranked by rvol | same gates, different population — what `/api/radar` could actually source |
 > | `mockup.html`'s queue chip `TRIGGERED 10:42` | `AT/THROUGH LEVEL` · `APPROACHING` · `INTACT`, each with an as-of | one 15-min-delayed snapshot is not an intraday tape; a trigger *time* is unknowable and would be fiction |
 > | BMO/AMC from `earningsTimestamp` (§Round 2 #1) | from `calendarEvents.earnings.earningsDate`, shipped as `earningsTs`/`earningsSession`/`earningsIsEstimate` | `earningsTimestamp` is on an endpoint the batch does not fetch; `calendarEvents` was already in hand at zero added cost |
+> | the action queue is "≤6 cards" flat, a HOLD may fill a slot (§1 Today) | **tier-aware cap**: tiers 1–4 (clock- and level-driven) uncapped, tier-5 conviction fills top up to 6; HOLDs never card on verdict grounds; tier 5 ordered by \|recRank\| with a loaded structure as tiebreak only — phase 10 (amended inline in §1) | a deadline is a fact of the calendar and must not lose a slot to a ranking; and queue membership had become a function of which Options rows were loaded |
+> | nothing ranks option expressions across names (§3 Options) | a **daily top-3 ranking** banked by the Worker at 1:15pm PT, rendered as a Top plays strip above the Options table with a decomposable score, plus one informational queue line that takes no slot — phases 11, 13 (AS BUILT note in §3) | the Worker began publishing one; served for days after under its own as-of, so it is usually the previous session's |
+> | no earnings-reaction card (§1 Today) | a **`print-tape` card kind** — an EPS beat the tape sold, from banked `/api/printtape` records; `candidate` and `divergent` stages card, demoting at the open — phases 14–16 (AS BUILT note in §1) | the one card kind not assembled client-side: the Worker measures print vs tape and the page renders its verdict |
+> | the earnings-analysis panel stays button-triggered (§4 Ticker) | button-only still, now a four-part **Earnings block** (header · facts · model read · provenance) — phase 12 (AS BUILT note in §4) | the old renderer fell through to 240 characters of raw JSON on every response |
+> | the queue's session phase and deadlines walk weekdays (implicit) | the **NYSE holiday calendar** from `GET /api/calendar/holidays`, with the weekday rule as a named, on-screen fallback — phase 15 (AS BUILT note in §Implementation reality check) | a weekday walk reads a market holiday as a trading day |
+> | session brief: 6:00 → 11:30 → 1:15, "ONE narrative card that updates" (§1 Today) | a **four-slot stack** — 06:00 → 07:15 post-open read → 11:30 → 13:15 — each slot its own card and as-of — phases 8, 17 (revised inline in §1) | each slot is the day's next reading of the plan, not a replacement for it; the 6:00 brief is written before the open |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
