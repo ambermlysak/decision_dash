@@ -600,6 +600,10 @@ tr.cdeep > td { background: var(--bg-1); font-size: 10.5px; color: var(--ink-2);
 .wlrm { margin-top: 10px; font-size: 12px; }
 .wlrm.confirm { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink-1); }
 .wlrm.confirm .btn { margin-top: 8px; margin-right: 8px; }
+.namesfilt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
+.fchip { background: var(--bg-2); border: 1px solid var(--line); color: var(--ink-1); font-family: var(--mono); font-size: 11px; padding: 4px 9px; border-radius: 999px; cursor: pointer; }
+.fchip b { color: var(--ink-0); }
+.fchip.on { border-color: var(--cyan); color: var(--ink-0); }
 .linkbtn { background: none; border: 0; color: var(--cyan); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline dotted; padding: 0; }
 .linkbtn:disabled { color: var(--ink-3); cursor: default; }
 .fundpeers { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
@@ -1003,7 +1007,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'names-p19-2';
+const DD_BUILD = 'names-p19-3';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -8042,6 +8046,38 @@ const NAMES_HEAD = [
   { key: 'options',  label: 'Options' },
 ];
 
+/* ── Verdict filter chips (phase 19.3) ──────────────────────────────────────
+ * Keyed off `rating`, the field the Verdict column renders. "no record" and
+ * HOLD are different facts — a HOLD is a published verdict (recRank 0), no
+ * record is its absence (recRank null) — so they never share a chip.
+ * State lives in state.namesFilter: it survives every re-render and re-read and
+ * resets on page load (nothing persists it). Empty = All. */
+const NAMES_FILTERS = [
+  { key: 'BUY',  label: 'BUY' },
+  { key: 'HOLD', label: 'HOLD' },
+  { key: 'SELL', label: 'SELL' },
+  { key: 'none', label: 'no record' },
+];
+function namesCat(row) {
+  return row && (row.rating === 'BUY' || row.rating === 'HOLD' || row.rating === 'SELL') ? row.rating : 'none';
+}
+function namesSetFilter(key) {
+  const cur = state.namesFilter || [];
+  state.namesFilter = key === 'all' ? [] : cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key];
+  renderNames();
+}
+function namesFilterHtml(syms) {
+  const F = state.namesFilter || [];
+  const counts = { BUY: 0, HOLD: 0, SELL: 0, none: 0 };
+  for (const t of syms) counts[namesCat(state.stocks[t])]++;
+  counts.none += (state.notReturned || []).length;   // no row came back, so no record either
+  const total = syms.length + (state.notReturned || []).length;
+  const chip = (key, label, n, on) => `<button class="fchip${on ? ' on' : ''}" aria-pressed="${on}" onclick="namesSetFilter('${key}')">${esc(label)} <b>${n}</b>${on ? ' <span class="m10">✓</span>' : ''}</button>`;
+  return `<div class="namesfilt">${chip('all', 'All', total, !F.length)}${
+    NAMES_FILTERS.map(f => chip(f.key, f.label, counts[f.key], F.includes(f.key))).join('')}
+    <span class="m10" title="${esc('Counted from the rating each row carries. "no record" includes the names the batch did not return. Select several to combine; All clears the rest.')}">verdict filter</span></div>`;
+}
+
 function toggleNameRow(sym) {
   const o = state.namesOpen || (state.namesOpen = []);
   state.namesOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
@@ -8054,8 +8090,15 @@ function renderNames() {
   if (!s) return;
 
   const syms = Object.keys(s);
+  /* VERDICT FILTER (phase 19.3). Applied BEFORE grouping, so the attention groups
+   * and their order survive a filter and an emptied group is simply omitted.
+   * Hidden rows are counted on the count line, never silently dropped. */
+  const F = state.namesFilter || [];
+  const pass = row => !F.length || F.includes(namesCat(row));
+  const showNR = !F.length || F.includes('none');   // not-returned rows have no record
+  const shownSyms = syms.filter(t => pass(s[t]));
   const buckets = [[], [], []];
-  for (const t of syms) buckets[groupOf(s[t])].push(s[t]);
+  for (const t of shownSyms) buckets[groupOf(s[t])].push(s[t]);
   buckets.forEach((rows, g) => sortWithin(g, rows));
 
   const longBySym = {};
@@ -8066,7 +8109,7 @@ function renderNames() {
   const NC = NAMES_HEAD.length;
   let bad = 0;
   const assertTr = (tr, key) => { if (!tableAssertRow(tableCellsOf(tr), NC, 'NAMES_ROW_CELL_MISMATCH', key)) bad++; return tr; };
-  let html = `<table><thead><tr>${NAMES_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}${h.tip ? ` title="${esc(typeof h.tip === 'function' ? h.tip() : h.tip)}"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`;
+  let html = namesFilterHtml(syms) + `<table><thead><tr>${NAMES_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}${h.tip ? ` title="${esc(typeof h.tip === 'function' ? h.tip() : h.tip)}"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`;
 
   buckets.forEach((rows, g) => {
     if (!rows.length) return;
@@ -8089,7 +8132,7 @@ function renderNames() {
   /* Names we asked for that the batch never returned. Silently dropping them
    * would make the table quietly incomplete — the exact failure the Worker's
    * 30-symbol truncation causes. */
-  if (state.notReturned.length) {
+  if (state.notReturned.length && showNR) {
     html += assertTr(`<tr class="grp"><td colspan="${NC}">Requested but not returned · ${state.notReturned.length}
       <span class="why">— asked for by symbol, absent from the batch response</span></td></tr>`, 'group not-returned');
     for (const t of state.notReturned) {
@@ -8106,9 +8149,13 @@ function renderNames() {
   html += `</tbody></table>`;
   body.innerHTML = html;
 
-  const shown = syms.length + state.notReturned.length;
+  const total = syms.length + state.notReturned.length;
+  const shown = shownSyms.length + (showNR ? state.notReturned.length : 0);
+  const filt = F.length
+    ? ` · filter: ${F.map(k => NAMES_FILTERS.find(f => f.key === k).label).join(', ')} · ${total - shown} hidden by the filter`
+    : '';
   document.getElementById('names-count').textContent =
-    `· ${shown} of ${state.asked.length} requested · sorted by attention · row expands`;
+    `· showing ${shown} of ${total}${filt} · ${total} of ${state.asked.length} requested · sorted by attention · row expands`;
 
   renderWlEdit();
   renderNotes();

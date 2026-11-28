@@ -36,6 +36,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | session brief: 6:00 → 11:30 → 1:15, "ONE narrative card that updates" (§1 Today) | a **four-slot stack** — 06:00 → 07:15 post-open read → 11:30 → 13:15 — each slot its own card and as-of — phases 8, 17 (revised inline in §1) | each slot is the day's next reading of the plan, not a replacement for it; the 6:00 brief is written before the open |
 > | 4 collapsed evidence groups on the ticker page (§4) | **5** — Technicals / **Fundamentals** / Positioning / Street & story / Record; Fundamentals reads the `/api/quote` payload already held, scores nothing, and offers an on-demand Yahoo related-symbols table — phase 18 (AS BUILT note in §4) | the verdict is generated from fundamentals the page could not show; amended by Amber 2026-11-27 |
 > | Names: 14 columns → 6, Swing σ in the expander (§2, cut list) | **7** — Swing between Trend and Earnings — phase 19 (AS BUILT note in §2) | Swing is a Worker-decided signal, an action rather than context; amended by Amber 2026-11-27 |
+> | Names: one fixed attention sort, no filters (§2) | **verdict filter chips** with counts, applied inside the attention groups, hidden rows counted — phase 19.3 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -241,6 +242,14 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > its three states apart on the face: a σ reading with its signal, a σ reading
 > whose gate declined (`no signal`, dim, because a declined signal is a finding
 > about the reading), and no reading at all, naming why.
+>
+> **Verdict filters** sit above the table — All, BUY, HOLD, SELL, no record,
+> each with its count — and they filter *inside* the attention groups rather than
+> replacing them, so "what are my BUYs near a level" still reads top-down. HOLD
+> and "no record" are separate chips because they are separate facts: one is a
+> verdict the model published, the other is the absence of one. A filter states
+> how many rows it hides; a filtered table that looked complete would be the
+> batch-truncation failure again.
 
 ### 3. OPTIONS (rebuilt Long)
 
