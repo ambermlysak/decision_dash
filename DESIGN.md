@@ -215,6 +215,22 @@ Time-aware — same surface, reordered by session phase:
 
 Default sort: **attention** — triggered > within 3% of level > earnings ≤7d > rest. Everything cut from the row (RSI, SWING σ, FWD P/E, SHORT %, UPSIDE, 52W bar, SECTOR, driver chips) moves to the expander, which also picks up the golden-cross setup detail. Nothing is deleted from the payload — it just stops costing a column.
 
+> **AS BUILT — phase 19 (amendments approved by Amber, 2026-11-27).**
+>
+> **Watchlist editing.** Until phase 19 the Radar adopt was the only write path,
+> so the list could grow from this page but never shrink, and a name could only
+> join if the screeners happened to surface it. Names now has an **add** in its
+> header and a **remove** inside each row's expander — never on the collapsed
+> row, where a stray click would cost a name. Both share one read-modify-save
+> with the Radar adopt, because the save endpoint replaces the whole list and
+> three copies of that logic are three chances to clobber it. The add says what
+> the click will do before it is made: the list is shared by both dashboards,
+> the crons and the Radar's exclusions, and loading the new row generates a
+> verdict. That is the only place this page spends on a write, and the click is
+> the consent. The remove confirm says what removal does NOT do: stored records
+> stay and age out, and a Diversify entry for the same ticker is a different
+> list.
+
 ### 3. OPTIONS (rebuilt Long)
 
 - **Legend → a “?” modal.** All of it. The screen keeps zero words of methodology above the data.

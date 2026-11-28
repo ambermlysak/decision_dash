@@ -112,6 +112,13 @@ silently; flag if a task conflicts.
    patterns, the V/OI table, the projection overlay). Do not reintroduce others;
    do not remove that one.
 8. **Methodology prose never sits above data.** Legends live in a `?` modal.
+9. **Names edits the shared watchlist** (amendment approved by Amber
+   2026-11-27, phase 19). A manual **add** in the Names header and a
+   **remove** inside each row's expander join the Radar adopt as write paths to
+   `watchlist:tickers` — all three through ONE function, `wlMutate()`. Add
+   confirms the symbol on `/api/quote` first and states on its face that the
+   new row will generate a verdict (one Claude call); the click is the consent.
+   Remove is a two-step in-page confirm naming what it does and does not do.
 
 ## Honesty rules (inherited from trading_dash — non-negotiable)
 
@@ -771,6 +778,51 @@ least once:
   `income:prev`) and log a shrink past 30%, which makes a clobber recoverable but
   does not prevent it. Proven in phase 6 by corrupting the local list to 3 names
   and confirming the outgoing POST still carried 40.
+- **ONE watchlist write path: `wlMutate(label, edit, preflight)`** (phase 19).
+  The Radar adopt, the Names add and the Names remove all call it, and it is
+  the only code that POSTs `/api/watchlist/save`. It reads the server list at
+  click time (a failed read saves NOTHING), applies the caller's edit to that
+  copy, refuses an empty list, a duplicate and anything past **`WL_MAX` = 60**,
+  POSTs, and checks the response. **One mutation in flight across all three
+  callers** (`wlMutation`); a second click is refused with a named reason, never
+  queued, never retried.
+  - **THE 60 CAP IS CLIENT-SIDE because the Worker's is silent.**
+    `handleWatchlistSave` uppercases, dedupes and `.slice(0, 60)`s with no error,
+    so a 61-name POST would save 60 and return `count: 60` as a success. This
+    page never sends a list longer than 60.
+  - **The response is checked: `count === previousCount + delta`.** The Worker
+    returns `{ok, count, previousCount}`, with `previousCount` read from KV at
+    save time. Anything else renders `WL_COUNT_MISMATCH` with both numbers. When
+    `previousCount` differs from the length this page read at click time, the
+    success message says another write landed in between.
+  - **A PRE-SAVE CHECK MUST RUN UNDER THE LOCK.** The add's symbol check
+    (`GET /api/quote`, `wlQuoteCheck()`) is passed as `preflight` and runs
+    inside the lock. The first version ran it before taking the lock, and the
+    fixture run showed a remove clicked during an add's quote check going ahead
+    with its own read-and-save. A lock that covers only the write, not the
+    decision to write, is not one mutation in flight.
+  - **ADD SPENDS ONE VERDICT, and the spend is the batch pull, not the save.**
+    After saving, `wlPullIntoStore()` fetches `/api/watchlist/batch?symbols=X` to
+    put the row in the shared store, and that batch queues
+    `refreshTickerAnalysis` for a name with no stored recommendation. The add
+    control says so before the click.
+  - **The symbol check:** shape `^[A-Z0-9.\-]{1,10}$` after upper-casing, then
+    `/api/quote` must carry `price.regularMarketPrice`. An unknown symbol comes
+    back HTTP 200 in the fallback shape with no price and `_meta.ok: false`
+    (probed live on ZZQXJ, 2026-11-27) and is refused as "Yahoo has no quote";
+    the fallback WITH a chart price is refused separately, because a chart price
+    alone does not confirm the listing.
+  - **Remove** re-reads at click time, removes only that ticker, and then drops
+    it from `state.stocks` / `asked` / `notReturned` / `longRows` /
+    `longMissing` / `namesOpen` and repaints every surface. A remove whose read
+    finds the ticker already gone saves nothing and drops it from view to match
+    the server. Each removal leaves "removed X, undo" for the page session;
+    undo runs the add path with all of its checks (and so spends like an add).
+  - **Live-tested 2026-11-27 against the shared list, twice:** 40 → add KO → 41
+    (the POST carried all 40 prior names + KO) → remove KO → 40 (all 40, none
+    extra), the server list set-equal and order-equal to the recorded one
+    afterwards. The KO batch pull was served by a fixture, so no verdict was
+    generated.
 - **`income:tickers` is a DIFFERENT list from `watchlist:tickers`** and holds
   `{ ticker, addBelow, category }` entries. `/api/income/save` allowlists exactly
   those three fields and strips the rest. The category round-trips verbatim; the
@@ -1235,6 +1287,12 @@ least once:
   an invariant: no code in `index.html` asserts cells-per-row against the header
   count (see *Specified, never built*).
 
+- **Names row-expander state lives in `state.namesOpen`, not on the DOM** (phase
+  19). `toggleRow(tr)` toggled a `.hide` class, and `renderNames()` rebuilds the
+  table on every `paintAll()` (a focus re-read, the long batch landing, any
+  watchlist write), so an open row closed on any of them, and a remove confirm
+  inside it would vanish mid-confirm. `toggleRow` is deleted; rows call
+  `toggleNameRow(sym)`. Same rule as the queue's expansion state.
 - **A badge hand-written in markup is a badge free to lie** (phase 12).
   `#build-tag` in the nav read `verdict-p11-1` and **nothing in the page ever
   wrote to it** — the visible build stamp and `window.DD_BUILD` were two
@@ -1358,6 +1416,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 17 | **The 07:15 post-open read** — `postOpen{}` from `/api/daily` (trading_dash `345f9c3`) as the fourth brief slot, 06:00 → 07:15 → 11:30 → 13:15: schema gate, ptDate×ts cross-check, five `_instr.phase` outcomes rendered from phase AND `complete` (narrative card / dim finding card / `inconsistent`), write time and prices as-of both on the face, baseline notes, `inputs` verbatim in the expander, the key-presence discriminator splitting `not-written` / `field-absent` / `absent-unproven`, and the existing bank; the other three cards unchanged | `200f8cf` |
 | 18 | **Fundamentals evidence group + on-demand related symbols** — design contract #1 amended to 5 groups; `groupFundamentals()` between Technicals and Positioning, read from the `/api/quote` payload already held (zero new requests on load): Growth / Profitability / Balance sheet / Cash flow (+ FCF yield, computed here) / Valuation, Yahoo field name and raw on hover, four absence states named apart (module · field · empty `{}` · refused negative P/E) and a published zero rendered as one; the fund (`quoteType` ETF) and price-only-fallback states as single stated lines; a provenance foot naming the verdict's and the quote's as-ofs; and a button that fetches `/api/peers` + 3 `/api/quote` sequentially, cached per session, rendered as "Yahoo recommended symbols (the API's recommendedSymbols), not an industry peer set" (label corrected in phase 19 task 0 — the first version said "co-viewed by Yahoo users", which nothing in the response states) with a cells-per-header assertion in code | the phase-18 commit () |
 | 19.0 | **Phase-18 corrections** — `grossMargins` exactly 0 keeps rendering `0.0%` and gains a dim `as published` tag (Yahoo's zero is commonly a placeholder for banks and insurers); the related-symbols label now reads "Yahoo recommended symbols (the API's recommendedSymbols), not an industry peer set" — "co-viewed by Yahoo users" was a claim nothing in the response makes | `git log --grep "Phase 19.0"` |
+| 19.1 | **Watchlist add and remove on Names** — `wlMutate()` as the one write path for Radar adopt / add / remove (read at click time, one mutation in flight with the pre-save check under the lock, 60 cap enforced client-side, empty list refused, `count === previousCount + delta` checked); add with symbol shape + `/api/quote` confirmation, an "N of 60" count and an on-face statement that the new row spends one verdict; remove as a two-step in-page confirm in the expander with session undo; expander open state moved from a DOM class into `state.namesOpen` | `git log --grep "Phase 19.1"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to

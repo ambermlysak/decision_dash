@@ -592,6 +592,16 @@ tr.cdeep > td { background: var(--bg-1); font-size: 10.5px; color: var(--ink-2);
 .fundrow .v .m10 { color: var(--ink-3); }
 .fundnote { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); line-height: 1.7; margin-top: 10px; }
 .fundstate { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-1); font-size: 12.5px; margin-top: 8px; }
+.wledit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
+.wledit input { background: var(--bg-2); border: 1px solid var(--line); color: var(--ink-0); font-family: var(--mono); font-size: 12px; padding: 5px 8px; border-radius: 6px; width: 110px; text-transform: uppercase; }
+.wlconsent { flex-basis: 100%; font-size: 11.5px; color: var(--ink-2); line-height: 1.5; }
+.wlmsg { flex-basis: 100%; font-family: var(--mono); font-size: 11px; color: var(--ink-1); margin-top: 4px; }
+.wlmsg.err { color: var(--bear); }
+.wlrm { margin-top: 10px; font-size: 12px; }
+.wlrm.confirm { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink-1); }
+.wlrm.confirm .btn { margin-top: 8px; margin-right: 8px; }
+.linkbtn { background: none; border: 0; color: var(--cyan); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline dotted; padding: 0; }
+.linkbtn:disabled { color: var(--ink-3); cursor: default; }
 .fundpeers { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
 .fundpeers table td { font-family: var(--mono); font-size: 11px; padding: 6px 8px; }
 .fundpeers table td.subj { color: var(--ink-0); }
@@ -869,6 +879,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
       Names <span class="n" id="names-count">· loading</span>
       <span class="right badges" id="names-badges"></span>
     </h2>
+    <div id="names-edit"></div>
     <div id="names-body"><div class="statusbox"><div class="loading">loading the watchlist…</div></div></div>
     <div class="footnote" id="names-notes"></div>
   </section>
@@ -992,7 +1003,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'names-p19-0';
+const DD_BUILD = 'names-p19-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1539,11 +1550,29 @@ function expanderRow(s, meta, fetchedAtMs) {
     s.swingAsOf ? `swing as-of ${esc(s.swingAsOf)}` : null,
   ].filter(Boolean).join(' · ');
 
-  return `<tr class="xrow hide"><td colspan="6">
+  return `<tr class="xrow${(state.namesOpen || []).includes(s.symbol) ? '' : ' hide'}"><td colspan="6">
     <div class="chips">${chips.join('')}${drivers}</div>
     ${summary}
     <div class="xprov">${prov}</div>
+    ${wlRemoveHtml(s.symbol)}
   </td></tr>`;
+}
+
+/* Remove lives INSIDE the expander, never on the collapsed row, and is two-step:
+ * the confirm is rendered in the page (no browser dialog) and names what removal
+ * does and does not do. */
+function wlRemoveHtml(sym) {
+  const m = wlUi.rmMsg[sym];
+  const msg = m ? `<div class="wlmsg ${m.ok ? '' : 'err'}">${esc(m.text)}</div>` : '';
+  const busy = Boolean(wlMutation);
+  if (wlUi.rmConfirm !== sym) return `<div class="wlrm"><button class="linkbtn" ${busy ? 'disabled' : ''}
+    onclick="event.stopPropagation();wlRemoveAsk('${esc(sym)}')">remove from watchlist</button>${msg}</div>`;
+  return `<div class="wlrm confirm" onclick="event.stopPropagation()">
+    <div>Remove <b>${esc(sym)}</b> from the watchlist? It leaves the shared list for <b>both dashboards and the nightly jobs</b>.
+      Stored records for ${esc(sym)} (its verdict, long row, history) are <b>not deleted</b> — they age out on their own.
+      A Diversify entry for ${esc(sym)} is a different list and is not touched.</div>
+    <button class="btn" ${busy ? 'disabled' : ''} onclick="event.stopPropagation();wlRemove('${esc(sym)}')">${wlUi.rmBusy === sym ? 'removing…' : `confirm — remove ${esc(sym)}`}</button>
+    <button class="linkbtn" ${busy ? 'disabled' : ''} onclick="event.stopPropagation();wlRemoveCancel()">cancel</button>${msg}</div>`;
 }
 
 /* ═══ ATTENTION SORT ═══════════════════════════════════════════════════════ */
@@ -2682,47 +2711,129 @@ function renderRadar() {
 
 const radarUi = { adopting: null, errors: {}, adopted: {} };
 
-/* READ-THEN-APPEND. The save endpoint REPLACES the whole list, so pushing a
- * locally-held copy would silently drop anything added elsewhere since our
- * fetch — the clobber the Worker's shrink guard and `watchlist:prev` snapshot
- * exist to make recoverable. We re-read the server list at click time. */
+/* ═══ THE ONE WATCHLIST WRITE PATH (phase 19) ═══════════════════════════════
+ * Three callers — the Radar adopt, the Names add, the Names remove — and ONE
+ * read-modify-save, so the rules below cannot drift apart between them:
+ *
+ *  - READ AT CLICK TIME. /api/watchlist/save REPLACES the whole list, so the
+ *    edit is applied to the server copy read inside this call, never to a
+ *    locally-held snapshot (which would silently drop anything changed elsewhere
+ *    since our fetch). A failed read saves NOTHING.
+ *  - ONE MUTATION IN FLIGHT across all three callers (`wlMutation`). A second
+ *    click while one runs is refused with a named reason, never queued.
+ *  - THE 60 CAP IS ENFORCED HERE. handleWatchlistSave does `.slice(0, 60)` with
+ *    no error, so a 61-name list would save 60 and drop one silently. A list
+ *    longer than WL_MAX is never sent.
+ *  - NEVER AN EMPTY LIST.
+ *  - THE RESPONSE IS CHECKED: `count` must equal `previousCount + delta` (the
+ *    Worker reads `previousCount` from KV at save time). Anything else is a
+ *    named mismatch carrying both numbers, not a success.
+ *  - No silent retry anywhere: every failure is returned to the caller, which
+ *    leaves it on screen. */
+const WL_MAX = 60;                       // handleWatchlistSave's silent .slice(0, 60)
+const WL_SYM_RE = /^[A-Z0-9.\-]{1,10}$/; // letters, digits, dot, hyphen; ≤ 10
+let wlMutation = null;                   // label of the one write in flight
+
+async function wlMutate(label, edit, preflight) {
+  if (wlMutation) return { ok: false, state: 'busy', why: `another watchlist change is in flight (${wlMutation}) — nothing was saved; try again once it finishes` };
+  wlMutation = label;
+  paintWlControls();
+  try {
+    /* A pre-save check (the add's symbol confirmation) runs UNDER THE LOCK, so a
+     * second click during it is refused rather than racing it. Found by the
+     * phase-19 fixture run: with the check outside the lock, a remove clicked
+     * while an add was still reading /quote went ahead with its own write. */
+    if (preflight) {
+      const why = await preflight();
+      if (why) return { ok: false, state: 'refused', why };
+    }
+    let cur;
+    try { cur = await apiFetch('/watchlist'); }
+    catch (e) { return { ok: false, state: 'read-failed', why: `the server list could not be read (${e.message}) — nothing was saved, because a list we did not read cannot be edited safely` }; }
+    const list = Array.isArray(cur.tickers) ? cur.tickers.map(t => String(t).toUpperCase()) : null;
+    if (!list) return { ok: false, state: 'read-failed', why: 'GET /api/watchlist carried no tickers array — nothing was saved' };
+
+    const plan = edit(list.slice());
+    if (plan.noop) return { ok: true, state: 'noop', why: plan.noop, before: list.length };
+    const next = plan.next;
+    if (!Array.isArray(next) || !next.length) return { ok: false, state: 'refused', why: 'refusing to save an empty watchlist — the save endpoint replaces the whole list', before: list.length };
+    if (new Set(next).size !== next.length) return { ok: false, state: 'refused', why: 'the edited list carries a duplicate — not sent', before: list.length };
+    if (next.length > WL_MAX) return { ok: false, state: 'refused', why: `the list would be ${next.length} names and the save endpoint keeps only the first ${WL_MAX} without an error — not sent`, before: list.length };
+
+    let res;
+    try {
+      const r = await fetch(API_BASE + '/watchlist/save', {
+        method: 'POST',
+        headers: { 'x-dash-key': DASH_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tickers: next }),
+      });
+      if (!r.ok) {
+        let body = ''; try { body = (await r.text()).slice(0, 200); } catch {}
+        return { ok: false, state: 'save-failed', why: `POST /api/watchlist/save answered HTTP ${r.status}${r.status === 401 ? ' (DASH_KEY rejected)' : ''}${body ? ` — ${body}` : ''}`, before: list.length };
+      }
+      res = await r.json();
+    } catch (e) {
+      return { ok: false, state: 'save-failed', why: `POST /api/watchlist/save failed with no response (${e.message}) — the save may or may not have landed; reload to see the server list`, before: list.length };
+    }
+    const expected = isNum(res.previousCount) ? res.previousCount + plan.delta : null;
+    const out = { before: list.length, sent: next.length, previousCount: res.previousCount, count: res.count, expected, delta: plan.delta };
+    if (!isNum(res.count) || !isNum(res.previousCount)) return { ...out, ok: false, state: 'mismatch', why: `the save response carried count ${res.count} / previousCount ${res.previousCount} — not both numbers, so the write cannot be confirmed` };
+    if (res.count !== expected) return { ...out, ok: false, state: 'mismatch', why: `WL_COUNT_MISMATCH: the save response says count ${res.count}, expected previousCount ${res.previousCount} ${plan.delta > 0 ? '+' : '−'} ${Math.abs(plan.delta)} = ${expected}. The server list may not be what this page intended; reload to see it` };
+    if (res.previousCount !== list.length) out.note = `the server held ${res.previousCount} names at save time against the ${list.length} read at click time — another write landed in between`;
+    return { ...out, ok: true, state: 'saved' };
+  } finally {
+    wlMutation = null;
+    paintWlControls();
+  }
+}
+
+/* Repaint every control that reflects `wlMutation` (the add button, each
+ * remove confirm, the Radar adopt buttons) without a full paintAll. */
+function paintWlControls() {
+  if (typeof renderWlEdit === 'function') renderWlEdit();
+  if (state.stocks && currentView() === 'names') renderNames();
+  renderRadar();
+}
+
+/* Pull one newly-saved name into the shared store, as the Radar adopt always
+ * did, so Names and the queue see it this session. THIS IS THE SPEND: the batch
+ * queues refreshTickerAnalysis for a name with no stored recommendation. */
+async function wlPullIntoStore(sym) {
+  state.asked = Array.isArray(state.asked) ? [...new Set([...state.asked, sym])] : [sym];
+  try {
+    const d = await apiFetch('/watchlist/batch?symbols=' + encodeURIComponent(sym));
+    if (d.stocks && d.stocks[sym]) {
+      state.stocks = state.stocks || {};
+      state.stocks[sym] = d.stocks[sym];
+      state.notReturned = (state.notReturned || []).filter(t => t !== sym);
+    } else if (!(state.notReturned || []).includes(sym)) {
+      state.notReturned = [...(state.notReturned || []), sym];
+    }
+    return null;
+  } catch (e) {
+    if (!(state.notReturned || []).includes(sym)) state.notReturned = [...(state.notReturned || []), sym];
+    return 'saved, but the batch fetch for it failed: ' + e.message;
+  } finally {
+    paintAll();
+  }
+}
+
+/* READ-THEN-APPEND, through the shared path above. */
 async function adoptTicker(sym) {
   if (radarUi.adopting) return;
   radarUi.adopting = sym;
   delete radarUi.errors[sym];
   renderRadar();
   try {
-    const cur = await apiFetch('/watchlist');
-    const list = Array.isArray(cur.tickers) ? cur.tickers.slice() : null;
-    if (!list) throw new Error('the current watchlist could not be read — not saving a list we did not read');
-    if (list.includes(sym)) {
-      radarUi.adopted[sym] = 'already on the server list';
-    } else {
-      list.push(sym);
-      const r = await fetch(API_BASE + '/watchlist/save', {
-        method: 'POST',
-        headers: { 'x-dash-key': DASH_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tickers: list }),
-      });
-      if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { kind: 'http', status: r.status });
-      const res = await r.json();
-      radarUi.adopted[sym] = `added — server list ${res.previousCount} → ${res.count}. `
-        + 'This grows the sweep universe BOTH dashboards share: the crons, the batch endpoints and the radar\'s own exclusions all read it.';
-    }
-    /* Pull the new name into the shared store so Names and the queue see it
-     * this session rather than after a reload. */
-    state.asked = Array.isArray(state.asked) ? [...new Set([...state.asked, sym])] : [sym];
-    try {
-      const d = await apiFetch('/watchlist/batch?symbols=' + sym);
-      if (d.stocks && d.stocks[sym]) {
-        state.stocks = state.stocks || {};
-        state.stocks[sym] = d.stocks[sym];
-        state.notReturned = (state.notReturned || []).filter(t => t !== sym);
-      }
-    } catch (e) {
-      radarUi.errors[sym] = 'saved, but the batch fetch for it failed: ' + e.message;
-    }
-    paintAll();
+    const r = await wlMutate('radar adopt ' + sym, list => list.includes(sym)
+      ? { noop: 'already on the server list' }
+      : { next: [...list, sym], delta: +1 });
+    if (!r.ok) throw new Error(r.why);
+    if (r.state === 'noop') radarUi.adopted[sym] = r.why;
+    else radarUi.adopted[sym] = `added — server list ${r.previousCount} → ${r.count}${r.note ? ` (${r.note})` : ''}. `
+      + 'This grows the sweep universe BOTH dashboards share: the crons, the batch endpoints and the radar\'s own exclusions all read it.';
+    const pullErr = await wlPullIntoStore(sym);
+    if (pullErr) radarUi.errors[sym] = pullErr;
   } catch (e) {
     /* Never retry silently — the error stands on the row. */
     radarUi.errors[sym] = e.message + (e.status === 401 ? ' (DASH_KEY rejected)' : '');
@@ -7770,6 +7881,126 @@ const state = {
   errors: {},   // per-module failure, so one dead endpoint cannot blank the tab
 };
 
+/* ═══ NAMES: watchlist add / remove (phase 19) ═══════════════════════════════
+ * Both go through wlMutate(). State lives in `wlUi`, never on the DOM, because
+ * renderNames() rebuilds its subtree on every paintAll(). */
+const wlUi = {
+  draft: '',          // the add input's text, kept across repaints
+  addBusy: null,      // symbol being checked/added
+  addMsg: null,       // { ok, text } — the last add outcome, on screen until the next try
+  rmConfirm: null,    // symbol showing its two-step confirm
+  rmBusy: null,
+  rmMsg: {},          // sym -> { ok, text }
+  removed: [],        // syms removed this page session, each with an undo
+};
+
+/** The pre-save symbol check: GET /api/quote/:sym (no AI on that path) must
+ *  carry a price module with a regular market price. Returns null when the
+ *  symbol is confirmed, else the stated reason. */
+async function wlQuoteCheck(sym) {
+  let q;
+  try { q = await apiFetch('/quote/' + encodeURIComponent(sym)); }
+  catch (e) { return `the quote check failed — GET /api/quote/${sym} answered ${e.message}; nothing was saved`; }
+  const ps = fundPayloadState(q);
+  const px = ps.qm?.price?.regularMarketPrice;
+  const hasPx = isNum(px?.raw ?? px);
+  if (ps.st === 'no-result') return `GET /api/quote/${sym} carried no quoteSummary result — the symbol could not be confirmed; nothing was saved`;
+  if (ps.st === 'fallback' && !hasPx) return `Yahoo has no quote for ${sym}: the Worker's quoteSummary read failed and its chart fallback carried no price${q?._meta?.ok === false ? ' (_meta.ok false)' : ''} — an unknown symbol, or a Yahoo outage; nothing was saved`;
+  if (ps.st === 'fallback') return `GET /api/quote/${sym} served its price-only fallback (the Worker's quoteSummary read failed) — a chart price alone does not confirm the listing; nothing was saved`;
+  if (!hasPx) return `GET /api/quote/${sym} carries no price.regularMarketPrice — the symbol could not be confirmed; nothing was saved`;
+  return null;
+}
+
+async function wlAdd(raw, fromUndo) {
+  if (wlMutation) { wlUi.addMsg = { ok: false, text: `another watchlist change is in flight (${wlMutation}) — nothing was saved` }; renderWlEdit(); return; }
+  const sym = String(raw ?? '').trim().toUpperCase();
+  if (!sym) { wlUi.addMsg = { ok: false, text: 'type a ticker first' }; renderWlEdit(); return; }
+  if (!WL_SYM_RE.test(sym)) {
+    wlUi.addMsg = { ok: false, text: `"${String(raw).trim()}" refused — a ticker here is letters, digits, dot and hyphen only, at most 10 characters` };
+    renderWlEdit(); return;
+  }
+  wlUi.addBusy = sym; wlUi.addMsg = { ok: true, text: `checking ${sym} against GET /api/quote…` }; renderWlEdit();
+  try {
+    const r = await wlMutate('add ' + sym, list => {
+      if (list.includes(sym)) return { noop: `${sym} is already on the server list — nothing was saved` };
+      return { next: [...list, sym], delta: +1 };   // a list past WL_MAX is refused, with its reason, inside wlMutate
+    }, () => wlQuoteCheck(sym));
+    if (!r.ok) { wlUi.addMsg = { ok: false, text: r.why }; return; }
+    if (r.state === 'noop') { wlUi.addMsg = { ok: true, text: r.why }; return; }
+    wlUi.addMsg = { ok: true, text: `added ${sym} — server list ${r.previousCount} → ${r.count}${r.note ? ` (${r.note})` : ''}. Loading its row now${fromUndo ? ' (undo)' : ''}.` };
+    wlUi.draft = '';
+    wlUi.removed = wlUi.removed.filter(t => t !== sym);
+    const pullErr = await wlPullIntoStore(sym);
+    wlUi.addMsg = pullErr
+      ? { ok: false, text: `added ${sym} (server list ${r.previousCount} → ${r.count}), but ${pullErr}` }
+      : { ok: true, text: `added ${sym} — server list ${r.previousCount} → ${r.count}${r.note ? ` (${r.note})` : ''}.` };
+  } finally {
+    wlUi.addBusy = null;
+    renderWlEdit();
+  }
+}
+
+function wlRemoveAsk(sym) { wlUi.rmConfirm = sym; delete wlUi.rmMsg[sym]; renderNames(); }
+function wlRemoveCancel() { wlUi.rmConfirm = null; renderNames(); }
+
+async function wlRemove(sym) {
+  if (wlMutation) { wlUi.rmMsg[sym] = { ok: false, text: `another watchlist change is in flight (${wlMutation}) — nothing was saved` }; renderNames(); return; }
+  wlUi.rmBusy = sym; renderNames();
+  try {
+    const r = await wlMutate('remove ' + sym, list => list.includes(sym)
+      ? { next: list.filter(t => t !== sym), delta: -1 }
+      : { noop: `${sym} is not on the server list (it may have been removed elsewhere) — nothing was saved; dropped from this page's view to match the server list` });
+    if (!r.ok) { wlUi.rmMsg[sym] = { ok: false, text: r.why }; return; }
+    wlUi.rmConfirm = null;
+    if (r.state === 'noop') { wlUi.rmMsg[sym] = { ok: true, text: r.why }; }
+    else { wlUi.addMsg = { ok: true, text: `removed ${sym} — server list ${r.previousCount} → ${r.count}${r.note ? ` (${r.note})` : ''}.` }; }
+    /* Drop it from the shared store either way: the server list does not carry it. */
+    if (state.stocks) delete state.stocks[sym];
+    state.asked = (state.asked || []).filter(t => t !== sym);
+    state.notReturned = (state.notReturned || []).filter(t => t !== sym);
+    if (Array.isArray(state.longRows)) state.longRows = state.longRows.filter(x => x.symbol !== sym);
+    if (Array.isArray(state.longMissing)) state.longMissing = state.longMissing.filter(x => x.symbol !== sym);
+    state.namesOpen = (state.namesOpen || []).filter(t => t !== sym);
+    if (r.state === 'saved' && !wlUi.removed.includes(sym)) wlUi.removed.push(sym);
+    paintAll();
+  } finally {
+    wlUi.rmBusy = null;
+    renderNames();
+    renderWlEdit();
+  }
+}
+
+/** The control in the Names header. States what a click will do BEFORE it is
+ *  made — the click is the consent; nothing spends before it. */
+function renderWlEdit() {
+  const el = document.getElementById('names-edit');
+  if (!el) return;
+  const n = Array.isArray(state.asked) ? state.asked.length : null;
+  const busy = Boolean(wlUi.addBusy || wlMutation);
+  const atCap = isNum(n) && n >= WL_MAX;
+  const msg = wlUi.addMsg ? `<div class="wlmsg ${wlUi.addMsg.ok ? '' : 'err'}">${esc(wlUi.addMsg.text)}</div>` : '';
+  const undo = wlUi.removed.length ? `<div class="wlmsg">${wlUi.removed.map(t =>
+    `removed ${esc(t)}, <button class="linkbtn" ${busy ? 'disabled' : ''} onclick="wlAdd('${esc(t)}', true)">undo</button>`).join(' · ')}
+    <span class="dim">— undo runs the add path, with all of its checks</span></div>` : '';
+  /* Re-focusing the input after a repaint would steal focus from the page; the
+   * draft text is kept in state instead. */
+  el.innerHTML = `<div class="wledit">
+    <input id="wl-add-in" maxlength="12" placeholder="ticker" value="${esc(wlUi.draft)}" ${busy ? 'disabled' : ''}
+      oninput="wlUi.draft=this.value" onkeydown="if(event.key==='Enter')wlAdd(this.value)" />
+    <button class="btn" ${busy ? 'disabled' : ''} onclick="wlAdd(document.getElementById('wl-add-in').value)">${wlUi.addBusy ? `adding ${esc(wlUi.addBusy)}…` : 'add'}</button>
+    <span class="m10" title="${esc(`handleWatchlistSave keeps only the first ${WL_MAX} names without an error, so this page refuses an add past ${WL_MAX} itself`)}">${isNum(n) ? n : '—'} of ${WL_MAX}${atCap ? ' · full' : ''}</span>
+    <div class="wlconsent">Adds the symbol to the <b>shared</b> watchlist — read by both dashboards, the crons and the Radar's exclusions.
+      The symbol is first confirmed with GET /api/quote (no AI). Loading the new row then generates a verdict for it
+      (<b>one Claude call</b>) if none is stored. Clicking add is the consent; nothing spends before it.</div>
+    ${msg}${undo}</div>`;
+}
+
+function toggleNameRow(sym) {
+  const o = state.namesOpen || (state.namesOpen = []);
+  state.namesOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
+  renderNames();
+}
+
 function renderNames() {
   const body = document.getElementById('names-body');
   const s = state.stocks;
@@ -7799,7 +8030,7 @@ function renderNames() {
     html += `<tr class="grp"><td colspan="6">${GROUP_LABELS[g][0]} · ${rows.length}
       <span class="why">— ${GROUP_LABELS[g][1]}</span></td></tr>`;
     for (const row of rows) {
-      html += `<tr class="row" onclick="toggleRow(this)">`
+      html += `<tr class="row" onclick="toggleNameRow('${esc(row.symbol)}')">`
             + tickerCell(row)
             + verdictCell(row, state.analysisLoading)
             + levelCell(row)
@@ -7833,6 +8064,7 @@ function renderNames() {
   document.getElementById('names-count').textContent =
     `· ${shown} of ${state.asked.length} requested · sorted by attention · row expands`;
 
+  renderWlEdit();
   renderNotes();
   refreshBadges();
 }
@@ -7864,10 +8096,9 @@ function refreshBadges() {
   el.innerHTML = parts.join(' ');
 }
 
-function toggleRow(tr) {
-  const x = tr.nextElementSibling;
-  if (x && x.classList.contains('xrow')) x.classList.toggle('hide');
-}
+/* toggleRow(tr) — which toggled a DOM class — is DELETED (phase 19): renderNames()
+ * rebuilds its subtree on every paintAll(), so a class was wiped by any repaint.
+ * Open rows live in state.namesOpen; see toggleNameRow(). */
 
 function renderFailure(err, where) {
   const body = document.getElementById('names-body');
@@ -8112,6 +8343,7 @@ function loadToday(reason) {
  * on screen without either tab owning the data. */
 function paintAll() {
   if (state.stocks) renderNames();
+  renderWlEdit();   // the add control renders even when the batch failed
   renderToday();
   renderOptions();
   if (tk.sym) renderTicker();   // the ticker page reads the shared store too
