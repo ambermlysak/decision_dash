@@ -13,8 +13,8 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> Phases 0–18 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
-> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–18 (to
+> Phases 0–19 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–19 (to
 > 2026-11-27) extended it. `CLAUDE.md`'s build plan lists every commit.
 > Four tabs — **Today · Names · Options · Diversify** — plus the per-ticker page.
 >
@@ -37,6 +37,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | 4 collapsed evidence groups on the ticker page (§4) | **5** — Technicals / **Fundamentals** / Positioning / Street & story / Record; Fundamentals reads the `/api/quote` payload already held, scores nothing, and offers an on-demand Yahoo related-symbols table — phase 18 (AS BUILT note in §4) | the verdict is generated from fundamentals the page could not show; amended by Amber 2026-11-27 |
 > | Names: 14 columns → 6, Swing σ in the expander (§2, cut list) | **7** — Swing between Trend and Earnings — phase 19 (AS BUILT note in §2) | Swing is a Worker-decided signal, an action rather than context; amended by Amber 2026-11-27 |
 > | Names: one fixed attention sort, no filters (§2) | **verdict filter chips** with counts, applied inside the attention groups, hidden rows counted — phase 19.3 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
+> | Names default sort: attention, the only order (§2) | attention stays the default; **column sorting** on six of seven columns (not Options), nulls last both ways — phase 19.4 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -250,6 +251,17 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > verdict the model published, the other is the absence of one. A filter states
 > how many rows it hides; a filtered table that looked complete would be the
 > batch-truncation failure again.
+>
+> **Column sorting** answers the question the attention order does not ask:
+> "which names are deepest into a swing signal", "what reports soonest". A click
+> flattens the groups into one list sorted by that column; a second click
+> reverses it; one link restores attention order, which stays the default
+> because it is the decision order. Every key is the value the cell already
+> shows. Nothing new is measured for sorting, and a cell showing a dash sorts
+> as missing in both directions, never as zero. Options does not sort, because
+> its content depends on which rows happen to be loaded; a table whose order
+> changed when you opened an Options row would be ranking the cache, not the
+> names.
 
 ### 3. OPTIONS (rebuilt Long)
 

@@ -9,9 +9,9 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-11-27): phases 0–18 are SHIPPED**, the last (phase 18,
-the Fundamentals group) on 2026-11-27. Phases 0–7 made the dashboard feature-complete against the design
-contract (2026-08-19); 8–18 extended it. Live at
+**Status (as of 2026-11-27): phases 0–19 are SHIPPED**, the last (phase 19,
+Names editing / Swing / filters / sorting) on 2026-11-27. Phases 0–7 made the dashboard feature-complete against the design
+contract (2026-08-19); 8–19 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
 commit of each phase.
 
@@ -1266,7 +1266,7 @@ least once:
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 969–8234 of 8236 as of phase 18; the
+- **`index.html` is ONE inline `<script>` block (lines 987–8642 of 8644 as of phase 19.4; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1297,6 +1297,16 @@ least once:
   `namesSwingCell` to return a bare `<span>` — the exact phase-7 shape — which
   logged on all 39 rows. Other tables are listed in *Specified, never built*.
 
+- **A SORT KEY IS THE VALUE THE CELL SHOWS, AND ITS NULL IS THE CELL'S DASH**
+  (phase 19.4). Each Names sort key is read through the same condition the
+  cell renders through. Trend sorts on `crossGap`, and only when `trendCell()`
+  would print it (`crossSpread` / `crossFast` / `crossSlow` all present); a row
+  showing "—" is null. Earnings sorts on `daysToEarnings ≥ 0` only, so a stale
+  past date sorts with the nulls, as the attention grouping excludes it. Nulls
+  are last in BOTH directions and never coerced to 0, and `recRank` 0 (a HOLD)
+  sorts between BUY and SELL, not with the no-record nulls. **Options is not
+  sortable**: its chip depends on which long rows are loaded, and order must
+  never depend on a load state (the phase-10 tier-5 rule, again).
 - **A FIELD THE FRONTEND READS PER ROW CAN LIVE ON THE ENVELOPE** (phase 19).
   The expander's Swing line read `s.swingBars` for three phases and rendered
   "over n/p bars" on every name, because `swingThreshold` and `swingBars` ride on
@@ -1403,7 +1413,7 @@ WCAG 1.4.3 excludes inactive UI components.
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
-## Build plan — phases 0–18 shipped (as of 2026-11-27)
+## Build plan — phases 0–19 shipped (as of 2026-11-27)
 
 Rows are in phase order; `fix` rows sit where they landed chronologically.
 
@@ -1436,6 +1446,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 19.1 | **Watchlist add and remove on Names** — `wlMutate()` as the one write path for Radar adopt / add / remove (read at click time, one mutation in flight with the pre-save check under the lock, 60 cap enforced client-side, empty list refused, `count === previousCount + delta` checked); add with symbol shape + `/api/quote` confirmation, an "N of 60" count and an on-face statement that the new row spends one verdict; remove as a two-step in-page confirm in the expander with session undo; expander open state moved from a DOM class into `state.namesOpen` | `git log --grep "Phase 19.1"` |
 | 19.2 | **Swing as a main Names column + the Names table invariant** — 7 columns (Ticker · Verdict · Key level · Trend · **Swing** · Earnings · Options) from one `NAMES_HEAD` array that the header, every colspan and the assertion all read; `namesSwingCell()` with three distinct renders (σ + signal · σ + dim `no signal` · dash naming null vs key-absent) and the gate read from the batch ENVELOPE (`swingThreshold` / `swingBars`, which never existed per row); the duplicate expander chip removed, the gate line kept; every Names `<tr>` asserted against the header count on every render via `tableAssertRow()` (generalised from phase 18's `fundAssertRow`), logging `NAMES_ROW_CELL_MISMATCH` | `git log --grep "Phase 19.2"` |
 | 19.3 | **Names verdict filters** — chips All · BUY · HOLD · SELL · no record, each with its count, multi-select, All clears; keyed off `rating` (`namesCat()`), so HOLD (recRank 0, a published verdict) and no record (recRank null) never share a chip; applied before grouping, so the attention groups and their order survive and an emptied group is omitted; hidden rows stated on the count line ("showing N of M · filter: … · K hidden"); "requested but not returned" rows show under All and no record only; state in `state.namesFilter`, which survives re-render and re-read and resets on load | `git log --grep "Phase 19.3"` |
+| 19.4 | **Names column sorting** — a click on a sortable header flattens the attention groups into one list, a second reverses, "reset to attention order" restores the default; direction shown in text (`▲ asc` / `▼ desc`) as well as the glyph and in words on the count line; keys are the value each cell already shows (`recRank` with 0 between BUY and SELL; `|levelPct|`; **`crossGap`**, null whenever `trendCell()` renders its dash; `swingZ`; `daysToEarnings` upcoming only); nulls last both ways, ties on ticker; Options not sortable (load-state dependent) and says so; combines with the filters; state in `state.namesSort` | `git log --grep "Phase 19.4"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
@@ -1616,13 +1627,14 @@ surface — they are things that were asked for and not started.
 | specified | item | confirmed absent |
 |---|---|---|
 | 2026-11-05 | **Header re-read button** (`rereadAll`) — one control that re-runs the shared sweep | `rereadAll` / `reread`: 0 hits in `index.html`; no commit |
-| 2026-08-25 | **Names: column sorting** | the six Names `<th>` carry no handler; order is the fixed attention sort |
 | 2026-08-25 | **Street ratings graphic** | `groupStreet()` renders the distribution as a text line (`N strong buy · N buy · …`), no graphic |
 | 2026-08-25 | **Chart-pattern reinstatement, with no confidence number** | patterns remain behind the old-terminal escape hatch (design contract #7) |
 | 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | **PARTLY built.** Asserted in code on every render for the related-symbols table (phase 18) and **every Names row** (phase 19.2: `tableAssertRow()` over `tableCellsOf()`, logging `NAMES_ROW_CELL_MISMATCH`). **Options, the Top-3 decomposition, the Earnings history and the Diversify tables still do NOT** |
 
 *Shipped and removed from this table in phase 19: Swing as a main Names
-column (19.2), Names filter-by-verdict chips (19.3).*
+column (19.2), Names filter-by-verdict chips (19.3), Names column sorting
+(19.4). **Still unbuilt as of phase 19: the header re-read button
+(`rereadAll`)** — phase 19 did not touch it.*
 
 **The one-time global-scope collision audit was never done as a task.** No
 commit or doc entry records one; the only collision check on record is the
@@ -1669,6 +1681,11 @@ assigned onto `window`, and not a shadowing that lives inside one function.
   (CDP `Fetch.failRequest`) — the request is counted, never sent. Note that the
   failed batch stops the shared sweep, so request counts taken this way are
   comparable to each other, not to a production load.
+  **Phase 19 served the batch from a FIXTURE instead of blocking it**
+  (`scratchpad/p18/rows.mjs`: deterministic rows over the real 40 tickers,
+  `_meta.source` labelled FIXTURE, never sent to the Worker). Names renders at
+  full size that way, which a blocked batch cannot do. The cost: every Names
+  render check in phase 19 read fixture rows, not live ones.
 
 Same bar as trading_dash, abbreviated:
 

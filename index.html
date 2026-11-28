@@ -600,6 +600,9 @@ tr.cdeep > td { background: var(--bg-1); font-size: 10.5px; color: var(--ink-2);
 .wlrm { margin-top: 10px; font-size: 12px; }
 .wlrm.confirm { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink-1); }
 .wlrm.confirm .btn { margin-top: 8px; margin-right: 8px; }
+th.sortable { cursor: pointer; }
+th.sortable:hover, th.sortable.on { color: var(--ink-0); }
+th .sortdir { font-family: var(--mono); font-size: 10px; color: var(--cyan); }
 .namesfilt { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 8px; }
 .fchip { background: var(--bg-2); border: 1px solid var(--line); color: var(--ink-1); font-family: var(--mono); font-size: 11px; padding: 4px 9px; border-radius: 999px; cursor: pointer; }
 .fchip b { color: var(--ink-0); }
@@ -1007,7 +1010,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'names-p19-3';
+const DD_BUILD = 'names-p19-4';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -8078,6 +8081,61 @@ function namesFilterHtml(syms) {
     <span class="m10" title="${esc('Counted from the rating each row carries. "no record" includes the names the batch did not return. Select several to combine; All clears the rest.')}">verdict filter</span></div>`;
 }
 
+/* ── Column sorting (phase 19.4) ────────────────────────────────────────────
+ * A click on a sortable header FLATTENS the attention groups into one list
+ * sorted by that column; a second click reverses it; "reset to attention order"
+ * restores the grouped default. Each key is the value the cell ALREADY SHOWS —
+ * no new measure is invented for sorting:
+ *  - verdict: recRank. 0 is a real rank (HOLD) and sorts between BUY and SELL;
+ *    null is no record and sorts with the nulls.
+ *  - trend: crossGap, the number trendCell() prints — and null whenever
+ *    trendCell() renders its dash (crossSpread / crossFast / crossSlow absent),
+ *    so a row showing "—" never sorts as if it had a number.
+ *  - earnings: daysToEarnings, UPCOMING ONLY. A negative value is a stale past
+ *    date (the field goes negative when the stored date is behind the report)
+ *    and sorts with the nulls, exactly as the attention grouping excludes it.
+ * NULLS SORT LAST IN BOTH DIRECTIONS and are never coerced to 0. Ties break on
+ * ticker. Options is NOT sortable: its content depends on which long rows
+ * happen to be loaded, and order must never depend on a load state (the
+ * phase-10 tier-5 rule). State in state.namesSort; resets on page load. */
+const NAMES_SORT = {
+  ticker:   { fn: r => r.symbol, str: true, first: 1, words: ['A → Z', 'Z → A'] },
+  verdict:  { fn: r => isNum(r.recRank) ? r.recRank : null, first: -1, words: ['SELL conviction → HOLD → BUY conviction', 'BUY conviction → HOLD → SELL conviction'] },
+  level:    { fn: r => (isNum(r.levelPct) && r.levelKind) ? Math.abs(r.levelPct) : null, first: 1, words: ['nearest the key level first', 'farthest from the key level first'] },
+  trend:    { fn: r => (isNum(r.crossSpread) && isNum(r.crossFast) && isNum(r.crossSlow) && isNum(r.crossGap)) ? r.crossGap : null, first: 1, words: ['smallest SMA gap (crossGap) first', 'largest SMA gap (crossGap) first'] },
+  swing:    { fn: r => isNum(r.swingZ) ? r.swingZ : null, first: 1, words: ['most negative σ first', 'most positive σ first'] },
+  earnings: { fn: r => (isNum(r.daysToEarnings) && r.daysToEarnings >= 0) ? r.daysToEarnings : null, first: 1, words: ['soonest upcoming report first', 'latest upcoming report first'] },
+};
+const NAMES_UNSORTABLE_TIP = 'not sortable — the Options chip depends on which long rows happen to be loaded, and order must never depend on a load state';
+
+function namesSortKey(row, key) {
+  const v = NAMES_SORT[key].fn(row);
+  return v == null || (typeof v === 'number' && !Number.isFinite(v)) ? null : v;
+}
+function namesSortRows(rows, sort) {
+  const def = NAMES_SORT[sort.key];
+  return rows.slice().sort((a, b) => {
+    const av = namesSortKey(a, sort.key), bv = namesSortKey(b, sort.key);
+    if (av == null && bv == null) return String(a.symbol).localeCompare(String(b.symbol));
+    if (av == null) return 1;            // nulls last, BOTH directions
+    if (bv == null) return -1;
+    const c = def.str ? String(av).localeCompare(String(bv)) : av - bv;
+    return (c * sort.dir) || String(a.symbol).localeCompare(String(b.symbol));
+  });
+}
+function namesSortWords(sort) {
+  const def = NAMES_SORT[sort.key];
+  const label = NAMES_HEAD.find(h => h.key === sort.key).label;
+  return `${label}, ${sort.dir === 1 ? 'ascending' : 'descending'} (${def.words[sort.dir === 1 ? 0 : 1]}), nulls last`;
+}
+function namesSortBy(key) {
+  if (!NAMES_SORT[key]) return;
+  const cur = state.namesSort;
+  state.namesSort = cur && cur.key === key ? { key, dir: -cur.dir } : { key, dir: NAMES_SORT[key].first };
+  renderNames();
+}
+function namesSortReset() { state.namesSort = null; renderNames(); }
+
 function toggleNameRow(sym) {
   const o = state.namesOpen || (state.namesOpen = []);
   state.namesOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
@@ -8109,12 +8167,27 @@ function renderNames() {
   const NC = NAMES_HEAD.length;
   let bad = 0;
   const assertTr = (tr, key) => { if (!tableAssertRow(tableCellsOf(tr), NC, 'NAMES_ROW_CELL_MISMATCH', key)) bad++; return tr; };
-  let html = namesFilterHtml(syms) + `<table><thead><tr>${NAMES_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}${h.tip ? ` title="${esc(typeof h.tip === 'function' ? h.tip() : h.tip)}"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`;
+  const SO = state.namesSort;
+  const thHtml = h => {
+    const sortable = Boolean(NAMES_SORT[h.key]);
+    const on = SO && SO.key === h.key;
+    const base = h.tip ? (typeof h.tip === 'function' ? h.tip() : h.tip) : '';
+    const tip = sortable
+      ? `${base ? base + ' · ' : ''}click to sort by ${h.label}${on ? ` (now ${SO.dir === 1 ? 'ascending' : 'descending'}; click again to reverse)` : ''}`
+      : `${base ? base + ' · ' : ''}${NAMES_UNSORTABLE_TIP}`;
+    const dir = on ? ` <span class="sortdir">${SO.dir === 1 ? '▲ asc' : '▼ desc'}</span>` : '';
+    return `<th${h.w ? ` style="width:${h.w}px"` : ''} title="${esc(tip)}"${sortable ? ` class="sortable${on ? ' on' : ''}" onclick="namesSortBy('${h.key}')"` : ''}>${esc(h.label)}${dir}</th>`;
+  };
+  let html = namesFilterHtml(syms) + `<table><thead><tr>${NAMES_HEAD.map(thHtml).join('')}</tr></thead><tbody>`;
 
-  buckets.forEach((rows, g) => {
+  const sortedFlat = SO ? namesSortRows(shownSyms.map(t => s[t]), SO) : null;
+  const groupsToRender = SO
+    ? (sortedFlat.length ? [{ label: `Sorted by ${namesSortWords(SO)}`, why: `<span class="linkbtn" onclick="namesSortReset()">reset to attention order</span>`, rows: sortedFlat, key: 'sorted' }] : [])
+    : buckets.map((rows, g) => ({ label: GROUP_LABELS[g][0], why: GROUP_LABELS[g][1], rows, key: 'group ' + g }));
+  groupsToRender.forEach(({ label, why, rows, key }) => {
     if (!rows.length) return;
-    html += assertTr(`<tr class="grp"><td colspan="${NC}">${GROUP_LABELS[g][0]} · ${rows.length}
-      <span class="why">— ${GROUP_LABELS[g][1]}</span></td></tr>`, 'group ' + g);
+    html += assertTr(`<tr class="grp"><td colspan="${NC}">${esc(label)} · ${rows.length}
+      <span class="why">— ${why}</span></td></tr>`, key);
     for (const row of rows) {
       html += assertTr(`<tr class="row" onclick="toggleNameRow('${esc(row.symbol)}')">`
             + tickerCell(row)
@@ -8155,7 +8228,7 @@ function renderNames() {
     ? ` · filter: ${F.map(k => NAMES_FILTERS.find(f => f.key === k).label).join(', ')} · ${total - shown} hidden by the filter`
     : '';
   document.getElementById('names-count').textContent =
-    `· showing ${shown} of ${total}${filt} · ${total} of ${state.asked.length} requested · sorted by attention · row expands`;
+    `· showing ${shown} of ${total}${filt} · ${total} of ${state.asked.length} requested · ${SO ? `sorted by ${namesSortWords(SO)}` : 'sorted by attention'} · row expands`;
 
   renderWlEdit();
   renderNotes();
