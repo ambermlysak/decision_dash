@@ -583,6 +583,18 @@ tr.cdeep > td { background: var(--bg-1); font-size: 10.5px; color: var(--ink-2);
 .acc.open .ab { display: block; }
 #tk-chart { height: 300px; width: 100%; }
 .indgrid { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+/* Fundamentals group (phase 18). Dimmed text uses ink tiers, never opacity. */
+.fundgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; margin-top: 10px; }
+.fundblk .fh { font-family: var(--mono); font-size: 10px; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.fundrow { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line-soft); font-size: 12px; }
+.fundrow .k { color: var(--ink-2); }
+.fundrow .v { font-family: var(--mono); color: var(--ink-0); text-align: right; }
+.fundrow .v .m10 { color: var(--ink-3); }
+.fundnote { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); line-height: 1.7; margin-top: 10px; }
+.fundstate { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-1); font-size: 12.5px; margin-top: 8px; }
+.fundpeers { margin-top: 14px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.fundpeers table td { font-family: var(--mono); font-size: 11px; padding: 6px 8px; }
+.fundpeers table td.subj { color: var(--ink-0); }
 .newsitem { padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 12.5px; line-height: 1.5; }
 .newsitem:last-child { border: 0; }
 .newsitem a { color: var(--ink-0); text-decoration: none; }
@@ -980,7 +992,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'postopen-slot-1';
+const DD_BUILD = 'fundamentals-p18-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -6713,6 +6725,308 @@ function groupTechnicals(sym) {
   return { sum, body };
 }
 
+/* ── Fundamentals (phase 18) ──────────────────────────────────────────────────
+ * Read ENTIRELY from the /api/quote payload the ticker page already holds — zero
+ * new requests on load. /quote is a raw Yahoo quoteSummary passthrough, so every
+ * figure here is Yahoo's, under Yahoo's field name (on hover), at the as-of the
+ * payload's own _meta states.
+ *
+ * Units, probed live 2026-11-27 on NVDA / KO / JPM / SCHD (see CLAUDE.md):
+ *  - growth, margins, ROE are FRACTIONS (NVDA revenueGrowth raw 1.032, fmt
+ *    "103.20%"), rendered ×100.
+ *  - debtToEquity is PERCENT-SCALED: NVDA raw 14.306 against totalDebt /
+ *    (bookValue × sharesOutstanding) = 38.148B / 267.1B = 0.1428. Rendered ÷100
+ *    as a ratio WITH Yahoo's raw beside it, so the conversion is visible.
+ *  - money fields are raw currency units (financialData.financialCurrency).
+ *
+ * Absence is FOUR different facts and each is named: the module is not in the
+ * payload; the field is not in the module; Yahoo published the field as an empty
+ * object `{}` (JPM debtToEquity / currentRatio / freeCashflow / enterpriseToEbitda,
+ * measured); and a published value this page refuses (a negative P/E). A
+ * published ZERO is none of these — JPM grossMargins arrives raw 0 — and renders
+ * as the zero it is.
+ *
+ * Nothing here is scored: no thresholds, no judgment words. Field definitions
+ * beyond the label (e.g. which period revenueGrowth compares) were NOT
+ * established by the probe and are not stated; the raw field name is on hover. */
+const FUND_FIELDS = {
+  revenueGrowth:     { mod: 'financialData', label: 'revenue growth', kind: 'pctSigned' },
+  earningsGrowth:    { mod: 'financialData', label: 'earnings growth', kind: 'pctSigned' },
+  grossMargins:      { mod: 'financialData', label: 'gross margin', kind: 'pct' },
+  operatingMargins:  { mod: 'financialData', label: 'operating margin', kind: 'pct' },
+  profitMargins:     { mod: 'financialData', label: 'net margin', kind: 'pct' },
+  returnOnEquity:    { mod: 'financialData', label: 'ROE', kind: 'pct' },
+  totalCash:         { mod: 'financialData', label: 'total cash', kind: 'money' },
+  totalDebt:         { mod: 'financialData', label: 'total debt', kind: 'money' },
+  debtToEquity:      { mod: 'financialData', label: 'debt / equity', kind: 'de' },
+  currentRatio:      { mod: 'financialData', label: 'current ratio', kind: 'ratio' },
+  operatingCashflow: { mod: 'financialData', label: 'operating cash flow', kind: 'money' },
+  freeCashflow:      { mod: 'financialData', label: 'free cash flow', kind: 'money' },
+  trailingPE:        { mod: 'summaryDetail', label: 'trailing P/E', kind: 'pe' },
+  forwardPE:         { mod: 'defaultKeyStatistics', label: 'forward P/E', kind: 'pe' },
+  pegRatio:          { mod: 'defaultKeyStatistics', label: 'PEG', kind: 'ratio' },
+  priceToBook:       { mod: 'defaultKeyStatistics', label: 'price / book', kind: 'ratio' },
+  enterpriseToEbitda:{ mod: 'defaultKeyStatistics', label: 'EV / EBITDA', kind: 'ratio' },
+  priceToSalesTrailing12Months: { mod: 'summaryDetail', label: 'price / sales', kind: 'ratio' },
+  marketCap:         { mod: 'price', label: 'market cap', kind: 'money' },
+};
+const FUND_BLOCKS = [
+  ['Growth', ['revenueGrowth', 'earningsGrowth']],
+  ['Profitability', ['grossMargins', 'operatingMargins', 'profitMargins', 'returnOnEquity']],
+  ['Balance sheet', ['totalCash', 'totalDebt', 'debtToEquity', 'currentRatio']],
+  ['Cash flow', ['operatingCashflow', 'freeCashflow', '__fcfYield']],
+  ['Valuation', ['trailingPE', 'forwardPE', 'pegRatio', 'priceToBook', 'enterpriseToEbitda', 'priceToSalesTrailing12Months']],
+];
+const FUND_FUND_TYPES = new Set(['ETF', 'MUTUALFUND', 'MONEYMARKET']);
+
+/** One field's state. `ok` carries a finite raw; every other state is a named absence. */
+function fundRead(qm, key) {
+  const spec = FUND_FIELDS[key];
+  const path = `${spec.mod}.${key}`;
+  const mod = qm?.[spec.mod];
+  if (!mod || typeof mod !== 'object') return { st: 'module-absent', path, why: `the ${spec.mod} module is not in this /quote payload, so ${path} cannot be read` };
+  if (!(key in mod)) return { st: 'field-absent', path, why: `${path} is not in the payload — Yahoo did not publish it for this symbol` };
+  const v = mod[key];
+  const raw = (v && typeof v === 'object') ? v.raw : v;
+  if (raw == null) return { st: 'empty', path, why: (v && typeof v === 'object')
+    ? `Yahoo published ${path} with no value (${'raw' in v ? 'raw is null' : 'an empty object, no raw'})`
+    : `Yahoo published ${path} as null` };
+  if (!isNum(raw)) return { st: 'non-numeric', path, why: `${path} arrived as ${JSON.stringify(raw).slice(0, 40)}, not a number` };
+  if (spec.kind === 'pe' && raw < 0) return { st: 'refused', path, raw, why: `Yahoo published ${path} = ${raw} — negative earnings, so the P/E is not a valuation multiple and renders not published (never as 0)` };
+  return { st: 'ok', path, raw, fmtY: (v && typeof v === 'object') ? v.fmt : undefined };
+}
+
+function fundMoney(v, d = 2) {
+  if (!isNum(v)) return null;
+  const a = Math.abs(v), sgn = v < 0 ? '−' : '';
+  const [div, u] = a >= 1e12 ? [1e12, 'T'] : a >= 1e9 ? [1e9, 'B'] : a >= 1e6 ? [1e6, 'M'] : [1, ''];
+  return `${sgn}$${(a / div).toFixed(div === 1 ? 0 : d)}${u}`;
+}
+
+/** The rendered value for an `ok` read. The null was already handled by fundRead. */
+function fundValueText(key, raw, d) {
+  const k = FUND_FIELDS[key].kind;
+  if (k === 'pctSigned') { const p = raw * 100; return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(d ?? 1) + '%'; }
+  if (k === 'pct') { const p = raw * 100; return (p < 0 ? '−' : '') + Math.abs(p).toFixed(d ?? 1) + '%'; }
+  if (k === 'money') return fundMoney(raw, d ?? 2);
+  if (k === 'de') return (raw / 100).toFixed(2) + '×';
+  return raw.toFixed(d ?? 2);   // pe, ratio
+}
+
+function fundCell(qm, key, d) {
+  const r = fundRead(qm, key);
+  if (r.st !== 'ok') return absent(r.why, '—');
+  const k = FUND_FIELDS[key].kind;
+  const tip = `${r.path} · raw ${r.raw}${r.fmtY != null ? ` · Yahoo fmt "${r.fmtY}"` : ''}`
+    + (k === 'de' ? ' · Yahoo publishes debtToEquity percent-scaled (NVDA 14.306 ≈ totalDebt ÷ (bookValue × sharesOutstanding) = 0.1428, checked 2026-11-27), so it is rendered ÷100 as a ratio' : '')
+    + (r.raw === 0 ? ' · a published zero, rendered as published — this page does not judge whether the field is meaningful for this company' : '');
+  const extra = k === 'de' ? ` <span class="m10">(Yahoo ${esc(r.raw.toFixed(2))})</span>` : '';
+  return `<span title="${esc(tip)}">${esc(fundValueText(key, r.raw, d))}${extra}</span>`;
+}
+
+/** FCF yield, computed HERE from two Yahoo fields — and labelled so. */
+function fundFcfYield(qm) {
+  const f = fundRead(qm, 'freeCashflow'), m = fundRead(qm, 'marketCap');
+  if (f.st !== 'ok') return absent(`not computed — input ${f.why}`, '—');
+  if (m.st !== 'ok') return absent(`not computed — input ${m.why}`, '—');
+  if (m.raw <= 0) return absent(`not computed — price.marketCap is ${m.raw}, so the yield is undefined, not zero`, '—');
+  const y = f.raw / m.raw * 100;
+  return `<span title="${esc(`computed on this page: financialData.freeCashflow (${f.raw}) ÷ price.marketCap (${m.raw}) × 100`)}">${esc((y < 0 ? '−' : '') + Math.abs(y).toFixed(2) + '%')}</span>`;
+}
+
+/** The payload's own shape, before any field is read. */
+function fundPayloadState(q) {
+  const qm = q?.quoteSummary?.result?.[0] || null;
+  if (!qm) return { st: 'no-result', qm };
+  const qt = qm.price?.quoteType;
+  /* chartMetaToQuoteSummary (worker.js) builds ONLY price + summaryDetail when the
+   * Worker's quoteSummary read fails — no financialData, no defaultKeyStatistics,
+   * no quoteType. Its _meta does not mark the fallback, so the shape is the test. */
+  if (!qm.financialData && !qm.defaultKeyStatistics && qt == null) return { st: 'fallback', qm };
+  if (qt != null && FUND_FUND_TYPES.has(qt)) return { st: 'fund', qm, qt };
+  if (qt != null && qt !== 'EQUITY') return { st: 'non-equity', qm, qt };
+  return { st: 'equity', qm, qt };
+}
+
+const FUND_FALLBACK_LINE = 'fundamentals unavailable: /quote served its price-only fallback';
+const FUND_FALLBACK_WHY = 'The Worker’s Yahoo quoteSummary read failed and handleQuote fell back to chart meta (chartMetaToQuoteSummary), which carries only price and summaryDetail 52-week fields. The payload’s _meta does not flag the fallback; its shape does — no financialData, no defaultKeyStatistics, no quoteType.';
+
+function fundAsOf(q) {
+  const m = q?._meta;
+  const fa = m && typeof m.fetchedAt === 'string' ? Date.parse(m.fetchedAt) : NaN;
+  if (isNum(fa)) return `${fmtClockPt(fa)} (_meta.fetchedAt${m.asOf == null ? '; _meta.asOf is null' : `; _meta.asOf ${m.asOf}`})`;
+  if (m) return `not published (_meta carries no fetchedAt; this page received it ${fmtClockPt(q.__fetchedAt) || 'at an unknown time'})`;
+  return null;
+}
+
+function fundSumBit(qm, key, label, d) {
+  const r = fundRead(qm, key);
+  return r.st === 'ok' ? `${label} ${esc(fundValueText(key, r.raw, d))}` : `<span class="dim" title="${esc(r.why)}">${label} n/p</span>`;
+}
+
+function groupFundamentals(sym) {
+  if (tk.errors.quote) return { sum: '<span class="dn">quote unavailable</span>', body: moduleFail(tk.errors.quote, 'Fundamentals') };
+  const q = tk.data.quote;
+  if (!q) return { sum: '<span class="dim">loading…</span>', body: '<div class="loading">loading…</div>' };
+
+  const badges = `<div class="badges">${renderBadges(q._meta, q.__fetchedAt, 'quote')}</div>`;
+  const noMeta = q._meta ? '' : '<div class="fundnote">This /quote payload carries no _meta, so no source or as-of can be asserted for any figure in this group.</div>';
+  const ps = fundPayloadState(q);
+  const peers = fundPeersHtml(sym);
+
+  if (ps.st === 'no-result') return { sum: '<span class="dim">no quoteSummary result</span>',
+    body: `${badges}<div class="fundstate">/quote carried no <code>quoteSummary.result[0]</code>, so there is nothing to read fundamentals from.</div>${noMeta}` };
+  if (ps.st === 'fallback') return { sum: `<span class="dim">${esc(FUND_FALLBACK_LINE)}</span>`,
+    body: `${badges}<div class="fundstate">${esc(FUND_FALLBACK_LINE)}. <span class="dim">${esc(FUND_FALLBACK_WHY)}</span></div>${noMeta}` };
+  if (ps.st === 'fund') return { sum: `<span class="dim">fund (quoteType ${esc(ps.qt)}) — company fundamentals do not apply</span>`,
+    body: `${badges}<div class="fundstate" title="price.quoteType = ${esc(ps.qt)}">Company fundamentals do not apply to a fund: Yahoo classifies ${esc(sym)} as <code>${esc(ps.qt)}</code>, and margins, cash flow, debt and earnings multiples describe an operating company.</div>${noMeta}` };
+  if (ps.st === 'non-equity') return { sum: `<span class="dim">quoteType ${esc(ps.qt)} — not read as a company</span>`,
+    body: `${badges}<div class="fundstate">Yahoo classifies ${esc(sym)} as <code>${esc(ps.qt)}</code>, not EQUITY, so company fundamentals are not read for it.</div>${noMeta}` };
+
+  const qm = ps.qm;
+  const sum = [fundSumBit(qm, 'revenueGrowth', 'rev'), fundSumBit(qm, 'operatingMargins', 'op margin'),
+    fundSumBit(qm, 'freeCashflow', 'FCF', 1), fundSumBit(qm, 'forwardPE', 'fwd P/E', 1)].join(' · ');
+
+  const blocks = FUND_BLOCKS.map(([title, keys]) => `<div class="fundblk"><div class="fh">${esc(title)}</div>${keys.map(k => {
+    if (k === '__fcfYield') return `<div class="fundrow"><span class="k" title="computed on this page, not a Yahoo field">FCF yield · computed here</span><span class="v">${fundFcfYield(qm)}</span></div>`;
+    return `<div class="fundrow" title="${esc(`${FUND_FIELDS[k].mod}.${k}`)}"><span class="k">${esc(FUND_FIELDS[k].label)}</span><span class="v">${fundCell(qm, k)}</span></div>`;
+  }).join('')}</div>`).join('');
+
+  const missingMods = ['financialData', 'defaultKeyStatistics', 'summaryDetail'].filter(m => !qm[m]);
+  const modNote = missingMods.length ? `<div class="fundnote">Not in this payload: the ${missingMods.map(m => `<code>${m}</code>`).join(', ')} module${missingMods.length > 1 ? 's' : ''} — every field it carries renders as its own named absence.</div>` : '';
+  const qtNote = ps.qt == null ? '<div class="fundnote">price.quoteType is not published on this payload; read as a company.</div>' : '';
+  const cur = qm.financialData?.financialCurrency;
+  const curNote = `<div class="fundnote">Money figures in ${cur ? esc(cur) : 'a currency the payload does not state (financialData.financialCurrency absent)'} · read ${esc(fundAsOf(q) || 'at an as-of this payload does not publish')}</div>`;
+
+  const a = tk.data.analysis;
+  const vTs = isNum(a?.ts) && a.ts > 0 ? fmtClockPt(a.ts) : null;
+  const vErr = tk.errors.analysis;
+  const verdictBit = vTs ? `The stored verdict (as of ${esc(vTs)}) was generated from Yahoo fundamentals the Worker read when it generated it.`
+    : vErr && vErr.status === 404 ? 'No stored verdict exists for this ticker, so there is no verdict to compare these figures against.'
+    : vErr ? `The stored verdict could not be read (${esc(vErr.message)}).`
+    : a ? 'The stored verdict carries no timestamp, so when its fundamentals were read is not published.'
+    : 'The stored verdict has not loaded yet.';
+  const readAt = esc(fundAsOf(q) || 'an as-of this payload does not publish');
+  const prov = `<div class="fundnote">${verdictBit} The figures above were read at ${readAt}${vTs ? ' and can differ from what the verdict saw' : ''}. A verdict’s own inputs are not published on any payload this page fetches (and the nightly pass and the on-demand synthesis are prompted with different fundamentals sets).</div>`;
+
+  return { sum, body: `${badges}${noMeta}${modNote}${qtNote}<div class="fundgrid">${blocks}</div>${curNote}${prov}${peers}` };
+}
+
+/* ── Related symbols, ON DEMAND (phase 18, part B) ────────────────────────────
+ * Nothing runs until the button is clicked. One GET /api/peers/:ticker, then GET
+ * /api/quote for the top 3 by Yahoo's score, SEQUENTIALLY. One in-flight job per
+ * ticker (fundPeerJobs), the result cached for the page session (fundPeerCache),
+ * state in these maps and never on the DOM, so the 30-second re-render neither
+ * loses it nor refetches.
+ *
+ * NOT /api/watchlist/batch: handleWatchlistBatch queues refreshTickerAnalysis (a
+ * Claude call, gated by maySpend) for every requested name with no stored
+ * recommendation — an unanalysed related symbol would spend.
+ *
+ * Yahoo's related symbols are NOT a peer set: no median, no rank, no "cheap vs
+ * peers". Three of them are not a comparison set. */
+const fundPeerJobs = new Map();    // sym -> in-flight promise
+const fundPeerCache = new Map();   // sym -> { peers, peersErr, shapeErr, rows, orderedBy }
+const FUND_PEER_N = 3;
+const FUND_PEER_HEAD = ['symbol', 'sector', 'forward P/E', 'price / sales', 'EV / EBITDA', 'revenue growth', 'operating margin'];
+const FUND_PEER_KEYS = ['forwardPE', 'priceToSalesTrailing12Months', 'enterpriseToEbitda', 'revenueGrowth', 'operatingMargins'];
+
+function fundComparePeers(sym) {
+  if (fundPeerJobs.has(sym) || fundPeerCache.get(sym)?.rows) return fundPeerJobs.get(sym);
+  const job = (async () => {
+    let peers;
+    try {
+      peers = await apiFetch(`/peers/${encodeURIComponent(sym)}`);
+      peers.__fetchedAt = Date.now();
+    } catch (e) {
+      console.warn('[fund] %s peers failed · %s · %s', sym, e.kind, e.message);
+      fundPeerCache.set(sym, { peersErr: e });
+      return;
+    }
+    const list = peers?.finance?.result?.[0]?.recommendedSymbols;
+    if (!Array.isArray(list)) {
+      fundPeerCache.set(sym, { peers, shapeErr: 'the response carries no finance.result[0].recommendedSymbols array' });
+      return;
+    }
+    const cand = list.filter(x => x && typeof x.symbol === 'string' && x.symbol.toUpperCase() !== sym);
+    const scored = cand.length && cand.every(x => isNum(x.score));
+    const ordered = scored ? cand.map((x, i) => [x, i]).sort((a, b) => (b[0].score - a[0].score) || (a[1] - b[1])).map(p => p[0]) : cand;
+    const rows = [];
+    for (const p of ordered.slice(0, FUND_PEER_N)) {
+      const ps = p.symbol.toUpperCase();
+      if (!/^[A-Z0-9][A-Z0-9.\-^=]{0,14}$/.test(ps)) { rows.push({ sym: ps, score: p.score, err: { message: 'symbol shape not fetched (unexpected characters)' } }); continue; }
+      try {
+        const q = await apiFetch(`/quote/${encodeURIComponent(ps)}`);
+        q.__fetchedAt = Date.now();
+        rows.push({ sym: ps, score: p.score, q });
+      } catch (e) {
+        console.warn('[fund] %s related quote %s failed · %s · %s', sym, ps, e.kind, e.message);
+        rows.push({ sym: ps, score: p.score, err: e });
+      }
+    }
+    fundPeerCache.set(sym, { peers, rows, orderedBy: scored ? 'score' : 'payload order', listed: list.length, usable: cand.length });
+  })().finally(() => {
+    fundPeerJobs.delete(sym);
+    if (currentView() === 'ticker' && tk.sym === sym) renderTicker();
+  });
+  fundPeerJobs.set(sym, job);
+  if (currentView() === 'ticker' && tk.sym === sym) renderTicker();
+  return job;
+}
+
+/** One row's cells as {html, span}, so the header assertion can count colspans. */
+function fundPeerCells(sym, q, err, subject, score) {
+  const scoreTip = subject ? 'the subject ticker — its own /quote, already held by this page'
+    : `Yahoo recommendationsbysymbol score ${isNum(score) ? score : 'not published'} · opens its ticker page, which generates a verdict if none exists for today (the one load-time spend)`;
+  const symCell = { html: `<a class="tick" href="#ticker/${encodeURIComponent(sym)}" title="${esc(scoreTip)}">${esc(sym)}</a>${subject ? ' <span class="m10">subject</span>' : ''}`, cls: subject ? 'subj' : '' };
+  const span = FUND_PEER_HEAD.length - 1;
+  if (err) return [symCell, { html: absent(`GET /api/quote/${sym} failed — ${err.message}`, `quote failed: ${err.message}`), span }];
+  const ps = fundPayloadState(q);
+  if (ps.st === 'no-result') return [symCell, { html: absent('/quote carried no quoteSummary.result[0]', 'no quoteSummary result'), span }];
+  if (ps.st === 'fallback') return [symCell, { html: absent(FUND_FALLBACK_WHY, FUND_FALLBACK_LINE), span }];
+  if (ps.st === 'fund' || ps.st === 'non-equity') return [symCell, { html: absent(`price.quoteType = ${ps.qt}`, `quoteType ${ps.qt} — company fundamentals do not apply`), span }];
+  const sector = ps.qm.assetProfile?.sector;
+  return [symCell,
+    { html: sector ? esc(sector) : absent(ps.qm.assetProfile ? 'assetProfile.sector is not in the payload' : 'the assetProfile module is not in this /quote payload', '—') },
+    ...FUND_PEER_KEYS.map(k => ({ html: fundCell(ps.qm, k, k === 'forwardPE' || k === 'priceToSalesTrailing12Months' || k === 'enterpriseToEbitda' ? 2 : 1) }))];
+}
+
+/** Honesty rule: a row whose cell count differs from the header shifts every
+ * later column under the wrong label (the phase-7 trendCell bug). Checked in code. */
+function fundAssertRow(cells, sym) {
+  const n = cells.reduce((acc, c) => acc + (c.span || 1), 0);
+  if (n !== FUND_PEER_HEAD.length) console.error('[fund] FUND_PEER_ROW_CELL_MISMATCH %s: %d cells vs %d headers', sym, n, FUND_PEER_HEAD.length);
+  return n === FUND_PEER_HEAD.length;
+}
+
+function fundPeersHtml(sym) {
+  const busy = fundPeerJobs.has(sym);
+  const c = fundPeerCache.get(sym);
+  const btn = (label) => `<button class="btn" ${busy ? 'disabled' : ''} onclick="event.stopPropagation();fundComparePeers('${esc(sym)}')">${esc(label)}</button>`;
+  const intro = '<span class="m10">on demand · 1 GET /api/peers + up to 3 GET /api/quote · nothing runs until clicked</span>';
+  if (busy) return `<div class="fundpeers">${btn('comparing…')} <span class="dim">fetching related symbols and their quotes, one at a time</span></div>`;
+  if (!c) return `<div class="fundpeers">${btn('compare related symbols')} ${intro}</div>`;
+  if (c.peersErr) return `<div class="fundpeers"><div class="fundstate">Related symbols unavailable — GET /api/peers/${esc(sym)} failed: <code>${esc(c.peersErr.message)}</code>. Nothing is shown in their place.</div>
+    <div style="margin-top:6px">${btn('retry related symbols')}</div></div>`;
+  const badges = `<span class="badges">${renderBadges(c.peers?._meta, c.peers?.__fetchedAt, 'peers')}</span>`;
+  const label = `<div class="fh" style="font-family:var(--mono);font-size:10px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em">Yahoo related symbols (co-viewed by Yahoo users), not an industry peer set</div>`;
+  if (c.shapeErr) return `<div class="fundpeers">${label}${badges}<div class="fundstate">Related symbols not usable: ${esc(c.shapeErr)}.</div></div>`;
+
+  const rowsData = [{ sym, q: tk.data.quote, subject: true }, ...c.rows];
+  let ok = true;
+  const trs = rowsData.map(r => {
+    const cells = fundPeerCells(r.sym, r.q, r.err, r.subject, r.score);
+    ok = fundAssertRow(cells, r.sym) && ok;
+    return `<tr>${cells.map(x => `<td${x.span ? ` colspan="${x.span}"` : ''}${x.cls ? ` class="${x.cls}"` : ''}>${x.html}</td>`).join('')}</tr>`;
+  }).join('');
+  const asofs = c.rows.filter(r => r.q).map(r => `${esc(r.sym)} ${esc(fundAsOf(r.q) || 'as-of not published')}`).join(' · ');
+  const none = c.rows.length ? '' : `<div class="fundstate">Yahoo listed ${c.listed ?? 0} related symbol${c.listed === 1 ? '' : 's'} and none other than ${esc(sym)} itself, so there is nothing to show beside it.</div>`;
+  return `<div class="fundpeers">${label}${badges}
+    <table><thead><tr>${FUND_PEER_HEAD.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${trs}</tbody></table>${none}
+    <div class="fundnote">Top ${c.rows.length} of ${c.usable ?? 0} related symbol${c.usable === 1 ? '' : 's'} Yahoo listed, ordered by ${esc(c.orderedBy)}. No median, rank or comparison is computed: a handful of names other users looked at is not a comparison set.
+      ${asofs ? `<br />Related quotes read: ${asofs}.` : ''}${ok ? '' : '<br />A row failed the cells-per-header check — see the console.'}</div></div>`;
+}
+
 function groupPositioning(sym) {
   const sh = tk.data.short, ins = tk.data.insider, f13 = tk.data.f13;
   const lines = [];
@@ -6902,7 +7216,7 @@ function renderTicker() {
   const name = qm?.price?.longName || qm?.price?.shortName || null;
   const onWatchlist = Boolean(s);
 
-  const tech = groupTechnicals(sym), pos = groupPositioning(sym), street = groupStreet(sym), rec = groupRecord(sym);
+  const tech = groupTechnicals(sym), fund = groupFundamentals(sym), pos = groupPositioning(sym), street = groupStreet(sym), rec = groupRecord(sym);
 
   el.innerHTML = `
     <div class="tk-head">
@@ -6929,8 +7243,9 @@ function renderTicker() {
       </div>
     </div>
 
-    <h2 class="sec">Evidence <span class="n">· four groups, each leading with its verdict</span></h2>
+    <h2 class="sec">Evidence <span class="n">· five groups, each with a one-line summary — Fundamentals states figures only, nothing scored</span></h2>
     ${accordion('tech', 'Technicals', tech.sum, tech.body)}
+    ${accordion('fund', 'Fundamentals', fund.sum, fund.body)}
     ${accordion('pos', 'Positioning', pos.sum, pos.body)}
     ${accordion('street', 'Street & story', street.sum, street.body)}
     ${accordion('record', 'Record', rec.sum, rec.body)}

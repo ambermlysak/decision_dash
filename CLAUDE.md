@@ -9,9 +9,9 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-11-27): phases 0–17 are SHIPPED**, the last on 2026-11-16
-(`200f8cf`). Phases 0–7 made the dashboard feature-complete against the design
-contract (2026-08-19); 8–17 extended it. Live at
+**Status (as of 2026-11-27): phases 0–18 are SHIPPED**, the last (phase 18,
+the Fundamentals group) on 2026-11-27. Phases 0–7 made the dashboard feature-complete against the design
+contract (2026-08-19); 8–18 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
 commit of each phase.
 
@@ -57,8 +57,9 @@ silently; flag if a task conflicts.
 1. **Surfaces:** four tabs — **Today** (regime line · action queue · levels watch
    · Radar · session-brief stack + timeline (06:00 → 07:15 → 11:30 → 13:15) · calendar · your-movers · sector heat strip),
    **Names**, **Options**, **Diversify** — plus the per-ticker page (hero decision
-   block + 4 collapsed evidence groups: Technicals / Positioning / Street & story
-   / Record). No Midday tab, no momentum scanner, no IPO calendar, no market-wide
+   block + **5** collapsed evidence groups: Technicals / Fundamentals /
+   Positioning / Street & story / Record — *amended from 4 by Amber 2026-11-27,
+   phase 18*). No Midday tab, no momentum scanner, no IPO calendar, no market-wide
    ≥10% movers, no sector prose on the main surface.
 2. **The action queue is time-aware.** Morning = the plan; intraday = triggered /
    approaching / invalidated; post-close = what resolved + tomorrow. Each card:
@@ -782,8 +783,9 @@ least once:
   identically to a declared one.
 
 - **Fundamentals and peers — what the Worker reads, what reaches this page, and
-  what this page renders** (read from trading_dash `worker.js` on 2026-11-27,
-  no live call).
+  what this page renders.** Code read from trading_dash `worker.js` and **probed
+  live 2026-11-27 23:56 UTC** (GET only: `/api/quote` for NVDA · KO · JPM · SCHD,
+  `/api/peers` for NVDA · KO).
   - **Two different fundamentals sets feed the two verdict writers**, both from
     Yahoo `quoteSummary` (`price, summaryDetail, defaultKeyStatistics,
     financialData, assetProfile, recommendationTrend`):
@@ -801,41 +803,102 @@ least once:
     only. `refreshTickerAnalysis` writes `{...analysis, ts}` to `analysis:`;
     `handleAi` writes `{...result, ts}` and returns `{ticker, type, analysis,
     ts, _meta}` — no `facts`. `GET /api/analysis/:ticker` serves the normalised
-    verdict record (`rating/confidence/recommendation/drivers/summary/ts` +
-    `schemaEra`/`driversSource`). So **a verdict's evidence is not inspectable
-    from any payload this page fetches**, and a fundamentals evidence group
-    cannot be built by re-reading the verdict.
-  - **Where this page renders a fundamental today — two places, from two other
-    payloads:**
-    1. The **Names expander** chips, from `/api/watchlist/batch` (its own
-       `quoteSummary` read): `fwd P/E` (`forwardPE`), `P/E` (`pe`, trailing),
-       `short` (`shortPct`), `analyst` upside (`targetMean` vs price), `52w`,
-       `sector`.
-    2. The ticker page's **Earnings block `Profile` line**, from
-       `/api/earnings` `facts.profile`: trailing P/E · forward P/E · margin ·
-       rev growth · target. (`profile.marketCap` and `currentPrice` arrive and
-       are not rendered there.) The ticker page also fetches `/api/quote/:ticker`
-       — a raw `quoteSummary` passthrough including `financialData` and
-       `defaultKeyStatistics` — but reads only targets, ratings and 52w from it.
-  - **`GET /api/peers/:ticker` exists and this page does not call it.**
-    `handlePeers` is a passthrough: it fetches Yahoo
-    `/v6/finance/recommendationsbysymbol/{ticker}`, attaches
-    `_meta = srcMeta('Yahoo Finance', {delayed: true, ttlSeconds: TTL.fund})`,
-    and returns Yahoo's body otherwise untouched. Origin-allowlist only (the
-    global `isAllowedOrigin` 403); no KV, no `requireSecret`, no `aiGuard`, no
-    reshaping — so the shape is **Yahoo's**, not the Worker's, and is not
-    recorded in trading_dash's code. (Yahoo's usual body is
-    `finance.result[].{symbol, recommendedSymbols[].{symbol, score}}`; that is
-    from Yahoo's public shape, NOT probed from here — probe before building on
-    it.) It returns symbols and a similarity score only: no fundamentals for the
-    peers, so a peer comparison is N more fetches, not one.
-  - **Cash flow, gross margin and operating margin are READ nowhere** — no
-    reference in `worker.js` or `index.html` (`freeCashflow`,
-    `operatingCashflow`, `grossMargins`, `operatingMargins` all 0 hits), and no
-    Worker call requests a cash-flow statement module. Caveat: Yahoo's
-    `financialData` module normally carries all four, and `/api/quote` passes
-    that module through whole, so they may already be on the wire unread —
-    unverified, since checking needs a live call.
+    verdict record only. So **a verdict's evidence is not inspectable from any
+    payload this page fetches**; the Fundamentals group says so on its face.
+  - **`/api/quote/:ticker` is a raw `quoteSummary` passthrough and it is where
+    the Fundamentals group reads.** Modules on an equity (NVDA, KO, JPM):
+    `assetProfile, recommendationTrend, summaryDetail, calendarEvents,
+    upgradeDowngradeHistory, price, defaultKeyStatistics,
+    netSharePurchaseActivity, insiderTransactions, financialData`. Every field
+    is Yahoo's `{raw, fmt[, longFmt]}`. Measured raw values:
+
+    | field | NVDA | KO | JPM | SCHD |
+    |---|---|---|---|---|
+    | `financialData.revenueGrowth` | 1.032 | 0.074 | 0.102 | module absent |
+    | `.earningsGrowth` | 1.077 | 0.083 | 0.099 | — |
+    | `.grossMargins` | 0.74921 | 0.62318 | **0** (a published zero) | — |
+    | `.operatingMargins` | 0.66082 | 0.32172 | 0.44788 | — |
+    | `.profitMargins` | 0.62535 | 0.28654 | 0.34592 | — |
+    | `.returnOnEquity` | 1.17364 | 0.40593 | 0.18013 | — |
+    | `.totalCash` | 97.73B | 16.60B | 1.59T | — |
+    | `.totalDebt` | 38.15B | 42.48B | 1.34T | — |
+    | `.debtToEquity` | 14.306 | 107.449 | **`{}`** | — |
+    | `.currentRatio` | 4.084 | 1.377 | **`{}`** | — |
+    | `.operatingCashflow` | 158.86B | 16.23B | −84.16B | — |
+    | `.freeCashflow` | 99.24B | 4.35B | **`{}`** | — |
+    | `defaultKeyStatistics.forwardPE` | 9.063 | 27.554 | 12.629 | `{}` |
+    | `.pegRatio` | 0.19 | 2.62 | 1.55 | `{}` |
+    | `.priceToBook` | 13.604 | 11.212 | 2.441 | `{}` |
+    | `.enterpriseToEbitda` | 14.696 | 25.628 | **`{}`** | `{}` |
+    | `summaryDetail.trailingPE` | 16.164 | 28.732 | 13.547 | 19.186 |
+    | `.priceToSalesTrailing12Months` | 10.044 | 8.207 | 4.497 | `{}` |
+    | `price.marketCap` | 3.63T | 419.01B | 857.66B | `{}` |
+    | `price.quoteType` | EQUITY | EQUITY | EQUITY | **ETF** |
+
+    SCHD's payload carries only `assetProfile, summaryDetail,
+    defaultKeyStatistics, price` — no `financialData` at all.
+  - **Units, established from the values, not assumed.** Growth, margins and
+    ROE are **fractions** (NVDA `revenueGrowth` raw 1.032, Yahoo `fmt`
+    "103.20%"). Money fields are raw currency units in
+    `financialData.financialCurrency` (USD on all three equities).
+    **`debtToEquity` is PERCENT-SCALED**: NVDA raw 14.306 against totalDebt ÷
+    (bookValue × sharesOutstanding) = 38.148B ÷ (11.062 × 24.147B = 267.1B) =
+    0.1428, i.e. 14.28 on Yahoo's scale. KO agrees within the per-share
+    approximation (42.48B ÷ (8.687 × 4.302B) = 1.137 vs 1.074). The group
+    renders it ÷100 as a ratio **with Yahoo's raw beside it** (`0.14× (Yahoo
+    14.31)`) so the conversion is visible. **What `revenueGrowth` /
+    `earningsGrowth` compare (quarterly YoY or otherwise) was NOT established**
+    by the probe and is not stated on the page.
+  - **Yahoo has THREE kinds of absence on this payload, plus a refused value,
+    and a zero that is none of them.** The module is missing (SCHD
+    `financialData`); the field is missing from the module; or — new here —
+    **the field is present as an EMPTY OBJECT `{}`** with no `raw` (JPM
+    `debtToEquity`, `currentRatio`, `freeCashflow`, `enterpriseToEbitda`). A
+    reader testing `x.raw == null` merges the last two; `fundRead()` keeps all
+    three apart and names each. A negative P/E is refused (renders not
+    published, the raw on hover). **JPM `grossMargins` arrives as a real
+    `{raw: 0, fmt: "0.00%"}`** and renders `0.0%` — a published zero, not an
+    absence; whether it is meaningful for a bank is not this page's call.
+  - **`_meta` on `/quote`:** `source: 'Yahoo Finance'` (or `'Alpaca + Yahoo
+    Finance'` when the Alpaca snapshot succeeds — all four probes read Yahoo
+    only), `ok: true`, `delayed: true`, `note: '15-min delayed'`, **`asOf: null`**,
+    `ttlSeconds: 60`, `fetchedAt` (ISO, the Worker's read time). The group's
+    as-of is `fetchedAt`, labelled as such, with the null `asOf` named.
+  - **The price-only fallback.** When the Worker's Yahoo `quoteSummary` read
+    fails, `handleQuote` builds the result with `chartMetaToQuoteSummary(meta,
+    ticker)` — **`price` (symbol, names, exchange, marketState, regular-market
+    price / previous close / volume / day high / day low) and `summaryDetail`
+    (52-week high/low) ONLY**: no `financialData`, no `defaultKeyStatistics`,
+    no `assetProfile`, no `quoteType`. **Its `_meta` does not flag the
+    fallback** (`ok` is true whenever the chart read succeeded), so the shape is
+    the test: no `financialData` AND no `defaultKeyStatistics` AND no
+    `quoteType` → `fallback`. Not forced live; verified against a fixture of
+    exactly that shape.
+  - **Where this page renders a fundamental — three places, from three payloads:**
+    1. The **Names expander** chips, from `/api/watchlist/batch`: `fwd P/E`,
+       `P/E` (trailing), `short`, `analyst` upside, `52w`, `sector`.
+    2. The ticker page's **Earnings block `Profile` line**, from `/api/earnings`
+       `facts.profile` (button-only).
+    3. The ticker page's **Fundamentals group** (phase 18), from the `/api/quote`
+       payload the page already fetches — zero new requests on load.
+  - **`GET /api/peers/:ticker` — PROBED LIVE 2026-11-27.** `handlePeers` fetches
+    Yahoo `/v6/finance/recommendationsbysymbol/{ticker}`, attaches `_meta`, and
+    returns Yahoo's body otherwise untouched. Origin-allowlist only (the global
+    `isAllowedOrigin` 403); no KV, no `requireSecret`, no `aiGuard`. Shape on the
+    wire: `{finance: {result: [{symbol, recommendedSymbols: [{symbol, score}]}],
+    error: null}, _meta: {source: 'Yahoo Finance', ok: true, delayed: true,
+    note: null, asOf: null, ttlSeconds: 21600, fetchedAt}}`. **5 symbols each,
+    every one with a numeric score**, sorted descending: NVDA → TSLA .130 ·
+    AMZN .128 · AAPL .126 · AMD .123 · META .119; KO → PG .222 · JNJ .183 ·
+    DIS .182 · VZ .165 · JPM .163. **They are not an industry set** (TSLA and
+    AMZN for NVDA; DIS, VZ and JPM for KO), and no fundamentals ride on them, so
+    a comparison is 1 + N requests. The page calls it ON CLICK ONLY.
+  - **NEVER fetch ad-hoc symbols through `/api/watchlist/batch`.**
+    `handleWatchlistBatch` collects every requested name with no stored
+    `recommendation` into `needsAnalysis` and, gated by `maySpend`, runs
+    `refreshTickerAnalysis` — a Claude call — for each (`worker.js` ~14649–14660).
+    An unanalysed related symbol requested there would spend. The related-symbols
+    table uses `/api/quote`, which cannot.
 
 ## Queue clock facts (phase 3)
 
@@ -1142,7 +1205,7 @@ least once:
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 957–7919 of 7921 as of `200f8cf`; the
+- **`index.html` is ONE inline `<script>` block (lines 969–8234 of 8236 as of phase 18; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1262,7 +1325,7 @@ WCAG 1.4.3 excludes inactive UI components.
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
-## Build plan — phases 0–17 shipped (as of 2026-11-27)
+## Build plan — phases 0–18 shipped (as of 2026-11-27)
 
 Rows are in phase order; `fix` rows sit where they landed chronologically.
 
@@ -1290,6 +1353,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | fix | **An error long row is never a satisfied cache** — `ensureLongRow` refetches on `row.status === 'error'` as well as on age, mirroring the Worker's own reuse rule; display unchanged | `58d8791` |
 | 16 | **Print-vs-tape schema 3 — stages, the release-read revenue source, and an honest banner** — `PT_SCHEMA` 3 with 1 and 2 both on the mismatch path; queue membership moved from `divergent === true` onto `stage`, so a `candidate` (gate 1 fired, revenue half open) cards beside a `divergent` with its own amber chip; the ticker vline renders all FIVE stages by name with the record's own `stageReason`; the revenue line names its source (`release via Claude` / `yahoo`) with that source's as-of and renders a `revenueConflict` as BOTH figures plus the delta in amber rather than picking one; guidance separated into *not asked* (below gate 1) vs *release read pending* (in scope, not landed); and the scan-failure banner reconciled against the records so a day whose passes failed but whose records were written later reads as an info line, not a warning | `9686468` |
 | 17 | **The 07:15 post-open read** — `postOpen{}` from `/api/daily` (trading_dash `345f9c3`) as the fourth brief slot, 06:00 → 07:15 → 11:30 → 13:15: schema gate, ptDate×ts cross-check, five `_instr.phase` outcomes rendered from phase AND `complete` (narrative card / dim finding card / `inconsistent`), write time and prices as-of both on the face, baseline notes, `inputs` verbatim in the expander, the key-presence discriminator splitting `not-written` / `field-absent` / `absent-unproven`, and the existing bank; the other three cards unchanged | `200f8cf` |
+| 18 | **Fundamentals evidence group + on-demand related symbols** — design contract #1 amended to 5 groups; `groupFundamentals()` between Technicals and Positioning, read from the `/api/quote` payload already held (zero new requests on load): Growth / Profitability / Balance sheet / Cash flow (+ FCF yield, computed here) / Valuation, Yahoo field name and raw on hover, four absence states named apart (module · field · empty `{}` · refused negative P/E) and a published zero rendered as one; the fund (`quoteType` ETF) and price-only-fallback states as single stated lines; a provenance foot naming the verdict's and the quote's as-ofs; and a button that fetches `/api/peers` + 3 `/api/quote` sequentially, cached per session, rendered as "Yahoo related symbols … not an industry peer set" with a cells-per-header assertion in code | the phase-18 commit () |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
@@ -1475,7 +1539,7 @@ surface — they are things that were asked for and not started.
 | 2026-08-25 | **Swing promoted to a main Names column** | Names is still 6 columns (Ticker · Verdict · Key level · Trend · Earnings · Options); Swing lives in the expander chips |
 | 2026-08-25 | **Street ratings graphic** | `groupStreet()` renders the distribution as a text line (`N strong buy · N buy · …`), no graphic |
 | 2026-08-25 | **Chart-pattern reinstatement, with no confidence number** | patterns remain behind the old-terminal escape hatch (design contract #7) |
-| 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | none; the 6/6 checks in `b5d7f7b` / `4c48c4d` were one-off browser verifications |
+| 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | **PARTLY built in phase 18**: the related-symbols table asserts it in code (`fundAssertRow()`, counting colspans, logging `FUND_PEER_ROW_CELL_MISMATCH`). Names, Options and every other table still do NOT; the 6/6 checks in `b5d7f7b` / `4c48c4d` were one-off browser verifications |
 
 **The one-time global-scope collision audit was never done as a task.** No
 commit or doc entry records one; the only collision check on record is the
@@ -1487,19 +1551,16 @@ assigned onto `window`, and not a shadowing that lives inside one function.
 
 ### Agreed next projects — NOT STARTED
 
-1. **Fundamentals evidence group + peer comparison on the ticker page.** A fifth
-   evidence group. Inputs exist only partly (see *Fundamentals and peers* above):
-   the verdict's own fundamentals are prompt-only and never returned, so the
-   group would read `/api/quote`'s passthrough or a new Worker endpoint, and
-   `/api/peers` returns symbols only. The honesty rules apply unchanged — every
-   figure with its source and as-of, `—` with a reason where Yahoo omits one.
-2. **Position awareness** — CSV import, lots held in the browser only, **no
+*(The Fundamentals group + related-symbols comparison, item 1 here on
+2026-11-27, shipped the same day as phase 18.)*
+
+1. **Position awareness** — CSV import, lots held in the browser only, **no
    broker connection**. This is the first thing that would give the app position
    sizes (gap 5), and so the first thing that could make a coverage figure a
    weight rather than a count; until it ships, the "counts, never percentages"
    rule stands.
-3. **Trade journal and mistake review**, built on the same browser-held store as
-   (2).
+2. **Trade journal and mistake review**, built on the same browser-held store as
+   (1).
 
 ## Working pattern
 
@@ -1513,6 +1574,18 @@ assigned onto `window`, and not a shadowing that lives inside one function.
 - Kill background processes (http-server) when a task completes.
 
 ## Verification standard
+
+- **VERIFYING THE TICKER PAGE IN A BROWSER CAN SPEND, so the harness blocks the
+  spend paths** (phase 18). `maySpend`-gated paths fire on ordinary loads:
+  `maybeAutoVerdict()` POSTs `/api/ai/synthesis` for any ticker with no record
+  for the current trading day, and `/api/watchlist/batch` queues
+  `refreshTickerAnalysis` for any requested name with no recommendation.
+  Measured 2026-11-27: opening KO, JPM and SCHD each attempted
+  `POST /api/ai/synthesis` on load. A "no spend" verification therefore fails
+  `/api/ai/*`, `/api/earnings*` and `/api/watchlist/batch` in the browser
+  (CDP `Fetch.failRequest`) — the request is counted, never sent. Note that the
+  failed batch stops the shared sweep, so request counts taken this way are
+  comparable to each other, not to a production load.
 
 Same bar as trading_dash, abbreviated:
 

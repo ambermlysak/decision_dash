@@ -13,9 +13,9 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> Phases 0–17 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
-> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–17 (to
-> 2026-11-16) extended it. `CLAUDE.md`'s build plan lists every commit.
+> Phases 0–18 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–18 (to
+> 2026-11-27) extended it. `CLAUDE.md`'s build plan lists every commit.
 > Four tabs — **Today · Names · Options · Diversify** — plus the per-ticker page.
 >
 > **Where as-built diverges from this document:**
@@ -34,6 +34,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | the earnings-analysis panel stays button-triggered (§4 Ticker) | button-only still, now a four-part **Earnings block** (header · facts · model read · provenance) — phase 12 (AS BUILT note in §4) | the old renderer fell through to 240 characters of raw JSON on every response |
 > | the queue's session phase and deadlines walk weekdays (implicit) | the **NYSE holiday calendar** from `GET /api/calendar/holidays`, with the weekday rule as a named, on-screen fallback — phase 15 (AS BUILT note in §Implementation reality check) | a weekday walk reads a market holiday as a trading day |
 > | session brief: 6:00 → 11:30 → 1:15, "ONE narrative card that updates" (§1 Today) | a **four-slot stack** — 06:00 → 07:15 post-open read → 11:30 → 13:15 — each slot its own card and as-of — phases 8, 17 (revised inline in §1) | each slot is the day's next reading of the plan, not a replacement for it; the 6:00 brief is written before the open |
+> | 4 collapsed evidence groups on the ticker page (§4) | **5** — Technicals / **Fundamentals** / Positioning / Street & story / Record; Fundamentals reads the `/api/quote` payload already held, scores nothing, and offers an on-demand Yahoo related-symbols table — phase 18 (AS BUILT note in §4) | the verdict is generated from fundamentals the page could not show; amended by Amber 2026-11-27 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -256,6 +257,33 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
   - *Positioning* — short interest + insider + 13F merged (03, 04, 10). One verdict line each ("Shorts falling 6 settlements", "No Form 4s in 90d", "19/20 managers, as-of Jun 30 — 49d stale"), detail inside.
   - *Street & story* — analyst actions + sentiment + news (09, 12, News)
   - *Record* — recommendation history + calibration **with base rate beside every rate** (15; closes the known outstanding item)
+
+  > **AS BUILT — FIVE groups since phase 18 (contract amended by Amber,
+  > 2026-11-27): *Fundamentals* sits between Technicals and Positioning.** The
+  > original four left company fundamentals with no home on this page — the old
+  > terminal's cards were cut, the Names expander carries three chips, and the
+  > Earnings block's one Profile line sits behind a button. Meanwhile the verdict
+  > the hero renders was generated FROM fundamentals that no payload publishes, so
+  > the reader could see the conclusion and none of that half of its evidence.
+  > The group closes the second gap only partly, and says so: it renders Yahoo's
+  > figures from the `/api/quote` payload the page already holds (zero new
+  > requests), in five blocks — growth, profitability, balance sheet, cash flow,
+  > valuation — and its foot states that the verdict was prompted from figures
+  > read at the VERDICT's as-of, that these were read at the QUOTE's, and that
+  > the verdict's own inputs are published nowhere.
+  >
+  > Two design choices are deliberate. **Nothing in it is scored**: no
+  > thresholds, no "cheap", no "strong", and the header is a mechanical line of
+  > four figures — a fundamentals verdict would be a fifth verdict stream, the
+  > failure diagnosis #5 names. **The comparison is not a peer set**: the only
+  > related-symbol source is Yahoo's `recommendationsbysymbol`, which for NVDA
+  > returns TSLA, AMZN, AAPL, AMD, META and for KO returns PG, JNJ, DIS, VZ, JPM.
+  > It is behind a button (1 + 3 requests, once per session), labelled for what
+  > it is, and carries no median, no rank and no "vs peers" sentence, because a
+  > handful of co-viewed names would make any such statement a measurement of
+  > nothing. A fund (`quoteType` ETF) renders one sentence instead of a grid of
+  > dashes, and the Worker's price-only fallback is named rather than painted as
+  > twenty missing fields.
 - Catalysts move into the hero; the earnings-analysis panel stays button-triggered inside it.
 
   > **AS BUILT — the Earnings block (button-only), phase 12.** For four phases
