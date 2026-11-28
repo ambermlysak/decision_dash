@@ -35,6 +35,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | the queue's session phase and deadlines walk weekdays (implicit) | the **NYSE holiday calendar** from `GET /api/calendar/holidays`, with the weekday rule as a named, on-screen fallback — phase 15 (AS BUILT note in §Implementation reality check) | a weekday walk reads a market holiday as a trading day |
 > | session brief: 6:00 → 11:30 → 1:15, "ONE narrative card that updates" (§1 Today) | a **four-slot stack** — 06:00 → 07:15 post-open read → 11:30 → 13:15 — each slot its own card and as-of — phases 8, 17 (revised inline in §1) | each slot is the day's next reading of the plan, not a replacement for it; the 6:00 brief is written before the open |
 > | 4 collapsed evidence groups on the ticker page (§4) | **5** — Technicals / **Fundamentals** / Positioning / Street & story / Record; Fundamentals reads the `/api/quote` payload already held, scores nothing, and offers an on-demand Yahoo related-symbols table — phase 18 (AS BUILT note in §4) | the verdict is generated from fundamentals the page could not show; amended by Amber 2026-11-27 |
+> | Names: 14 columns → 6, Swing σ in the expander (§2, cut list) | **7** — Swing between Trend and Earnings — phase 19 (AS BUILT note in §2) | Swing is a Worker-decided signal, an action rather than context; amended by Amber 2026-11-27 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -230,6 +231,16 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > the consent. The remove confirm says what removal does NOT do: stored records
 > stay and age out, and a Diversify entry for the same ticker is a different
 > list.
+>
+> **Seven columns, with Swing back on the row.** The cut above moved Swing σ into
+> the expander with everything else that "stops costing a column". That was
+> right for RSI, short % and the 52-week bar, which change nothing about whether
+> to act today; it was wrong for Swing, which is a mechanical BUY/SELL signal the
+> Worker decides against a stated gate — an action, not context, and invisible
+> unless you opened every row. It now sits between Trend and Earnings and keeps
+> its three states apart on the face: a σ reading with its signal, a σ reading
+> whose gate declined (`no signal`, dim, because a declined signal is a finding
+> about the reading), and no reading at all, naming why.
 
 ### 3. OPTIONS (rebuilt Long)
 
@@ -353,7 +364,7 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 | News cards beyond 3 | 8 cards → top 3 with a one-clause "so what" for your names; rest behind "more". |
 | Index strip beyond 6 instruments | ES, NQ, 10Y, VIX, WTI, Gold. Russell/Dow/Silver on expand. |
 | Long-tab on-screen legend | → modal. |
-| Watchlist columns: RSI, SWING, FWD P/E, SHORT %, UPSIDE, 52W bar, SECTOR, driver chips | → row expander. |
+| Watchlist columns: RSI, SWING, FWD P/E, SHORT %, UPSIDE, 52W bar, SECTOR, driver chips | → row expander. **Amended phase 19: SWING is a main Names column again** (Amber, 2026-11-27) — see the §2 AS BUILT note. |
 | index.html patterns card ("confidence 87%") | A self-reported pattern confidence rendered as a percentage is exactly what honesty rule 6 bans elsewhere. Reinstate only with a measured hit rate beside it; until then it's decoration that reads as measurement. |
 | Options V/OI card as a full table | → summary chips (P/C ratio, top 2 strikes by V/OI) inside the hero's options line; table on demand. |
 | Watchlist signals + sector picks as separate verdict surfaces | Become *inputs* to the Today action queue — one verdict stream, one place. |

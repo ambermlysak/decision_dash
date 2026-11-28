@@ -119,6 +119,10 @@ silently; flag if a task conflicts.
    confirms the symbol on `/api/quote` first and states on its face that the
    new row will generate a verdict (one Claude call); the click is the consent.
    Remove is a two-step in-page confirm naming what it does and does not do.
+10. **Names is 7 columns: Ticker · Verdict · Key level · Trend · Swing ·
+   Earnings · Options** (amended from 6 by Amber 2026-11-27, phase 19 — this
+   reverses DESIGN.md's cut of Swing to the expander). Attention order stays
+   the default.
 
 ## Honesty rules (inherited from trading_dash — non-negotiable)
 
@@ -1283,10 +1287,21 @@ least once:
   plausible data, which is why it survived four commits unreported. **Assert the
   `<td>` count per row against the `<th>` count** when a table renderer changes;
   `renderNames()` was verified at 6/6 across 39 rows **in a browser, once**
-  (`b5d7f7b`, re-checked at 40 rows in `4c48c4d`). That is a verification, not
-  an invariant: no code in `index.html` asserts cells-per-row against the header
-  count (see *Specified, never built*).
+  (`b5d7f7b`, re-checked at 40 rows in `4c48c4d`). **Since phase 19.2 it is an
+  invariant in code**: every Names `<tr>` (data rows, expanders, group rows, the
+  "requested but not returned" rows) goes through `tableAssertRow()` on every
+  render against `NAMES_HEAD.length`, and a mismatch logs
+  `NAMES_ROW_CELL_MISMATCH` naming the row. Proven by poisoning
+  `namesSwingCell` to return a bare `<span>` — the exact phase-7 shape — which
+  logged on all 39 rows. Other tables are listed in *Specified, never built*.
 
+- **A FIELD THE FRONTEND READS PER ROW CAN LIVE ON THE ENVELOPE** (phase 19).
+  The expander's Swing line read `s.swingBars` for three phases and rendered
+  "over n/p bars" on every name, because `swingThreshold` and `swingBars` ride on
+  the `/api/watchlist/batch` ENVELOPE (`worker.js` ~14675), not on each row. It
+  read as an honest absence and was a wrong one. They are captured into
+  `state.swingThreshold` / `state.swingBars` with `'key' in d`, so an older
+  Worker without them still renders "not published".
 - **Names row-expander state lives in `state.namesOpen`, not on the DOM** (phase
   19). `toggleRow(tr)` toggled a `.hide` class, and `renderNames()` rebuilds the
   table on every `paintAll()` (a focus re-read, the long batch landing, any
@@ -1417,6 +1432,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 18 | **Fundamentals evidence group + on-demand related symbols** — design contract #1 amended to 5 groups; `groupFundamentals()` between Technicals and Positioning, read from the `/api/quote` payload already held (zero new requests on load): Growth / Profitability / Balance sheet / Cash flow (+ FCF yield, computed here) / Valuation, Yahoo field name and raw on hover, four absence states named apart (module · field · empty `{}` · refused negative P/E) and a published zero rendered as one; the fund (`quoteType` ETF) and price-only-fallback states as single stated lines; a provenance foot naming the verdict's and the quote's as-ofs; and a button that fetches `/api/peers` + 3 `/api/quote` sequentially, cached per session, rendered as "Yahoo recommended symbols (the API's recommendedSymbols), not an industry peer set" (label corrected in phase 19 task 0 — the first version said "co-viewed by Yahoo users", which nothing in the response states) with a cells-per-header assertion in code | the phase-18 commit () |
 | 19.0 | **Phase-18 corrections** — `grossMargins` exactly 0 keeps rendering `0.0%` and gains a dim `as published` tag (Yahoo's zero is commonly a placeholder for banks and insurers); the related-symbols label now reads "Yahoo recommended symbols (the API's recommendedSymbols), not an industry peer set" — "co-viewed by Yahoo users" was a claim nothing in the response makes | `git log --grep "Phase 19.0"` |
 | 19.1 | **Watchlist add and remove on Names** — `wlMutate()` as the one write path for Radar adopt / add / remove (read at click time, one mutation in flight with the pre-save check under the lock, 60 cap enforced client-side, empty list refused, `count === previousCount + delta` checked); add with symbol shape + `/api/quote` confirmation, an "N of 60" count and an on-face statement that the new row spends one verdict; remove as a two-step in-page confirm in the expander with session undo; expander open state moved from a DOM class into `state.namesOpen` | `git log --grep "Phase 19.1"` |
+| 19.2 | **Swing as a main Names column + the Names table invariant** — 7 columns (Ticker · Verdict · Key level · Trend · **Swing** · Earnings · Options) from one `NAMES_HEAD` array that the header, every colspan and the assertion all read; `namesSwingCell()` with three distinct renders (σ + signal · σ + dim `no signal` · dash naming null vs key-absent) and the gate read from the batch ENVELOPE (`swingThreshold` / `swingBars`, which never existed per row); the duplicate expander chip removed, the gate line kept; every Names `<tr>` asserted against the header count on every render via `tableAssertRow()` (generalised from phase 18's `fundAssertRow`), logging `NAMES_ROW_CELL_MISMATCH` | `git log --grep "Phase 19.2"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
@@ -1599,10 +1615,12 @@ surface — they are things that were asked for and not started.
 | 2026-11-05 | **Header re-read button** (`rereadAll`) — one control that re-runs the shared sweep | `rereadAll` / `reread`: 0 hits in `index.html`; no commit |
 | 2026-08-25 | **Names: filter-by-verdict chips** | no filter control in `renderNames()` |
 | 2026-08-25 | **Names: column sorting** | the six Names `<th>` carry no handler; order is the fixed attention sort |
-| 2026-08-25 | **Swing promoted to a main Names column** | Names is still 6 columns (Ticker · Verdict · Key level · Trend · Earnings · Options); Swing lives in the expander chips |
 | 2026-08-25 | **Street ratings graphic** | `groupStreet()` renders the distribution as a text line (`N strong buy · N buy · …`), no graphic |
 | 2026-08-25 | **Chart-pattern reinstatement, with no confidence number** | patterns remain behind the old-terminal escape hatch (design contract #7) |
-| 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | **PARTLY built in phase 18**: the related-symbols table asserts it in code (`fundAssertRow()`, counting colspans, logging `FUND_PEER_ROW_CELL_MISMATCH`). Names, Options and every other table still do NOT; the 6/6 checks in `b5d7f7b` / `4c48c4d` were one-off browser verifications |
+| 2026-08-20 | **Table render invariant** — assert cells-per-row equals the header count in code | **PARTLY built.** Asserted in code on every render for the related-symbols table (phase 18) and **every Names row** (phase 19.2: `tableAssertRow()` over `tableCellsOf()`, logging `NAMES_ROW_CELL_MISMATCH`). **Options, the Top-3 decomposition, the Earnings history and the Diversify tables still do NOT** |
+
+*Shipped and removed from this table in phase 19: Swing as a main Names
+column (19.2).*
 
 **The one-time global-scope collision audit was never done as a task.** No
 commit or doc entry records one; the only collision check on record is the

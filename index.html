@@ -1003,7 +1003,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'names-p19-1';
+const DD_BUILD = 'names-p19-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1336,6 +1336,33 @@ function trendCell(s) {
   return `<td class="m11 ${cls}" title="${esc(tip)}">${mark} ${golden ? 'Golden' : 'Death'} ${gapTxt}${arrow}</td>`;
 }
 
+/* Swing — the regression-channel residual (phase 19, promoted from the
+ * expander). Three renders that must never collapse into one:
+ *  - swingZ with a signal: the σ reading AND the call;
+ *  - swingZ with swingSignal null: the σ reading plus a dim "no signal" — the
+ *    gate declined, which is a finding about the reading, not a missing one;
+ *  - no swingZ: a dash, and WHICH absence is named (null from this Worker vs
+ *    the key missing on an older one).
+ * The gate's threshold and bar count ride on the batch ENVELOPE
+ * (state.swingThreshold / state.swingBars), not on the row. */
+function swingGateText() {
+  const t = isNum(state.swingThreshold) ? `|z| ≥ ${state.swingThreshold}` : '|z| ≥ threshold (swingThreshold not published by this Worker)';
+  const b = isNum(state.swingBars) ? `${state.swingBars} bars` : 'a bar count not published by this Worker (swingBars absent)';
+  return `${t} over ${b}`;
+}
+function namesSwingCell(s) {
+  if (!('swingZ' in s)) return `<td class="m11">${absent('swingZ is not on this row — the deployed Worker predates the Swing column')}</td>`;
+  if (!isNum(s.swingZ)) return `<td class="m11">${absent('the Worker published swingZ: null — the regression channel could not be fit for this row (too few bars, no live price, or a degenerate fit)')}</td>`;
+  const z = `${s.swingZ > 0 ? '+' : s.swingZ < 0 ? '−' : ''}${Math.abs(s.swingZ).toFixed(2)}σ`;
+  const tip = `swingZ ${s.swingZ} — residual from the regression line, in σ · gate ${swingGateText()}`
+    + ` · as of ${s.swingAsOf || 'not published (swingAsOf absent)'}`;
+  if (s.swingSignal) {
+    const cls = s.swingSignal === 'BUY' ? 'up' : s.swingSignal === 'SELL' ? 'dn' : '';
+    return `<td class="m11" title="${esc(tip)}">${esc(z)} <b class="${cls}">${esc(s.swingSignal)}</b></td>`;
+  }
+  return `<td class="m11" title="${esc(tip + ' · swingSignal is null: the gate did not fire. A declined signal, not a missing reading.')}">${esc(z)} <span class="dim">no signal</span></td>`;
+}
+
 /* Earnings — date + countdown, ⚠ inside 7 days, and the session tag.
  *
  * `earningsSession` shipped in trading_dash on 2026-08-18 and this column now
@@ -1488,16 +1515,13 @@ function expanderRow(s, meta, fetchedAtMs) {
   const chips = [];
   chips.push(chip('RSI', isNum(s.rsi) ? s.rsi.toFixed(1) : null));
 
-  /* Swing: the σ reading and the signal are different facts. A null signal is a
-   * refusal to call it, not the absence of a reading. */
-  const swingVal = isNum(s.swingZ)
-    ? `${s.swingZ > 0 ? '+' : ''}${s.swingZ.toFixed(2)}σ${s.swingSignal ? ' · ' + esc(s.swingSignal) : ''}`
-    : null;
-  chips.push(chip('swing', swingVal,
-    'swingZ not present in the payload' ));
+  /* Swing is a main column since phase 19; the expander keeps only the line
+   * explaining a declined gate. The bar count and threshold come from the batch
+   * ENVELOPE — `s.swingBars` never existed on a row, so this line used to read
+   * "over n/p bars" on every name. */
   if (isNum(s.swingZ) && !s.swingSignal) {
     chips.push(`<span class="c absent" title="${esc(
-      `swingZ is ${s.swingZ} but swingSignal is null — the gate (|z| ≥ threshold over ${s.swingBars ?? 'n/p'} bars) did not fire. A declined signal, not a missing reading.`)}">no swing signal</span>`);
+      `swingZ is ${s.swingZ} but swingSignal is null — the gate (${swingGateText()}) did not fire. A declined signal, not a missing reading.`)}">no swing signal</span>`);
   }
 
   chips.push(chip('fwd P/E', isNum(s.forwardPE) ? s.forwardPE.toFixed(1) : null));
@@ -1550,7 +1574,7 @@ function expanderRow(s, meta, fetchedAtMs) {
     s.swingAsOf ? `swing as-of ${esc(s.swingAsOf)}` : null,
   ].filter(Boolean).join(' · ');
 
-  return `<tr class="xrow${(state.namesOpen || []).includes(s.symbol) ? '' : ' hide'}"><td colspan="6">
+  return `<tr class="xrow${(state.namesOpen || []).includes(s.symbol) ? '' : ' hide'}"><td colspan="${NAMES_HEAD.length}">
     <div class="chips">${chips.join('')}${drivers}</div>
     ${summary}
     <div class="xprov">${prov}</div>
@@ -7110,10 +7134,21 @@ function fundPeerCells(sym, q, err, subject, score) {
 
 /** Honesty rule: a row whose cell count differs from the header shifts every
  * later column under the wrong label (the phase-7 trendCell bug). Checked in code. */
-function fundAssertRow(cells, sym) {
+function tableAssertRow(cells, nHead, tag, key) {
   const n = cells.reduce((acc, c) => acc + (c.span || 1), 0);
-  if (n !== FUND_PEER_HEAD.length) console.error('[fund] FUND_PEER_ROW_CELL_MISMATCH %s: %d cells vs %d headers', sym, n, FUND_PEER_HEAD.length);
-  return n === FUND_PEER_HEAD.length;
+  if (n !== nHead) console.error('[table] %s %s: %d cells vs %d headers', tag, key, n, nHead);
+  return n === nHead;
+}
+function fundAssertRow(cells, sym) { return tableAssertRow(cells, FUND_PEER_HEAD.length, 'FUND_PEER_ROW_CELL_MISMATCH', sym); }
+
+/** Cells of one rendered `<tr>` STRING, colspans counted — for tables whose cell
+ *  helpers return `<td>` strings (Names). esc() escapes `<` in every attribute
+ *  and text, so a literal `<td` can only be a real cell. */
+function tableCellsOf(trHtml) {
+  return [...trHtml.matchAll(/<td\b([^>]*)>/g)].map(m => {
+    const c = /colspan="(\d+)"/.exec(m[1]);
+    return { span: c ? Number(c[1]) : 1 };
+  });
 }
 
 function fundPeersHtml(sym) {
@@ -7995,6 +8030,18 @@ function renderWlEdit() {
     ${msg}${undo}</div>`;
 }
 
+/* The Names header — ONE array, so the header, every colspan and the row
+ * assertion all read the same column count. 7 columns since phase 19. */
+const NAMES_HEAD = [
+  { key: 'ticker',   label: 'Ticker',             w: 118 },
+  { key: 'verdict',  label: 'Verdict · the call', w: 290 },
+  { key: 'level',    label: 'Key level',          w: 132 },
+  { key: 'trend',    label: 'Trend',              w: 150 },
+  { key: 'swing',    label: 'Swing',              w: 120, tip: () => `regression-channel residual in σ · signal gate ${swingGateText()} — decided by the Worker, never re-derived here` },
+  { key: 'earnings', label: 'Earnings',           w: 138 },
+  { key: 'options',  label: 'Options' },
+];
+
 function toggleNameRow(sym) {
   const o = state.namesOpen || (state.namesOpen = []);
   state.namesOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
@@ -8016,29 +8063,26 @@ function renderNames() {
   const missBySym = {};
   for (const m of (state.longMissing || [])) missBySym[m.symbol] = m.reason;
 
-  let html = `<table><thead><tr>
-    <th style="width:118px">Ticker</th>
-    <th style="width:290px">Verdict · the call</th>
-    <th style="width:132px">Key level</th>
-    <th style="width:150px">Trend</th>
-    <th style="width:138px">Earnings</th>
-    <th>Options</th>
-  </tr></thead><tbody>`;
+  const NC = NAMES_HEAD.length;
+  let bad = 0;
+  const assertTr = (tr, key) => { if (!tableAssertRow(tableCellsOf(tr), NC, 'NAMES_ROW_CELL_MISMATCH', key)) bad++; return tr; };
+  let html = `<table><thead><tr>${NAMES_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}${h.tip ? ` title="${esc(typeof h.tip === 'function' ? h.tip() : h.tip)}"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`;
 
   buckets.forEach((rows, g) => {
     if (!rows.length) return;
-    html += `<tr class="grp"><td colspan="6">${GROUP_LABELS[g][0]} · ${rows.length}
-      <span class="why">— ${GROUP_LABELS[g][1]}</span></td></tr>`;
+    html += assertTr(`<tr class="grp"><td colspan="${NC}">${GROUP_LABELS[g][0]} · ${rows.length}
+      <span class="why">— ${GROUP_LABELS[g][1]}</span></td></tr>`, 'group ' + g);
     for (const row of rows) {
-      html += `<tr class="row" onclick="toggleNameRow('${esc(row.symbol)}')">`
+      html += assertTr(`<tr class="row" onclick="toggleNameRow('${esc(row.symbol)}')">`
             + tickerCell(row)
             + verdictCell(row, state.analysisLoading)
             + levelCell(row)
             + trendCell(row)
+            + namesSwingCell(row)
             + earningsCell(row)
             + optionsCell(row.symbol, longBySym[row.symbol], missBySym[row.symbol])
-            + `</tr>`
-            + expanderRow(row, state.meta, state.fetchedAt);
+            + `</tr>`, row.symbol)
+            + assertTr(expanderRow(row, state.meta, state.fetchedAt), row.symbol + ' expander');
     }
   });
 
@@ -8046,16 +8090,18 @@ function renderNames() {
    * would make the table quietly incomplete — the exact failure the Worker's
    * 30-symbol truncation causes. */
   if (state.notReturned.length) {
-    html += `<tr class="grp"><td colspan="6">Requested but not returned · ${state.notReturned.length}
-      <span class="why">— asked for by symbol, absent from the batch response</span></td></tr>`;
+    html += assertTr(`<tr class="grp"><td colspan="${NC}">Requested but not returned · ${state.notReturned.length}
+      <span class="why">— asked for by symbol, absent from the batch response</span></td></tr>`, 'group not-returned');
     for (const t of state.notReturned) {
-      html += `<tr><td><span class="tick" style="text-decoration:none">${esc(t)}</span></td>
-        <td colspan="5"><span class="dim" title="${esc(
+      html += assertTr(`<tr><td><span class="tick" style="text-decoration:none">${esc(t)}</span></td>
+        <td colspan="${NC - 1}"><span class="dim" title="${esc(
           'This ticker is on the watchlist and was included in the request, but the batch response contained no row for it. '
         + 'Nothing is rendered for it rather than a placeholder — a plausible stand-in is indistinguishable from the real thing.'
-        )}">no row returned by /api/watchlist/batch for this symbol</span></td></tr>`;
+        )}">no row returned by /api/watchlist/batch for this symbol</span></td></tr>`, t + ' (not returned)');
     }
   }
+  if (bad) console.error('[table] NAMES_ROW_CELL_MISMATCH on %d row(s) this render — see above', bad);
+  state.namesLastAssert = { bad, at: Date.now() };
 
   html += `</tbody></table>`;
   body.innerHTML = html;
@@ -8161,6 +8207,10 @@ function loadShared(reason) {
         Object.assign(stocks, d.stocks || {});
         if (d.analysisLoading) analysisLoading = true;
         meta = d._meta || meta;
+        /* The Swing gate rides on the ENVELOPE, not on each row. A Worker
+         * predating it sends neither key — recorded as absent, never assumed. */
+        if ('swingThreshold' in d) state.swingThreshold = d.swingThreshold;
+        if ('swingBars' in d) state.swingBars = d.swingBars;
       }
       state.stocks = stocks;
       state.meta = meta;
