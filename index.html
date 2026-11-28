@@ -992,7 +992,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'fundamentals-p18-1';
+const DD_BUILD = 'names-p19-0';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -6820,7 +6820,13 @@ function fundCell(qm, key, d) {
   const tip = `${r.path} · raw ${r.raw}${r.fmtY != null ? ` · Yahoo fmt "${r.fmtY}"` : ''}`
     + (k === 'de' ? ' · Yahoo publishes debtToEquity percent-scaled (NVDA 14.306 ≈ totalDebt ÷ (bookValue × sharesOutstanding) = 0.1428, checked 2026-11-27), so it is rendered ÷100 as a ratio' : '')
     + (r.raw === 0 ? ' · a published zero, rendered as published — this page does not judge whether the field is meaningful for this company' : '');
-  const extra = k === 'de' ? ` <span class="m10">(Yahoo ${esc(r.raw.toFixed(2))})</span>` : '';
+  let extra = k === 'de' ? ` <span class="m10">(Yahoo ${esc(r.raw.toFixed(2))})</span>` : '';
+  /* grossMargins === 0 exactly: rendered as the zero the payload carries, never
+   * converted to a dash — but tagged, because for banks and insurers Yahoo
+   * commonly publishes 0 here as a placeholder rather than a measured margin
+   * (JPM, probed 2026-11-27). The tag says what is known and no more. */
+  if (key === 'grossMargins' && r.raw === 0) extra += ` <span class="m10" title="${esc(
+    'Yahoo publishes an exact zero for financialData.grossMargins here. For banks and insurers this field is commonly a placeholder, not a measured margin — it is shown because it is what the payload says, not because a 0% gross margin was measured.')}">as published</span>`;
   return `<span title="${esc(tip)}">${esc(fundValueText(key, r.raw, d))}${extra}</span>`;
 }
 
@@ -7009,7 +7015,7 @@ function fundPeersHtml(sym) {
   if (c.peersErr) return `<div class="fundpeers"><div class="fundstate">Related symbols unavailable — GET /api/peers/${esc(sym)} failed: <code>${esc(c.peersErr.message)}</code>. Nothing is shown in their place.</div>
     <div style="margin-top:6px">${btn('retry related symbols')}</div></div>`;
   const badges = `<span class="badges">${renderBadges(c.peers?._meta, c.peers?.__fetchedAt, 'peers')}</span>`;
-  const label = `<div class="fh" style="font-family:var(--mono);font-size:10px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em">Yahoo related symbols (co-viewed by Yahoo users), not an industry peer set</div>`;
+  const label = `<div class="fh" style="font-family:var(--mono);font-size:10px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em">Yahoo recommended symbols (the API's recommendedSymbols), not an industry peer set</div>`;
   if (c.shapeErr) return `<div class="fundpeers">${label}${badges}<div class="fundstate">Related symbols not usable: ${esc(c.shapeErr)}.</div></div>`;
 
   const rowsData = [{ sym, q: tk.data.quote, subject: true }, ...c.rows];
@@ -7023,7 +7029,7 @@ function fundPeersHtml(sym) {
   const none = c.rows.length ? '' : `<div class="fundstate">Yahoo listed ${c.listed ?? 0} related symbol${c.listed === 1 ? '' : 's'} and none other than ${esc(sym)} itself, so there is nothing to show beside it.</div>`;
   return `<div class="fundpeers">${label}${badges}
     <table><thead><tr>${FUND_PEER_HEAD.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${trs}</tbody></table>${none}
-    <div class="fundnote">Top ${c.rows.length} of ${c.usable ?? 0} related symbol${c.usable === 1 ? '' : 's'} Yahoo listed, ordered by ${esc(c.orderedBy)}. No median, rank or comparison is computed: a handful of names other users looked at is not a comparison set.
+    <div class="fundnote">Top ${c.rows.length} of ${c.usable ?? 0} related symbol${c.usable === 1 ? '' : 's'} Yahoo listed, ordered by ${esc(c.orderedBy)}. No median, rank or comparison is computed: a handful of names Yahoo's API recommends is not a comparison set.
       ${asofs ? `<br />Related quotes read: ${asofs}.` : ''}${ok ? '' : '<br />A row failed the cells-per-header check — see the console.'}</div></div>`;
 }
 

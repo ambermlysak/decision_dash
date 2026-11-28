@@ -279,8 +279,11 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
   > related-symbol source is Yahoo's `recommendationsbysymbol`, which for NVDA
   > returns TSLA, AMZN, AAPL, AMD, META and for KO returns PG, JNJ, DIS, VZ, JPM.
   > It is behind a button (1 + 3 requests, once per session), labelled for what
-  > it is, and carries no median, no rank and no "vs peers" sentence, because a
-  > handful of co-viewed names would make any such statement a measurement of
+  > it is — *"Yahoo recommended symbols (the API's recommendedSymbols), not an
+  > industry peer set"*; the first label said "co-viewed by Yahoo users", which
+  > nothing in the response says, and was corrected in phase 19 — and carries no
+  > median, no rank and no "vs peers" sentence, because a handful of
+  > API-recommended names would make any such statement a measurement of
   > nothing. A fund (`quoteType` ETF) renders one sentence instead of a grid of
   > dashes, and the Worker's price-only fallback is named rather than painted as
   > twenty missing fields.
