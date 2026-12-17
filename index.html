@@ -1059,7 +1059,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'channels-p21-3';
+const DD_BUILD = 'ivrank-p21-4';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -5900,16 +5900,24 @@ async function loadAllLong() {
 
 /* ── cell helpers ─────────────────────────────────────────────────────────── */
 
+/* IV RANK — the Worker ships `ivRank` as a FRACTION 0–1 (trading_dash
+ * ivRankFrom: (iv − min)/(max − min), 4 decimals; its own gates multiply by
+ * 100). Every site renders it through this one helper as a whole-number rank
+ * out of 100, so the sites cannot drift. Display only: nothing here compares it.
+ * 0 is a real rank ("IVR 0"); the caller handles null with its own reason. */
+function ivRankPts(v) { return isNum(v) ? String(Math.round(v * 100)) : null; }
+function ivRankTip(v) { return isNum(v) ? `ivRank ${v} as shipped — a fraction of the 0–1 range, shown ×100` : ''; }
+
 /* Tri-state vol chip. null is "no basis yet" and renders NEUTRAL — the
  * null-as-fail reading greyed trading_dash's premium screen for three months. */
 function volChip(row) {
   const ratio = isNum(row.ivHvRatio) ? row.ivHvRatio.toFixed(2) + '×' : null;
-  const rank = isNum(row.ivRank) ? 'IVR ' + row.ivRank : null;
+  const rank = isNum(row.ivRank) ? 'IVR ' + ivRankPts(row.ivRank) : null;
   const detail = rank || (ratio ? 'IV/HV ' + ratio : '');
   if (row.buyable === true)
-    return `<span class="volc cheap" title="${esc(row.buyableReason || 'cheap enough to buy premium')}">vol cheap${detail ? ' · ' + detail : ''}</span>`;
+    return `<span class="volc cheap" title="${esc((row.buyableReason || 'cheap enough to buy premium') + (rank ? ' · ' + ivRankTip(row.ivRank) : ''))}">vol cheap${detail ? ' · ' + detail : ''}</span>`;
   if (row.buyable === false)
-    return `<span class="volc rich" title="${esc(row.buyableReason || 'not cheap enough to buy premium')}">vol not cheap${detail ? ' · ' + detail : ''}</span>`;
+    return `<span class="volc rich" title="${esc((row.buyableReason || 'not cheap enough to buy premium') + (rank ? ' · ' + ivRankTip(row.ivRank) : ''))}">vol not cheap${detail ? ' · ' + detail : ''}</span>`;
   if (row.buyable === null || row.buyable === undefined)
     return `<span class="volc mid" title="${esc((row.buyableReason || row.rankReason || 'no rank and no proxy — no basis to judge') + ' — a null vol basis is not a failure; it renders neutral, never dim.')}">no vol basis yet${detail ? ' · ' + detail : ''}</span>`;
 }
@@ -6465,7 +6473,7 @@ function top3Prov(e, gates) {
   }
   const vol = e.buyable === true ? 'vol cheap' : e.buyable === false ? 'vol not cheap' : 'no vol basis yet';
   bits.push(`<span title="${esc((e.buyableReason || 'the entry publishes no buyableReason')
-    + (isNum(e.ivRank) ? ` · IVR ${e.ivRank}` : '') + (isNum(e.ivHvRatio) ? ` · IV/HV ${e.ivHvRatio.toFixed(2)}×` : '')
+    + (isNum(e.ivRank) ? ` · IVR ${ivRankPts(e.ivRank)} (${ivRankTip(e.ivRank)})` : '') + (isNum(e.ivHvRatio) ? ` · IV/HV ${e.ivHvRatio.toFixed(2)}×` : '')
     + '. TRI-STATE: only `false` excludes — null is still collecting and is no basis to judge, not a failure.')}">${esc(vol)}</span>`);
   bits.push(`<span title="${esc('lane ' + (e.lane || 'n/p') + ' · ' + (gates?.laneNote || 'the record publishes no laneNote'))}">lane ${esc(e.lane || 'n/p')}</span>`);
   return bits.join('');
@@ -7320,7 +7328,7 @@ function heroExpress(sym) {
     if (isNum(lr.front?.atmIv)) ivParts.push(`IV <b>${lr.front.atmIv.toFixed(1)}%</b>`);
     if (isNum(lr.hv30)) ivParts.push(`HV30 <b>${lr.hv30.toFixed(1)}%</b>`);
     if (isNum(lr.ivHvRatio)) ivParts.push(`ratio <b>${lr.ivHvRatio.toFixed(2)}×</b>`);
-    ivParts.push(isNum(lr.ivRank) ? `rank <b>${lr.ivRank}</b>` : `<span class="dim" title="${esc(lr.rankReason || 'rank unavailable')}">${esc(lr.rankReason || 'rank not published')}</span>`);
+    ivParts.push(isNum(lr.ivRank) ? `<span title="${esc(ivRankTip(lr.ivRank))}">IVR <b>${ivRankPts(lr.ivRank)}</b></span>` : `<span class="dim" title="${esc(lr.rankReason || 'rank unavailable')}">${esc(lr.rankReason || 'rank not published')}</span>`);
   } else if (isNum(ind?.hv30)) {
     ivParts.push(`HV30 <b>${ind.hv30.toFixed(1)}%</b> <span class="m10">computed here</span>`);
     ivParts.push(`<span class="dim">IV needs the options row — not loaded</span>`);

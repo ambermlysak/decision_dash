@@ -200,6 +200,18 @@ least once:
   back in a top-level `missing[]` array with a per-symbol `not-loaded` reason,
   not in `rows`. In practice almost every row is not-loaded until someone expands
   it. "Not loaded" is a load state and must not render like "no trade here".
+- **`ivRank` IS A FRACTION 0–1, NOT A RANK OUT OF 100** (trading_dash
+  `ivRankFrom()`: `(iv − min)/(max − min)`, `toFixed(4)`, `0` on a flat history,
+  `null` with `rankReason` under the minimum days; the Worker's own gates and its
+  card text multiply by 100). **Fixed 2026-12-17 as a pre-phase-21 display bug**:
+  `volChip()`, the ticker hero's vol line and the top-3 entry tooltip printed the
+  raw fraction (`IVR 0.1892`) beside an Options legend that reads `rank ≤ 40`.
+  All three now render through ONE helper, `ivRankPts()` (`Math.round(v × 100)`,
+  so `IVR 19`; `0` renders `IVR 0`, never as absent), with the shipped fraction on
+  hover (`ivRankTip()`). Display only — `buyable`, `buyableReason` and every
+  comparison are untouched; the page decides nothing about vol. A null rank keeps
+  its existing reason text. Verified on AAPL 0.1892 → 19, AMD 0.3488 → 35,
+  AMZN 0.1726 → 17 (live) and 0 / 0.005 / 1 / null (fixture).
 - **A FRESH `status: 'error'` LONG ROW IS NEVER A SATISFIED CACHE.** `ensureLongRow`
   gated on age alone, so the 40 error rows a failed 07:05 PT crumb sweep banked on
   2026-09-02 could not be healed by expanding the row for the whole 4h freshness
@@ -1581,6 +1593,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.1 | **Channels tab** — design contract #1 amended to five tabs; `#channels` between Names and Options, in `VIEWS`, the shared-sweep routes and the focus re-read; `channelParams` captured off the batch envelope; a header of per-state counts with the batch as-of and a `?` legend holding all methodology (thresholds named from `channelParams`, initial values not scored, the turn test's known weakness, news never checked); six groups in order — Turn confirmed and At a rail as 6-column tables (call + confidence + `confidenceMissing` in order + verdict/conflict line · position bar ±`bandZ` with clamp · tilt/width/touches/ADX · the channel plan · `volChip()` + the best structure by direction) with a five-stage expander, then Breaking, Mid-channel, Not a channel and No reading as lists; the three no-data states kept apart; every full row asserted | `git log --grep "Phase 21.1"` |
 | 21.2 | **Names: Swing → Channel** — design contract #10 amended; `namesChannelCell()` renders each state (call + confidence word + z · side waiting · breaking · mid · dim first gate reason · `channelReason`), a conflict as "conflicts with <rating>", and with the key absent the unchanged `namesSwingCell()` output whose tooltip says it is showing Swing; sorts on `swingZ`; filters and the 7-cell invariant unchanged | `git log --grep "Phase 21.2"` |
 | 21.3 | **Queue: high-confidence channel turns** — a `turn_confirmed` + `high` row with no tier 1–4 is promoted to tier 4 and ranks last in it; a row already in tiers 1–4 keeps its place and gains the channel line; moderate never enters or alters the queue; one card per ticker; the card states its provenance on its face | `git log --grep "Phase 21.3"` |
+| fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
