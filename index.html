@@ -743,6 +743,19 @@ tr.grp .why { color: var(--ink-3); letter-spacing: 0.03em; text-transform: none;
 .rasof { font-family: var(--mono); font-size: 9.5px; color: var(--ink-3); margin-top: 3px; }
 .rasof.aged { color: var(--amber); }
 
+/* plan line (phase 20) */
+.planl { font-family: var(--mono); font-size: 10px; color: var(--ink-1); line-height: 1.6; margin-top: 4px; }
+.planl b { font-weight: 600; }
+.plan-asof { color: var(--ink-3); }
+.plan-thru { display: block; color: var(--bear); border: 1px solid rgba(242,95,92,0.5); border-radius: 4px; padding: 2px 6px; margin: 2px 0; }
+.planfull { margin-top: 8px; }
+.plan-d { font-family: var(--mono); font-size: 10px; color: var(--ink-2); line-height: 1.6; margin-top: 2px; }
+.plan-h { padding-left: 12px; }
+.planold { font-family: var(--mono); font-size: 9.5px; color: var(--ink-3); font-style: italic; line-height: 1.5; margin-top: 2px; }
+.planflags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.planflag { font-family: var(--mono); font-size: 9.5px; color: var(--ink-1); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.planflag.amb { color: var(--amber); border-color: rgba(244,183,64,0.35); }
+
 /* level + trend cells share the trading_dash colour convention */
 .lvl-hold     { color: var(--bull); }   /* holding above support */
 .lvl-break    { color: var(--bear); }   /* support broken */
@@ -1010,7 +1023,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'names-p19-4';
+const DD_BUILD = 'plan-p20-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1198,6 +1211,299 @@ function renderBadges(meta, fetchedAtMs, label) {
   return out.join('');
 }
 
+/* ═══ PLAN STATE (phase 20) ═════════════════════════════════════════════════
+ * `plan` rides on every batch row, on GET /api/analysis/:ticker and on the
+ * synthesis POST (there BESIDE `analysis`, not inside it). The Worker computes
+ * the stop in code and tracks it across days in `plan:{TICKER}`; the RATING is
+ * the model's and can change daily. TWO FACTS, NEVER DERIVED FROM EACH OTHER: a
+ * stopped plan beside a BUY is a valid pair and renders as both.
+ *
+ * Reason it exists: NVDA's "stop" was a phrase in the model's one-line call and
+ * moved from 124 to 118 overnight. Nothing here parses a stop out of that text.
+ *
+ * ONE renderer, every surface: planCompact() is the line, planFull() is that
+ * same line plus its detail. Everything below reads payloads already held. */
+
+const PLAN_STATES = ['none', 'open', 'stopped', 'closed'];
+
+/** The four states of the FIELD: key absent · null · unknown · a plan. An
+ *  unrecognised state is unknown with that as its reason, never intact. */
+function planRead(rec) {
+  if (!rec || rec.plan === undefined) {
+    return { kind: 'absent', p: null, reason: rec?.error
+      ? `the Worker returned an error for this row (${rec.error}), so it carries no plan field`
+      : 'this payload carries no plan field — the Worker that served it predates plan tracking' };
+  }
+  const p = rec.plan;
+  if (p === null) return { kind: 'null', p: null, reason: 'the Worker holds no plan record for this ticker' };
+  if (p.state === 'unknown') return { kind: 'unknown', p, reason: p.reason || 'no reason published' };
+  if (!PLAN_STATES.includes(p.state)) return { kind: 'unknown', p, reason: `this page does not know plan state "${p.state}"` };
+  return { kind: p.state, p, reason: null };
+}
+
+/** The delayed price a plan is compared with, and when WE fetched it. A
+ *  watchlist name uses its batch row and nothing else, so every surface compares
+ *  the same number; only an off-watchlist ticker page uses its quote. */
+function planPrice(sym) {
+  const s = state.stocks?.[sym];
+  if (s) return { px: isNum(s.price) ? s.price : null, at: state.fetchedAt, src: 'watchlist batch' };
+  const q = tk.sym === sym ? tkQuoteMod()?.price?.regularMarketPrice?.raw : null;
+  return { px: isNum(q) ? q : null, at: tk.data.quote?.__fetchedAt ?? null, src: 'quote' };
+}
+
+/** Is the price through an OPEN plan's stop? true / false / null = not askable.
+ *  Same strict comparison as the Worker. A display of two held facts: it never
+ *  changes the plan state, and it never says WHEN the level was crossed. */
+function planThrough(p, px) {
+  if (!p || p.state !== 'open' || !isNum(p.stop) || !isNum(px)) return null;
+  return p.side === 'BUY' ? px < p.stop : p.side === 'SELL' ? px > p.stop : null;
+}
+
+/** A stop-out on the current or the previous trading day — queue tier 3. */
+function planFreshStopOut(p, todayIso) {
+  return Boolean(p && p.state === 'stopped' && p.breachPt
+    && (p.breachPt === todayIso || p.breachPt === prevTradingDayIso(todayIso)));
+}
+
+const planClosedWord = v => v === true ? 'yes' : v === false ? 'no' : v === null ? 'session not closed' : 'not published';
+const planAsOfText = p => isNum(p?.asOf) ? `plan as of ${fmtClockPt(p.asOf)}` : 'plan as-of not published';
+const planFixChip = rec => rec?.__planFix
+  ? `<span class="testclock" title="${esc('?planfix=1 — hand-built fixture "' + rec.__planFix + '", in memory only. Not a real plan.')}">⏱ TEST PLAN FIXTURE</span> ` : '';
+
+/** The compact line. `full` only swaps hovers for text, so the two forms cannot
+ *  state different things. */
+function planCompact(rec, sym, full) {
+  const { kind, p, reason } = planRead(rec);
+  const bits = [];
+  let thru = '';   // its own block after the line, so no separator dangles around it
+  if (kind === 'absent') bits.push(absent(reason, 'plan not published'));
+  else if (kind === 'null') bits.push(absent(reason, 'no plan tracked yet'));
+  else {
+    const side = p.side === 'BUY' || p.side === 'SELL' ? p.side + ' ' : '';
+    const stop = isNum(p.stop) ? fmt(p.stop) : null;
+    const basis = p.stopBasis || 'stopBasis not published';
+    if (kind === 'unknown') {
+      bits.push(`<span class="amb">plan state unknown — ${esc(reason)}</span>`);
+      if (stop) bits.push(`<span title="${esc(basis)}">last recorded ${side}stop ${esc(stop)}, not tested</span>`);
+    } else if (kind === 'none') {
+      bits.push(`<span class="dim" title="analysed, and never rated BUY or SELL since plan tracking began">no directional plan</span>`);
+    } else if (kind === 'closed') {
+      bits.push(`<span title="${esc(p.closedReason || 'the rating changed; this is not a stop-out')}">plan closed, rating changed</span>`);
+      if (side) bits.push(`<span class="dim" title="${esc(basis)}">was ${side}${stop ? `stop ${esc(stop)}` : 'with no stop'}</span>`);
+    } else if (kind === 'stopped') {
+      bits.push(`<b class="dn">✕ STOPPED OUT ${esc(p.breachPt || '(date not published)')}</b>`);
+      bits.push(isNum(p.breachExtreme) ? `traded to <b>${esc(fmt(p.breachExtreme))}</b>` : absent('breachExtreme is null', 'traded-to price not published'));
+      bits.push(`closed through: <b>${planClosedWord(p.closedThrough)}</b>`);
+      bits.push(`<span title="${esc(basis)}">${side}stop <b>${stop ? esc(stop) : 'n/p'}</b> was hit</span>`);
+    } else {   // open
+      const { px, at, src } = planPrice(sym);
+      const pxAt = `${src} fetched ${fmtClockPt(at) || 'at an unknown time'}, 15-min delayed`;
+      if (p.reentry === true) {
+        const ps = p.priorStop;
+        bits.push(`<b class="amb">↻ RE-ENTRY</b> prior stop ${ps && isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ps?.breachPt || 'n/p')}`);
+      }
+      if (!stop) {
+        bits.push(`<span class="amb" title="${esc(p.stopReason || 'The reason is on the single-ticker payload only; this row does not carry it.')}">${side}plan open, no stop could be computed${full && p.stopReason ? `: ${esc(p.stopReason)}` : ''}</span>`);
+      } else {
+        bits.push(`<span title="${esc(basis)}">${side}stop <b>${esc(stop)}</b></span>`);
+        if (isNum(px) && px !== 0) {
+          const d = (p.stop - px) / px * 100;
+          bits.push(`<span title="${esc(`(stop − price) ÷ price, against ${fmt(px)} · ${pxAt}`)}">${esc(fmtPct(d))} from ${esc(fmt(px))}${full ? ` (${esc(pxAt)})` : ''}</span>`);
+        } else bits.push(absent('no usable price on this payload, so no distance is computed', 'distance n/a'));
+        if (planThrough(p, px) === true) {
+          thru = `<span class="plan-thru"><b>⚠ PRICE THROUGH STOP</b> price ${esc(fmt(px))} (${esc(pxAt)}) vs stop ${esc(stop)} (${esc(planAsOfText(p))}), not yet confirmed by the Worker</span>`;
+        }
+      }
+      bits.push(`issued ${esc(p.issuedPt || 'n/p')}`);
+    }
+    bits.push(`<span class="plan-asof" title="The state is as of the last analysis run. The Worker does not re-test the stop between analyses.">${esc(planAsOfText(p))}</span>`);
+  }
+  return planFixChip(rec) + bits.join(' · ') + thru;
+}
+
+/** The full form: the compact line, then basis, history and how far it was checked. */
+function planFull(rec, sym) {
+  const { kind, p } = planRead(rec);
+  const li = [];
+  if (p && kind !== 'none') {
+    if (p.stopBasis) li.push(`basis: ${esc(p.stopBasis)}`);
+    if (kind !== 'open' && p.issuedPt) li.push(`issued ${esc(p.issuedPt)}`);
+    if (p.refKind) li.push(`issued from ${p.refKind === 'live' ? 'the live price during the session' : p.refKind === 'close' ? 'the last completed close' : esc(p.refKind)}`);
+    if (kind === 'closed' && p.closedReason) li.push(esc(p.closedReason));
+    const ps = p.priorStop;
+    if (ps) li.push(`prior ${esc(ps.side || '')} stop ${isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ps.breachPt || 'n/p')}`
+      + `${isNum(ps.breachExtreme) ? `, traded to ${esc(fmt(ps.breachExtreme))}` : ''}, closed through: ${planClosedWord(ps.closedThrough)}`);
+    const h = Array.isArray(p.stopHistory) ? p.stopHistory : null;
+    if (h && h.length) li.push('stop history:' + h.map(x =>
+      `<div class="plan-h">${esc(x.pt || 'n/p')} · <b>${isNum(x.stop) ? esc(fmt(x.stop)) : 'n/p'}</b> · ${esc(x.basis || 'basis n/p')}</div>`).join(''));
+    else if (h) li.push('<span class="dim">stop history: none recorded</span>');
+    li.push(p.checkedThrough ? `stop checked through ${esc(p.checkedThrough)}` : '<span class="dim">checked-through date not published</span>');
+  }
+  return `<div class="planfull"><div class="planl">${planCompact(rec, sym, true)}</div>${li.map(x => `<div class="plan-d">${x}</div>`).join('')}</div>`;
+}
+
+/* ── the record's plan-era fields, beside the call ── */
+
+const planHasEraFields = rec => Boolean(rec && (rec.flags || rec.changedSince || rec.basisAfterStop));
+
+/** Under the call of an old-era record. Goes away when the record is rewritten. */
+function planOldNote(rec) {
+  if (!rec || !rec.recommendation || rec.plan !== null || planHasEraFields(rec)) return '';
+  return `<div class="planold">any stop in this text is the model’s wording from before stop tracking; nothing is tracking it</div>`;
+}
+/** Once, in a surface's provenance line. Absent flags are not "no flags". */
+const planEraProv = rec => rec && rec.rating != null && !rec.flags ? 'record predates plan tracking' : null;
+
+/** Confidence word, or `scale suspect` in its place. null = not published. */
+const planConf = rec => rec?.flags?.confidenceScaleSuspect === true ? 'scale suspect' : confLabel(rec?.confidence);
+const planConfTip = rec => rec?.flags?.confidenceScaleSuspect === true
+  ? `the model returned ${rec.confidence}, which looks like an answer out of 10 to a 0–100 question — stored as returned`
+  : `model confidence, ordinal — the payload carries a self-reported percentage (${rec?.confidence}) and a self-reported percentage has no calibration behind it`;
+
+/** Flag chips beside the call. None of them alters the rating. */
+function planFlags(rec) {
+  const f = rec?.flags;
+  if (!f) return '';
+  const out = [];
+  const chip = (cls, text, tip) => out.push(`<span class="planflag ${cls}" title="${esc(tip)}">${esc(text)}</span>`);
+  if (f.counterTrend === true) chip('', 'against trend', 'a BUY below both the 50D and 200D average, or a SELL above both, at the time of the call');
+  if (f.reentryUnexplained === true) chip('amb', '⚠ re-entry, no change named', 'the plan was stopped out and the call takes the same side again without naming what changed');
+  const un = Array.isArray(f.levelUnsourced) ? f.levelUnsourced : [], mis = Array.isArray(f.levelMislabelled) ? f.levelMislabelled : [];
+  if (un.length || mis.length) chip('amb', '⚠ level check', [
+    ...un.map(v => `${v}: not one of the levels the model was given`),
+    ...mis.map(m => `${m.price} in the ${m.field} is called ${m.named}; it is the ${(m.matches || []).join(' / ')}`)].join(' · '));
+  if (f.stopInCall === true) chip('amb', '⚠ call text mentions a stop; the tracked stop is the one shown', 'the model was told not to state a stop');
+  return out.length ? `<div class="planflags">${out.join('')}</div>` : '';
+}
+
+const PLAN_BASIS_WORDS = {
+  not_applicable: 'no stop-out was in force when this call was made',
+  changed: 'after the stop-out, something changed that supports a new entry',
+  unchanged_wait: 'after the stop-out, the thesis stands but nothing has changed, so wait',
+  evidence_turned: 'after the stop-out, the evidence itself has turned',
+};
+const planChangedLine = rec => !planHasEraFields(rec) ? '' : `<div class="plan-d">changed since the prior call: ${
+  rec.changedSince ? esc(rec.changedSince) : '<span class="dim">not published on this record</span>'}</div>`;
+
+/** The ticker hero's block: full plan + changedSince + basisAfterStop + prevCall. */
+function planHero(rec, sym) {
+  const pc = rec?.plan?.prevCall;
+  return planFull(rec, sym) + planChangedLine(rec)
+    + (rec?.basisAfterStop ? `<div class="plan-d">${esc(PLAN_BASIS_WORDS[rec.basisAfterStop] || 'basisAfterStop: ' + rec.basisAfterStop)}</div>` : '')
+    + (pc ? `<div class="plan-d">previous call (${esc(pc.ptDate || 'date n/p')}): <b>${esc(pc.rating || 'n/p')}</b>, ${esc(pc.recommendation || 'no text recorded')}</div>` : '');
+}
+/** The record the ticker page reads the plan from: its own, or the batch row when
+ *  the call has expired — the plan outlives the call. */
+const planHeroRec = sym => tk.sym === sym && tk.data.analysis?.rating ? tk.data.analysis : (state.stocks?.[sym] || null);
+
+/** The ladder rung for a numeric stop, or null. */
+function planRung(sym) {
+  const { kind, p } = planRead(planHeroRec(sym));
+  if (!p || !isNum(p.stop)) return null;
+  return { label: { stopped: 'stop · hit', closed: 'stop · plan closed', unknown: 'stop · untested' }[kind] || 'stop',
+           val: p.stop, cls: kind === 'closed' ? 'dim' : 'dn' };
+}
+
+/** Carry a regenerated record's plan fields into the shared store. A key the
+ *  fresh record lacks is REMOVED: leaving the old one would show last run's plan
+ *  under this run's rating. */
+function planCopyFields(from, to) {
+  for (const k of ['plan', 'changedSince', 'basisAfterStop', 'flags']) {
+    if (from[k] === undefined) delete to[k]; else to[k] = from[k];
+  }
+}
+
+/* ── ?planfix=1 — TEST FIXTURE, in memory only ──────────────────────────────
+ * Modelled on ?clock=. Overlays hand-built plans (and the rating/call they need)
+ * onto named watchlist tickers as payloads land. No storage, no network, and the
+ * verdict-generation path is switched off while it is on. Stops are built off
+ * the row's own price so each state holds on any day; dates come off queueNow(). */
+const PLAN_FIX = new URLSearchParams(location.search).get('planfix') === '1';
+
+const PLAN_FIX_SPECS = {
+  PLTR: ['key absent', c => ({ rating: 'BUY', plan: undefined, old: true })],
+  NVDA: ['old-era record', c => ({ rating: 'BUY', plan: null, old: true, recommendation: 'Buy starter here; add above $135, stop below $118 support' })],
+  AMD: ['null', c => ({ rating: 'BUY', plan: null })],
+  AMZN: ['unknown, unreadable', c => ({ rating: 'BUY', plan: { state: 'unknown', reason: 'the plan record could not be read: KV read failed' } })],
+  GOOGL: ['unknown, stop untested', c => ({ rating: 'BUY', plan: { ...c.open('BUY', 0.93), state: 'unknown', reason: 'no completed bar after ' + c.P } })],
+  TWLO: ['none', c => ({ rating: 'HOLD', plan: c.none() })],
+  TSM: ['open, tightened, against trend', c => {
+    const p = c.open('BUY', 0.94), h = c.open('BUY', 0.91);
+    return { rating: 'BUY', flags: { counterTrend: true }, plan: { ...p, issuedPt: c.O,
+      stopHistory: [{ ...h.stopHistory[0], pt: c.O }, { ...p.stopHistory[0], kind: 'ratchet', from: h.stop }] } };
+  }],
+  MU: ['open, re-entry, unexplained', c => ({ rating: 'BUY', basisAfterStop: 'unchanged_wait', changedSince: 'Nothing material.',
+    flags: { reentryUnexplained: true }, plan: { ...c.open('BUY', 0.92), reentry: true, refKind: 'live',
+      priorStop: { side: 'BUY', stop: c.r(1.02), issuedPt: c.O, breachPt: c.P, breachExtreme: c.r(1.01), breachClose: c.r(1.03), closedThrough: false } } })],
+  APP: ['open, stop null', c => ({ rating: 'BUY', plan: { ...c.open('BUY', 0.9), stop: null, stopBasis: null, stopHistory: [] },
+    full: { stopReason: 'only 9 completed sessions, ATR14 needs 15' } })],
+  AVGO: ['open BUY, price through', c => ({ rating: 'BUY', plan: { ...c.open('BUY', 1.03), issuedPt: c.O } })],
+  CRWV: ['stopped, closed through yes', c => ({ rating: 'HOLD', basisAfterStop: 'unchanged_wait',
+    changedSince: 'Nothing since the stop-out session.', plan: c.hit('BUY', 1.04, c.P, true) })],
+  AAPL: ['stopped, closed through no, older', c => ({ rating: 'BUY', basisAfterStop: 'evidence_turned', plan: c.hit('BUY', 0.97, c.O, false) })],
+  MSFT: ['stopped, session not closed', c => ({ rating: 'BUY', basisAfterStop: 'changed',
+    changedSince: 'Guidance raised after the stop-out session.', plan: c.hit('BUY', 1.02, c.T, null) })],
+  NOW: ['closed', c => ({ rating: 'HOLD', plan: { ...c.open('BUY', 0.93), state: 'closed', issuedPt: c.O },
+    full: { closedReason: `rating moved from BUY to HOLD on ${c.T} — a rating change, not a stop-out` } })],
+  QUBT: ['SELL open, level unsourced', c => ({ rating: 'SELL', flags: { levelUnsourced: [123.4] }, plan: c.open('SELL', 1.07) })],
+  CRCL: ['SELL open, price through', c => ({ rating: 'SELL', plan: { ...c.open('SELL', 0.97), issuedPt: c.O } })],
+  INTC: ['SELL stopped', c => ({ rating: 'SELL', plan: c.hit('SELL', 0.96, c.P, true) })],
+  HD: ['flag: stop in call', c => ({ rating: 'BUY', recommendation: 'Buy the pullback, stop under the 20-session low', flags: { stopInCall: true }, plan: c.open('BUY', 0.95) })],
+  MDB: ['flag: level mislabelled', c => ({ rating: 'BUY', plan: c.open('BUY', 0.9),
+    flags: { levelMislabelled: [{ field: 'summary', price: 134.39, named: '20-session high', matches: ['5-session high'] }] } })],
+  DELL: ['flag: confidence scale', c => ({ rating: 'HOLD', confidence: 6, flags: { confidenceScaleSuspect: true }, plan: c.none() })],
+};
+
+function planFixCtx(px) {
+  const T = ptPartsOf(queueNow()).iso, P = prevTradingDayIso(T);
+  let O = P; for (let i = 0; i < 6; i++) O = prevTradingDayIso(O);
+  const r = m => Math.round(px * m * 100) / 100, asOf = queueNow() - 45 * 60000;
+  const blank = { side: null, stop: null, stopBasis: null, refKind: null, issuedPt: null, reentry: false, priorStop: null,
+    breachPt: null, breachExtreme: null, closedThrough: null, stopHistory: [], checkedThrough: null, asOf };
+  const none = () => ({ state: 'none', ...blank });
+  const open = (side, m) => {
+    /* The reference close sits 2 ATR off the stop, so basis and stop reconcile. */
+    const atr = Math.round(px * 3) / 100, stop = r(m);
+    const ref = side === 'BUY' ? stop + 2 * atr : stop - 2 * atr;
+    const basis = `refClose ${fmt(ref)} (${P}) ${side === 'BUY' ? '−' : '+'} 2 × ATR14 ${fmt(atr)}`;
+    return { ...blank, state: 'open', side, stop, stopBasis: basis, refKind: 'close', issuedPt: T,
+      stopHistory: [{ pt: T, stop, basis, kind: 'issue' }], checkedThrough: P };
+  };
+  const hit = (side, m, day, closedThrough) => {
+    const p = open(side, m);
+    return { ...p, state: 'stopped', issuedPt: O, breachPt: day, breachExtreme: r(m * (side === 'BUY' ? 0.985 : 1.015)), closedThrough,
+      stopHistory: [{ ...p.stopHistory[0], pt: O }] };
+  };
+  return { T, P, O, r, none, open, hit };
+}
+
+/** Overlay one record (a batch row, or an /analysis record with `full`). */
+function planFixApply(rec, sym, px, full) {
+  const spec = PLAN_FIX && PLAN_FIX_SPECS[sym];
+  if (!spec || !rec || !isNum(px)) return rec;
+  const c = planFixCtx(px), v = spec[1](c);
+  const out = { ...rec, rating: v.rating, __planFix: spec[0] };
+  if (v.confidence != null) out.confidence = v.confidence;
+  if (v.recommendation) out.recommendation = v.recommendation;
+  if ('recRank' in rec) out.recRank = (v.rating === 'BUY' ? 1 : v.rating === 'SELL' ? -1 : 0) * (out.confidence ?? 50);
+  delete out.plan; delete out.flags; delete out.changedSince; delete out.basisAfterStop;
+  if (v.plan !== undefined) out.plan = v.plan && full && v.plan.state !== 'unknown' ? { ...v.plan, ...v.full,
+    prevCall: { rating: 'BUY', recommendation: 'Buy on a hold above support', ptDate: c.P } } : v.plan;
+  if (!v.old) {
+    out.flags = { reentryUnexplained: false, levelUnsourced: [], levelMislabelled: [], stopInCall: false,
+      confidenceScaleSuspect: false, counterTrend: false, ...v.flags };
+    out.changedSince = v.changedSince || 'No prior record.';
+    out.basisAfterStop = v.basisAfterStop || 'not_applicable';
+  }
+  return out;
+}
+/** Called when the shared batch lands: rows first, then an open ticker's record. */
+function planFixStore(stocks) {
+  if (!PLAN_FIX) return;
+  for (const sym of Object.keys(stocks)) stocks[sym] = planFixApply(stocks[sym], sym, stocks[sym].price, false);
+  if (tk.data.analysis) tk.data.analysis = planFixApply(tk.data.analysis, tk.sym, stocks[tk.sym]?.price, true);
+}
+
 /* ═══ CELL RENDERERS ═══════════════════════════════════════════════════════ */
 
 /* Ticker + price/Δ. Routes to OUR ticker page (phase 5) — the interim hop to
@@ -1253,13 +1559,14 @@ function verdictCell(s, analysisLoading) {
       ? 'no verdict record yet — the Worker reported analysisLoading, so a refresh is in flight for at least one name in this batch'
       : 'no verdict record for this ticker, and the Worker did not report a refresh in flight';
     const label = analysisLoading ? 'no verdict yet · analysis refreshing' : 'no verdict record';
-    return `<td><span class="dim" title="${esc(why)}">${esc(label)}</span></td>`;
+    /* The plan outlives the call, so it renders with no verdict beside it. */
+    return `<td><span class="dim" title="${esc(why)}">${esc(label)}</span><div class="planl">${planCompact(s, s.symbol)}</div></td>`;
   }
 
   const cls  = s.rating === 'BUY' ? 'buy' : s.rating === 'SELL' ? 'sell' : 'hold';
-  const conf = confLabel(s.confidence);
+  const conf = planConf(s);
   const confHtml = conf
-    ? `<span class="rconf" title="model confidence, ordinal — the payload carries a self-reported percentage (${s.confidence}) and a self-reported percentage has no calibration behind it">${conf}</span>`
+    ? `<span class="rconf" title="${esc(planConfTip(s))}">${conf}</span>`
     : `<span class="rconf dim" title="confidence not present in the payload">confidence not published</span>`;
 
   const recText = s.recommendation ?? null;   // canonical: the Worker normalises on read
@@ -1279,6 +1586,8 @@ function verdictCell(s, analysisLoading) {
   return `<td>
     <div class="rec-head"><span class="rtag ${cls}">${esc(s.rating)}</span>${confHtml}</div>
     <div class="rline">${rec}</div>
+    ${planOldNote(s)}${planFlags(s)}
+    <div class="planl">${planCompact(s, s.symbol)}</div>
     ${asof}
   </td>`;
 }
@@ -1579,11 +1888,13 @@ function expanderRow(s, meta, fetchedAtMs) {
     `batch fetched ${esc(fmtClock(fetchedAtMs))}`,
     isNum(s.analysisTs) ? `verdict written ${esc(fmtClock(s.analysisTs))}` : 'verdict as-of not published',
     s.swingAsOf ? `swing as-of ${esc(s.swingAsOf)}` : null,
+    planEraProv(s),
   ].filter(Boolean).join(' · ');
 
   return `<tr class="xrow${(state.namesOpen || []).includes(s.symbol) ? '' : ' hide'}"><td colspan="${NAMES_HEAD.length}">
     <div class="chips">${chips.join('')}${drivers}</div>
     ${summary}
+    ${planFull(s, s.symbol)}${planChangedLine(s)}${planFlags(s)}
     <div class="xprov">${prov}</div>
     ${wlRemoveHtml(s.symbol)}
   </td></tr>`;
@@ -2835,7 +3146,7 @@ async function wlPullIntoStore(sym) {
     const d = await apiFetch('/watchlist/batch?symbols=' + encodeURIComponent(sym));
     if (d.stocks && d.stocks[sym]) {
       state.stocks = state.stocks || {};
-      state.stocks[sym] = d.stocks[sym];
+      state.stocks[sym] = planFixApply(d.stocks[sym], sym, d.stocks[sym].price, false);
       state.notReturned = (state.notReturned || []).filter(t => t !== sym);
     } else if (!(state.notReturned || []).includes(sym)) {
       state.notReturned = [...(state.notReturned || []), sym];
@@ -3105,7 +3416,7 @@ function sessionPhase(pt) {
 
 const QUEUE_CAP = 6;
 const TIER_LABELS = {
-  1: 'deadline today', 2: 'reaction day', 3: 'at/through level',
+  1: 'deadline today', 2: 'reaction day', 3: 'at/through level or stop',
   4: 'within 3% of level', 5: 'conviction fill',
 };
 
@@ -3134,7 +3445,10 @@ function buildQueue() {
       isEstimate: s.earningsIsEstimate ?? null,
       hasStructure: Boolean(best), best, longRow: longBySym[sym] || null,
       tier: null, kind: null, why: '', deadlineIso: null, assumed: null,
+      price: isNum(s.price) ? s.price : null, plan: planRead(s),
     };
+    row.throughStop = planThrough(row.plan.p, row.price);
+    row.freshStopOut = planFreshStopOut(row.plan.p, todayIso);
     /* Crossed = the price is on the broken side of its nearest level:
      * below its support, or above its resistance. Literal position, from the
      * same levelAbove flag the Names column renders. */
@@ -3168,6 +3482,17 @@ function buildQueue() {
         }
         // AMC next trading day: that deadline is the NEXT day's close — not a card yet.
       }
+    }
+
+    /* a2. STOP EVENTS (phase 20) — a stop is a fact, like a deadline, so these
+     * card whatever the rating says, a HOLD included. Tiers 1–2 keep their tier:
+     * the row is already claimed above. */
+    if (row.tier == null && (row.throughStop === true || row.freshStopOut)) {
+      const p = row.plan.p;
+      row.tier = 3; row.kind = row.freshStopOut ? 'stopped' : 'through-stop';
+      row.why = row.freshStopOut
+        ? `${p.side} plan stopped out ${p.breachPt}`
+        : `open ${p.side} plan and the delayed price ${fmt(row.price)} is ${p.side === 'BUY' ? 'below' : 'above'} its stop ${fmt(p.stop)}, not yet confirmed by the Worker`;
     }
 
     /* b. actionable verdict at or near its level. recRank 0 is a HOLD — a real
@@ -3330,6 +3655,8 @@ function dumpQueueTable() {
     sym: r.sym, tier: r.tier, rating: r.rating, recRank: r.recRank,
     levelPct: r.levelPct, kind: r.levelKind, crossed: r.crossed,
     earnIso: r.earnIso, sess: r.sess, struct: r.hasStructure,
+    planState: r.plan.kind, planSide: r.plan.p?.side ?? null, stop: r.plan.p?.stop ?? null, price: r.price,
+    throughStop: r.throughStop, breachPt: r.plan.p?.breachPt ?? null,
     selected: q.selected.includes(r), why: r.why,
   }));
   console.table(rows);
@@ -3392,6 +3719,8 @@ function queueStateChip(row, q) {
       + `source 15-min delayed. We hold one delayed snapshot, not an intraday tape: no trigger time is knowable here.`
     : 'no batch _meta — provenance unknown';
 
+  if (row.kind === 'through-stop') return { label: 'THROUGH STOP', cls: 'hard', tip: `${row.why}. ${planAsOfText(row.plan.p)}. ${priceTip}` };
+  if (row.kind === 'stopped') return { label: 'STOPPED OUT', cls: 'hard', tip: `${row.why}. ${planAsOfText(row.plan.p)}. The rating is a separate fact.` };
   if (row.kind === 'decide' || row.kind === 'react') {
     const passed = row.deadlineIso < q.todayIso
       || (row.deadlineIso === q.todayIso && q.pt.minutes >= PT_CLOSE);
@@ -3452,6 +3781,8 @@ function queueCard(row, q, opts = {}) {
   } else {
     sub.push(`<span class="dim" title="levelPct / levelKind / levelPrice not all present in the payload">level not published</span>`);
   }
+  // invalidation: the tracked plan, never a stop read out of the call text
+  sub.push(`<span class="planl" style="margin-top:0">invalidation: ${planCompact(s, row.sym)}</span>`);
   // structure: only when a long row exists — omitted, never fabricated.
   // Links to the Options tab with this row expanded (design contract #7).
   if (row.best) {
@@ -3476,6 +3807,7 @@ function queueCard(row, q, opts = {}) {
     `tier ${row.tier} (${TIER_LABELS[row.tier]})` + (row.recRank != null ? ` · recRank ${row.recRank}` : ''),
     `verdict: analysis record${isNum(s.analysisTs) ? `, as of ${esc(fmtClock(s.analysisTs))}` : ' — as-of not published'}`,
     `level: watchlist batch, fetched ${esc(fmtClock(state.fetchedAt))}${state.meta?.delayed ? ' (source 15-min delayed)' : ''}`,
+    planEraProv(s),
     row.earnIso ? `earnings: ${esc(row.earnIso)} · session ${esc(String(row.sess ?? 'field-absent'))}${row.isEstimate === true ? ' · flagged estimate' : ''} (earningsTs ${esc(s.earningsTs || 'n/p')})` : null,
     row.best ? `structure: /api/long/batch row${state.longMeta?.asOf ? `, as of ${esc(state.longMeta.asOf)}` : ''}` : null,
     opts.cut ? 'below the fill cap — click to collapse back to its chip' : 'click to collapse',
@@ -3490,9 +3822,10 @@ function queueCard(row, q, opts = {}) {
          onclick="event.stopPropagation()"
          title="${esc(row.sym)} → its ticker page">${esc(row.sym)}</a>
       <span class="qact ${act.c}">${act.t}</span>
-      <span class="qcall">${call}</span>
+      <span class="qcall">${call}</span>${planFlags(s)}
       <span class="qstate ${st.cls}" title="${esc(st.tip)}">${esc(st.label)}</span>
     </div>
+    ${planOldNote(s)}
     <div class="qsub">${sub.join('')}</div>
     <div class="qsrc">${src}</div>
   </div>`;
@@ -3514,7 +3847,7 @@ function renderQueue() {
   };
   head.innerHTML = `${TEST_CLOCK != null
       ? `<span class="testclock" title="${esc('?clock override active — the queue clock is frozen at ' + new Date(TEST_CLOCK).toISOString() + '. Staleness badges stay on the real clock.')}">⏱ TEST CLOCK</span> `
-      : ''}<span class="phasechip">${esc(q.phase)}</span>
+      : ''}${PLAN_FIX ? planFixChip({ __planFix: 'on' }) : ''}<span class="phasechip">${esc(q.phase)}</span>
     <span class="phasewhy" title="${esc('Derived from PT wall-clock: before 06:30 = morning, 06:30–13:00 = intraday, '
       + 'after 13:00 = post-close. A day the exchange did not hold — a weekend, or an NYSE full-day closure — is '
       + 'post-close regardless of hour. ' + (calendarSource().ok
@@ -3544,7 +3877,8 @@ function renderQueue() {
   const body = cards.length
     ? `<div class="queue">${cards.join('')}</div>`
     : `<div class="empty-state">No actionable card right now: no name carries an earnings deadline today or next
-        session, none is within ${AT_LEVEL_PCT}% of its key level, no BUY or SELL verdict is on file to fill, and
+        session, none is within ${AT_LEVEL_PCT}% of its key level, no plan is through or
+        freshly out of its stop, no BUY or SELL verdict is on file to fill, and
         no print-vs-tape record has reached gate 1 (candidate or divergent) inside its pre-open window.
         ${q.scored.length} name${q.scored.length === 1 ? '' : 's'} scored — an empty queue on a quiet day is the
         answer, not a missing module.</div>`;
@@ -3601,7 +3935,7 @@ function renderQueue() {
             + 'stale-calendar answer rather than a modelled one.')}">NYSE calendar · ${cs.n} closures through ${
             esc(String(cs.through))}</span>`
         : `<span class="amb" title="${esc(cs.reason)}">${esc(cs.reason)}</span>`}) · `
-    + `tiers 1–4 (deadline-today → reaction-day → at/through level → within ${AT_LEVEL_PCT}%) render uncapped; `
+    + `tiers 1–4 (deadline-today → reaction-day → at/through level or stop → within ${AT_LEVEL_PCT}%) render uncapped; `
     + `tier-5 conviction fills top the queue up to ${QUEUE_CAP} cards total`
     + (holds.length ? ` · ${holds.length} HOLD${holds.length === 1 ? '' : 's'} not actionable, so unranked (${holds.map(r => esc(r.sym)).join(', ')})` : '')
     + (noRecord.length ? ` · ${noRecord.length} name${noRecord.length === 1 ? '' : 's'} unranked (${noRecord.map(r => esc(r.sym)).join(', ')}: no verdict record)` : '')
@@ -6064,7 +6398,7 @@ async function loadTicker(sym, force) {
     try {
       const d = await apiFetch(path(sym));
       d.__fetchedAt = Date.now();
-      tk.data[key] = d;
+      tk.data[key] = key === 'analysis' ? planFixApply(d, sym, state.stocks?.[sym]?.price, true) : d;
       delete tk.errors[key];
     } catch (e) {
       console.warn('[ticker] %s %s failed · %s · %s', sym, key, e.kind, e.message);
@@ -6095,6 +6429,7 @@ const verdictJobs = new Map();        // sym -> in-flight promise
 const verdictAutoTried = new Set();   // sym -> the auto path has had its one attempt
 
 function generateVerdict(sym, reason) {
+  if (PLAN_FIX) return Promise.resolve();   // a fixture view never spends and never mixes with a real record
   const running = verdictJobs.get(sym);
   if (running) return running;        // in flight — join it, never a second spend
 
@@ -6133,7 +6468,8 @@ function generateVerdict(sym, reason) {
       let storeConfirmed = true;
       if (!fresh) {
         storeConfirmed = false;
-        fresh = { ...(posted.analysis || {}), ts: posted.ts ?? null };
+        /* On the POST the plan sits BESIDE `analysis`, not inside it. */
+        fresh = { ...(posted.analysis || {}), ts: posted.ts ?? null, ...('plan' in posted ? { plan: posted.plan } : {}) };
         console.warn('[ticker] %s generated but the store had not served it back within 2.8s — '
           + 'rendering the POST body; the store copy will win on the next read', sym);
       }
@@ -6159,6 +6495,7 @@ function generateVerdict(sym, reason) {
         s.drivers = Array.isArray(fresh.drivers) && fresh.drivers.length ? fresh.drivers : null;
         if (fresh.driversSource) s.driversSource = fresh.driversSource;
         s.analysisTs = fresh.ts ?? null;
+        planCopyFields(fresh, s);
         s.recRank = fresh.rating
           ? (fresh.rating === 'BUY' ? 1 : fresh.rating === 'SELL' ? -1 : 0) * (fresh.confidence ?? 50)
           : null;
@@ -6194,6 +6531,7 @@ function refreshVerdict(sym) {
  * and spending on an unknown state is how a transient outage turns into a bill.
  * That case renders the error and waits for the button. */
 function maybeAutoVerdict(sym) {
+  if (PLAN_FIX) return;
   if (tk.sym !== sym) return;
   if (verdictAutoTried.has(sym)) return;   // one attempt per ticker per page session
   if (verdictJobs.has(sym)) return;        // a generation is already running for it
@@ -6241,8 +6579,8 @@ function verdictButtonRow(sym) {
   const busy = verdictJobs.has(sym) || tk.busy.verdict;
   const err = tk.errors.verdict;
   return `<div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    <button class="btn spend" onclick="refreshVerdict('${esc(sym)}')" ${busy ? 'disabled' : ''}
-      title="${esc('POSTs /api/ai/synthesis — a gated Claude call against the daily ceiling. It replaces this trading day’s record for this ticker: newest wins for the same day. On success the shared store updates so Names and the queue move with it. The page also generates once on load when the store holds no record for the current trading day.')}">${
+    <button class="btn spend" onclick="refreshVerdict('${esc(sym)}')" ${busy || PLAN_FIX ? 'disabled' : ''}
+      title="${esc((PLAN_FIX ? '?planfix=1 is on, so generation is switched off. ' : '') + 'POSTs /api/ai/synthesis — a gated Claude call against the daily ceiling. It replaces this trading day’s record for this ticker: newest wins for the same day. On success the shared store updates so Names and the queue move with it. The page also generates once on load when the store holds no record for the current trading day.')}">${
       busy ? '⟳ generating…' : '↻ refresh verdict (spends)'}</button>
     ${err ? `<span class="dn m10">generation failed: ${esc(err.message)}${
       err.kind === 'network' ? ' — no HTTP response; a blocked CORS preflight looks like this' : ''}</span>` : ''}
@@ -6254,6 +6592,8 @@ function heroVerdict(sym) {
   const busy = verdictJobs.has(sym) || tk.busy.verdict;
   const err404 = tk.errors.analysis && tk.errors.analysis.status === 404;
   const haveRating = Boolean(a && a.rating);
+  /* The plan outlives the call: with no verdict record, the batch row's renders. */
+  const planOnly = () => state.stocks?.[sym] ? planHero(state.stocks[sym], sym) : '';
 
   /* GENERATING — a named state, like the brief timeline's. Never a blank, and
    * never a placeholder verdict: there is no rating yet, so none is shown. */
@@ -6262,6 +6602,7 @@ function heroVerdict(sym) {
       <div class="tk-call dim">${esc(`POST /api/ai/synthesis/${sym} is running. No record exists for `
         + `${ptPartsOf(queueNow()).iso}, so one is being generated — the only load-time Claude spend on this page. `
         + 'Nothing is shown in its place while it runs.')}</div>
+      ${planOnly()}
       ${verdictButtonRow(sym)}`;
   }
 
@@ -6293,11 +6634,12 @@ function heroVerdict(sym) {
     }
     return `<div class="verdict-big none">no verdict record</div>
       <div class="tk-call dim">${esc(why)}</div>
+      ${planOnly()}
       ${verdictButtonRow(sym)}`;
   }
 
   const cls = a.rating === 'BUY' ? 'buy' : a.rating === 'SELL' ? 'sell' : 'hold';
-  const conf = confLabel(a.confidence);
+  const conf = planConf(a);
   const age = isNum(a.ts) ? Date.now() - a.ts : null;
   const aged = age != null && age > VERDICT_FRESH_MS;
   const call = a.recommendation ?? null;   // canonical: the Worker normalises on read
@@ -6307,12 +6649,15 @@ function heroVerdict(sym) {
   const notToday = isNum(a.ts) && a.ts > 0 && !verdictIsToday(a);
   return `<div class="verdict-big ${cls}">${esc(a.rating)}</div>
     <div class="m11" style="margin-top:5px">${conf
-      ? `<span title="${esc(`model confidence, ordinal — the payload carries a self-reported ${a.confidence} and a self-reported percentage has no calibration behind it`)}">${esc(conf)} confidence</span>`
+      ? `<span title="${esc(planConfTip(a))}">${conf === 'scale suspect' ? 'confidence: scale suspect' : `${esc(conf)} confidence`}</span>`
       : '<span class="dim">confidence not published</span>'}</div>
     <div class="tk-call">${call ? esc(call) : `<span class="dim" title="${esc('The Worker normalises every record shape to `recommendation` at the read boundary, so an absence here is a genuinely missing call.'
       + (a.schemaEra ? ` This record reports schemaEra "${a.schemaEra}".` : ''))}">the record carries a rating but no recommendation</span>`}</div>
+    ${planOldNote(a)}${planFlags(a)}
+    ${planHero(a, sym)}
     <div class="rasof${aged ? ' aged' : ''}" style="margin-top:8px" ${isNum(a.ts) ? `data-ts="${a.ts}"` : ''}>${
       isNum(a.ts) ? verdictAsOfHtml(a.ts) : '<span class="dim">as-of not published</span>'}</div>
+    ${planEraProv(a) ? `<div class="m10 dim">${planEraProv(a)}</div>` : ''}
     ${notToday ? `<div class="m10 amb" style="margin-top:5px" title="${esc('design contract #3: one ticker = one verdict record per trading day. This record predates the current trading day; the button regenerates it.')}">record is from ${esc(ptPartsOf(a.ts).iso)}, not ${esc(ptPartsOf(queueNow()).iso)}</div>` : ''}
     ${a.__storeConfirmed === false ? `<div class="m10 amb" style="margin-top:5px" title="${esc('The generation succeeded and this is the record it returned, but GET /api/analysis had not served it back within 2.8s — KV is eventually consistent. The stored copy wins on the next read; this is not a different verdict, only one whose store round-trip is unconfirmed.')}">generated · store round-trip not yet confirmed</div>` : ''}
     ${verdictButtonRow(sym)}`;
@@ -6341,6 +6686,8 @@ function heroLadder(sym) {
     if (isNum(ind.sr.resist) && (!s || !isNum(s.resist))) add('resistance', ind.sr.resist, 'computed here', 'amb');
     if (isNum(ind.sr.support) && (!s || !isNum(s.support))) add('support', ind.sr.support, 'computed here', 'up');
   }
+  const rung = planRung(sym);
+  if (rung) add(rung.label, rung.val, 'worker · plan', rung.cls);
   add('52w low', qm?.summaryDetail?.fiftyTwoWeekLow?.raw ?? s?.w52Low, 'Yahoo', 'dim');
 
   if (isNum(px)) items.push({ label: 'now', val: px, src: 'delayed quote', cls: 'now', now: true });
@@ -6349,9 +6696,9 @@ function heroLadder(sym) {
   items.sort((a, b) => b.val - a.val);
   const hi = items[0].val, lo = items[items.length - 1].val;
   const span = hi - lo || 1;
-  return `<div class="ladder">${items.map(i => {
+  return `${rung ? planFixChip(planHeroRec(sym)) : ''}<div class="ladder">${items.map(i => {
     const pos = ((i.val - lo) / span) * 100;
-    const colour = i.now ? 'var(--cyan)' : i.cls === 'up' ? 'var(--bull)' : i.cls === 'amb' ? 'var(--amber)' : 'var(--ink-3)';
+    const colour = i.now ? 'var(--cyan)' : i.cls === 'up' ? 'var(--bull)' : i.cls === 'amb' ? 'var(--amber)' : i.cls === 'dn' ? 'var(--bear)' : 'var(--ink-3)';
     return `<div class="l ${i.now ? 'now' : ''}">
       <span class="lbl">${esc(i.label)}</span>
       <span class="bar"><i style="left:${pos.toFixed(1)}%;background:${colour}"></i></span>
@@ -8332,6 +8679,7 @@ function loadShared(reason) {
         if ('swingThreshold' in d) state.swingThreshold = d.swingThreshold;
         if ('swingBars' in d) state.swingBars = d.swingBars;
       }
+      planFixStore(stocks);
       state.stocks = stocks;
       state.meta = meta;
       state.analysisLoading = analysisLoading;

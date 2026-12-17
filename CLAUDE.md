@@ -9,9 +9,9 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-11-27): phases 0–19 are SHIPPED**, the last (phase 19,
-Names editing / Swing / filters / sorting) on 2026-11-27. Phases 0–7 made the dashboard feature-complete against the design
-contract (2026-08-19); 8–19 extended it. Live at
+**Status (as of 2026-12-17): phases 0–20 are SHIPPED**, the last (phase 20,
+tracked plans and stops) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
+contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
 commit of each phase.
 
@@ -77,6 +77,12 @@ silently; flag if a task conflicts.
    focus and on the 30-second staleness sweep. **Two surfaces disagreeing on a
    verdict is a provenance bug, not cosmetics** — this rule exists because the old
    dashboard's watchlist and ticker page could disagree on the same day.
+   **Amended 2026-12-16.** One verdict record per trading day still holds:
+   `analysis:{TICKER}`, newest wins for the same day. **Plan state now persists
+   across days beside it**, in `plan:{TICKER}`. The rating is the model's and can
+   change every day. The stop is computed in code, can only tighten, and stays hit
+   once hit. A `stopped` plan beside a BUY is therefore a valid pair, not a
+   conflict to resolve in the page. Never derive one from the other.
 4. **Earnings timing is a first-class input.** BMO → the hold/exit deadline was
    the *prior* session's close and the report day is reaction-only. AMC → the
    deadline is that day's close. **As built**, the Worker classifies from
@@ -961,6 +967,41 @@ least once:
     An unanalysed related symbol requested there would spend. The related-symbols
     table uses `/api/quote`, which cannot.
 
+## Plan facts (phase 20)
+
+The stop is the Worker's, tracked across days. Reason: NVDA's "stop" was a phrase
+in the model's one-line call and moved from 124 to 118 overnight. Wire contract:
+trading_dash `docs/decision-dash-plan-note.md`.
+
+- **Where it is on the wire** (probed 2026-12-17): `plan` on every batch row, on
+  `GET /api/analysis/:ticker`, and on the synthesis POST **beside `analysis`, not
+  inside it**. `changedSince`, `basisAfterStop` and the nested `flags{}` object are
+  top-level on the batch row and the analysis record, and are OMITTED on records
+  written before plan tracking. `stopReason`, `closedReason`, `lastCall` and
+  `prevCall` are on the two single-ticker payloads only.
+- **The `plan` field has FOUR states and each renders differently:** key absent →
+  *plan not published* (older Worker); `null` → *no plan tracked yet*;
+  `{state:'unknown', reason}` → *plan state unknown* with the reason, never as
+  intact (it may still carry a side and stop, shown as *not tested*); anything else
+  is the plan: `none · open · stopped · closed`. A state this page does not know
+  reads as unknown. `stop: null` on an open plan is "no stop could be computed",
+  not 0. `closedThrough: null` is "session not closed", not "no".
+- **One renderer:** `planCompact()` is the line, `planFull()` is that line plus
+  detail. Names cell and expander, queue card (as *invalidation*), ticker hero and
+  ladder rung all go through it. `stopBasis` is shown verbatim; every plan shows its
+  `asOf`. **The plan outlives the call**, so a row with no verdict still renders it.
+- **PRICE THROUGH STOP** is a display of two held facts: an open plan's stop and the
+  delayed batch price, with both as-ofs and *not yet confirmed by the Worker*. It
+  never changes the state shown, writes nothing, and never says when the level was
+  crossed. The Worker does not re-test the stop between analyses.
+- **Never parse a stop out of call text.** An old-era record (`plan: null`, no
+  plan-era fields) carries a note under its call saying nothing tracks that stop.
+- **`generateVerdict()` copies `plan`, `changedSince`, `basisAfterStop` and `flags`**
+  into the shared store (`planCopyFields()`), deleting any key the new record lacks.
+- **`?planfix=1`** overlays hand-built plans, flags and the ratings they need onto 20
+  named watchlist tickers, in memory only, with a red ⏱ TEST PLAN FIXTURE chip
+  wherever one shows. It switches verdict generation off. Combine with `?clock=`.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -992,6 +1033,13 @@ least once:
   unknowable here. State chips render the CURRENT price↔level relationship
   with its as-of (AT/THROUGH · APPROACHING · INTACT). The mockup's
   "TRIGGERED 10:42" is fiction this page refuses to produce.
+- **Tier 3 is "at/through level or stop"** (amended 2026-12-17, phase 20). Two stop
+  events card there **whatever the rating, a HOLD included**: an open plan whose
+  delayed price is through its stop (chip `THROUGH STOP`) and a stopped plan whose
+  `breachPt` is the current or the previous trading day (chip `STOPPED OUT`). A stop
+  event is a fact, like a deadline. Tier-1 and tier-2 rows keep their tier.
+  `dumpQueueTable()` prints plan state, side, stop, price, through-stop and
+  `breachPt`. Names grouping and sort do not read the plan.
 - **HOLDs are never queue candidates on verdict grounds** (amended 2026-08-20).
   A HOLD is a verdict, not an action. `recRank === 0` gets NO tier and renders in
   the scored table with its own reason, `HOLD — not actionable`, listed in the
@@ -1266,7 +1314,7 @@ least once:
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 987–8642 of 8644 as of phase 19.4; the
+- **`index.html` is ONE inline `<script>` block (lines 1000–8990 of 8992 as of phase 20; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1296,6 +1344,8 @@ least once:
   `NAMES_ROW_CELL_MISMATCH` naming the row. Proven by poisoning
   `namesSwingCell` to return a bare `<span>` — the exact phase-7 shape — which
   logged on all 39 rows. Other tables are listed in *Specified, never built*.
+  Phase 20 was specified as a "six-cell" assertion; the table has 7 columns, so the
+  existing one was kept and re-proven: 33 rows at 7 cells, 33 logged when poisoned.
 
 - **A SORT KEY IS THE VALUE THE CELL SHOWS, AND ITS NULL IS THE CELL'S DASH**
   (phase 19.4). Each Names sort key is read through the same condition the
@@ -1413,7 +1463,7 @@ WCAG 1.4.3 excludes inactive UI components.
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
-## Build plan — phases 0–19 shipped (as of 2026-11-27)
+## Build plan — phases 0–20 shipped (as of 2026-12-17)
 
 Rows are in phase order; `fix` rows sit where they landed chronologically.
 
@@ -1447,6 +1497,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 19.2 | **Swing as a main Names column + the Names table invariant** — 7 columns (Ticker · Verdict · Key level · Trend · **Swing** · Earnings · Options) from one `NAMES_HEAD` array that the header, every colspan and the assertion all read; `namesSwingCell()` with three distinct renders (σ + signal · σ + dim `no signal` · dash naming null vs key-absent) and the gate read from the batch ENVELOPE (`swingThreshold` / `swingBars`, which never existed per row); the duplicate expander chip removed, the gate line kept; every Names `<tr>` asserted against the header count on every render via `tableAssertRow()` (generalised from phase 18's `fundAssertRow`), logging `NAMES_ROW_CELL_MISMATCH` | `git log --grep "Phase 19.2"` |
 | 19.3 | **Names verdict filters** — chips All · BUY · HOLD · SELL · no record, each with its count, multi-select, All clears; keyed off `rating` (`namesCat()`), so HOLD (recRank 0, a published verdict) and no record (recRank null) never share a chip; applied before grouping, so the attention groups and their order survive and an emptied group is omitted; hidden rows stated on the count line ("showing N of M · filter: … · K hidden"); "requested but not returned" rows show under All and no record only; state in `state.namesFilter`, which survives re-render and re-read and resets on load | `git log --grep "Phase 19.3"` |
 | 19.4 | **Names column sorting** — a click on a sortable header flattens the attention groups into one list, a second reverses, "reset to attention order" restores the default; direction shown in text (`▲ asc` / `▼ desc`) as well as the glyph and in words on the count line; keys are the value each cell already shows (`recRank` with 0 between BUY and SELL; `|levelPct|`; **`crossGap`**, null whenever `trendCell()` renders its dash; `swingZ`; `daysToEarnings` upcoming only); nulls last both ways, ties on ticker; Options not sortable (load-state dependent) and says so; combines with the filters; state in `state.namesSort` | `git log --grep "Phase 19.4"` |
+| 20 | **Tracked plans and stops** — the Worker's `plan` on the Names cell and expander, queue card, ticker hero and ladder through one renderer; price-through-stop display; two stop events added to queue tier 3; call flags and the old-era note; regenerate carries the plan into the shared store; `?planfix=1` | `git log --grep "Phase 20"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
@@ -1614,6 +1665,9 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
    test clock that could write would be able to corrupt real state. The write
    path is therefore verified on the real clock with recorded payloads, and the
    read/reset path with the test clock. Nothing verifies the two together.
+12. **No real populated plan had rendered when phase 20 shipped** (2026-12-17): the first is written by the 06:00 PT pass on 2026-12-18. Every state but `null` is fixture-verified only.
+13. **The post-regenerate read-back accepts the first 200**, and `analysis:` and `plan:` are separate eventually-consistent keys, so it can briefly return an older copy of either.
+14. **A scale-suspect confidence still feeds `recRank`**, so a 6 meant as 6/10 sorts as very low conviction, and the Top plays strip still shows its ordinal word.
 
 ## Specified, never built
 

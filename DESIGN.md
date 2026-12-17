@@ -5,7 +5,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 
 ---
 
-> ## BUILT — status as of 2026-11-27
+> ## BUILT — status as of 2026-12-17
 >
 > **This document is the design rationale and the cut list. It is NOT the
 > as-built spec.** Everything below was the argument for the rebuild; the
@@ -13,9 +13,9 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> Phases 0–19 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
-> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–19 (to
-> 2026-11-27) extended it. `CLAUDE.md`'s build plan lists every commit.
+> Phases 0–20 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–7 (to 2026-08-19) built what this document argued for; 8–20 (to
+> 2026-12-17) extended it. `CLAUDE.md`'s build plan lists every commit.
 > Four tabs — **Today · Names · Options · Diversify** — plus the per-ticker page.
 >
 > **Where as-built diverges from this document:**
@@ -38,6 +38,8 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | Names: 14 columns → 6, Swing σ in the expander (§2, cut list) | **7** — Swing between Trend and Earnings — phase 19 (AS BUILT note in §2) | Swing is a Worker-decided signal, an action rather than context; amended by Amber 2026-11-27 |
 > | Names: one fixed attention sort, no filters (§2) | **verdict filter chips** with counts, applied inside the attention groups, hidden rows counted — phase 19.3 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
 > | Names default sort: attention, the only order (§2) | attention stays the default; **column sorting** on six of seven columns (not Options), nulls last both ways — phase 19.4 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
+> | one verdict record per ticker per day is the whole story (contract #3) | the record still stands, and a **plan persists across days beside it**: the Worker computes the stop, it only tightens, and once hit it stays hit. Rating and plan are never derived from each other, so a stopped plan beside a BUY is a valid pair — phase 20 | NVDA's "stop" was wording in the model's call and moved from 124 to 118 overnight, so nothing could ever be stopped out |
+> | queue tier 3 is "at/through level", and a HOLD never cards on it (§1 Today) | tier 3 is **at/through level or stop**: an open plan with the price through its stop, or a stop-out from the current or previous trading day, cards whatever the rating — phase 20 | same NVDA incident: a stop being hit is a fact, like an earnings deadline, and must not depend on that day's rating |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
