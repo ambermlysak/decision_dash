@@ -9,8 +9,8 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–20 are SHIPPED**, the last (phase 20,
-tracked plans and stops) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
+**Status (as of 2026-12-17): phases 0–20 and 21.1–21.1 are SHIPPED**, the last (phase 21,
+channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
 commit of each phase.
@@ -54,9 +54,10 @@ break it.
 These decisions are settled (rationale in `DESIGN.md`). Do not relitigate them
 silently; flag if a task conflicts.
 
-1. **Surfaces:** four tabs — **Today** (regime line · action queue · levels watch
+1. **Surfaces:** five tabs — **Today** (regime line · action queue · levels watch
    · Radar · session-brief stack + timeline (06:00 → 07:15 → 11:30 → 13:15) · calendar · your-movers · sector heat strip),
-   **Names**, **Options**, **Diversify** — plus the per-ticker page (hero decision
+   **Names**, **Channels**, **Options**, **Diversify** — *amended from four by Amber
+   2026-12-17, phase 21: Channels renders the Worker's channel detector* — plus the per-ticker page (hero decision
    block + **5** collapsed evidence groups: Technicals / Fundamentals /
    Positioning / Street & story / Record — *amended from 4 by Amber 2026-11-27,
    phase 18*). No Midday tab, no momentum scanner, no IPO calendar, no market-wide
@@ -1002,6 +1003,60 @@ trading_dash `docs/decision-dash-plan-note.md`.
   named watchlist tickers, in memory only, with a red ⏱ TEST PLAN FIXTURE chip
   wherever one shows. It switches verdict generation off. Combine with `?clock=`.
 
+## Channel facts (phase 21)
+
+The Worker's channel detector (`channelRead()` in trading_dash `worker.js`; its
+CLAUDE.md "The channel detector" is authoritative for every field) ships a
+`channel` block on every `/api/watchlist/batch` row and `channelParams` on the
+envelope. Probed live 2026-12-17 15:40 (local clock): 33 of 33 rows carry the key, the
+envelope carries all 21 params.
+
+- **THE PAGE DECIDES NOTHING ABOUT CHANNELS.** `state`, `call`, `confidence`,
+  `conflict`, `side`, `tilt`, `plan.againstTilt`, `plan.extended` and every gate
+  result render as shipped. No shipped number is compared to a threshold here.
+  `state.channelParams` (captured in `loadShared()` with the same `'key' in d`
+  guard as `swingThreshold`) exists only so a tooltip and the legend can NAME a
+  figure. The position bar's clamp is drawing: the dot stops at ±`bandZ` and says
+  `clamped`, the shipped z is printed beside it.
+- **THREE "NO DATA" STATES, on every surface, never merged** (`chanRead()`):
+  the `channel` KEY absent → an older Worker, *"the deployed Worker does not
+  publish channel"*; `channel: null` → render `channelReason` (the Worker always
+  sends one; its absence is named too); `state: 'not_channel'` → a FINDING,
+  rendered with `gate.reasons`. A state this page does not know renders its name
+  in the No reading group, never as a guess. If EVERY row lacks the key, the tab
+  renders the one older-Worker statement instead of six empty groups.
+- **`stretch` IS AN OBJECT OF NULLS, NOT `null`, when no rail close is recent**
+  (`channelRead()`: `{rsi: null, …, asOf: null, barsAgo: null}`). trading_dash's
+  CLAUDE.md says "the block is null"; the code wins. The test is
+  `stretch == null || stretch.barsAgo == null`, covering both, and the bar count
+  in "no rail close in the last N bars" is `channelParams.turnLookback + 1`.
+- **Combinations that cannot occur get no render path, and do not crash:**
+  `plan.extended` is only reachable on `turn_confirmed` (`at_rail` needs the price
+  at the rail); `conflict` cannot be true on a `high` turn (High requires the
+  rating to equal the call). An unexpected combination renders its fields plainly.
+- **EXPRESS DIRECTION IS READ FROM THE STRUCTURE, NEVER FROM `type`**
+  (`chanStructDir()`). Lane F's `bull put spread` carries `type: 'PUT'` and is
+  bullish; its `bear call spread` carries `CALL` and is bearish (worker.js lane F
+  literal). Mapping, from the Worker's lane definitions: A/B (`longCandidate`,
+  single leg) CALL → long call (bull), PUT → long put (bear); C (debit vertical)
+  CALL → call debit vertical (bull), PUT → put debit vertical (bear); F by its
+  `structure` string, `bull put spread` (bull) · `bear call spread` (bear); D
+  (calendar/diagonal) and E (straddle/strangle) → *"non-directional, not on
+  either side"*; anything else → *"direction not known for <structure>"*. The
+  best structure is still `bestCandidate()`'s (highest `expectancyMean`); the
+  page says in words when it is on the other side or absent and never invents one.
+- **One renderer for the five stages** (`chanStagesHtml()`): the tab's row
+  expander and (task 4) the ticker page's Technicals group.
+- **Deliberately absent:** a base-rate column or any placeholder for one (the
+  thresholds are initial values, not scored against forward returns — the legend
+  says so), VWAP, seasonality, an open-interest line, channels on Radar, and a
+  tab-level chart. None is in the payload.
+- **Every Channels full row** goes through `tableAssertRow()` against
+  `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
+  count is in `state.chanAssert`.
+- **Fixture:** `rows.mjs` in the phase-21 scratchpad builds each `channel` block
+  with `channelRead()`'s own level arithmetic, labelled FIXTURE in `_meta.source`.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -1314,7 +1369,7 @@ trading_dash `docs/decision-dash-plan-note.md`.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1000–8990 of 8992 as of phase 20; the
+- **`index.html` is ONE inline `<script>` block (lines 1034–9489 of 9492 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1463,7 +1518,7 @@ WCAG 1.4.3 excludes inactive UI components.
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
-## Build plan — phases 0–20 shipped (as of 2026-12-17)
+## Build plan — phases 0–21 shipped (as of 2026-12-17)
 
 Rows are in phase order; `fix` rows sit where they landed chronologically.
 
@@ -1498,6 +1553,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 19.3 | **Names verdict filters** — chips All · BUY · HOLD · SELL · no record, each with its count, multi-select, All clears; keyed off `rating` (`namesCat()`), so HOLD (recRank 0, a published verdict) and no record (recRank null) never share a chip; applied before grouping, so the attention groups and their order survive and an emptied group is omitted; hidden rows stated on the count line ("showing N of M · filter: … · K hidden"); "requested but not returned" rows show under All and no record only; state in `state.namesFilter`, which survives re-render and re-read and resets on load | `git log --grep "Phase 19.3"` |
 | 19.4 | **Names column sorting** — a click on a sortable header flattens the attention groups into one list, a second reverses, "reset to attention order" restores the default; direction shown in text (`▲ asc` / `▼ desc`) as well as the glyph and in words on the count line; keys are the value each cell already shows (`recRank` with 0 between BUY and SELL; `|levelPct|`; **`crossGap`**, null whenever `trendCell()` renders its dash; `swingZ`; `daysToEarnings` upcoming only); nulls last both ways, ties on ticker; Options not sortable (load-state dependent) and says so; combines with the filters; state in `state.namesSort` | `git log --grep "Phase 19.4"` |
 | 20 | **Tracked plans and stops** — the Worker's `plan` on the Names cell and expander, queue card, ticker hero and ladder through one renderer; price-through-stop display; two stop events added to queue tier 3; call flags and the old-era note; regenerate carries the plan into the shared store; `?planfix=1` | `git log --grep "Phase 20"` |
+| 21.1 | **Channels tab** — design contract #1 amended to five tabs; `#channels` between Names and Options, in `VIEWS`, the shared-sweep routes and the focus re-read; `channelParams` captured off the batch envelope; a header of per-state counts with the batch as-of and a `?` legend holding all methodology (thresholds named from `channelParams`, initial values not scored, the turn test's known weakness, news never checked); six groups in order — Turn confirmed and At a rail as 6-column tables (call + confidence + `confidenceMissing` in order + verdict/conflict line · position bar ±`bandZ` with clamp · tilt/width/touches/ADX · the channel plan · `volChip()` + the best structure by direction) with a five-stage expander, then Breaking, Mid-channel, Not a channel and No reading as lists; the three no-data states kept apart; every full row asserted | `git log --grep "Phase 21.1"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
@@ -1668,6 +1724,8 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 12. **No real populated plan had rendered when phase 20 shipped** (2026-12-17): the first is written by the 06:00 PT pass on 2026-12-18. Every state but `null` is fixture-verified only.
 13. **The post-regenerate read-back accepts the first 200**, and `analysis:` and `plan:` are separate eventually-consistent keys, so it can briefly return an older copy of either.
 14. **A scale-suspect confidence still feeds `recRank`**, so a 6 meant as 6/10 sorts as very low conviction, and the Top plays strip still shows its ordinal word.
+15. **No live `turn_confirmed` + `high` row had rendered when phase 21 shipped** (2026-12-17): the live batch held one turn, AAPL `moderate`. High, the conflict, breaking-by-volume, an extended plan and the older-Worker state are fixture-verified only.
+16. **trading_dash's CLAUDE.md says the stretch block is null with no recent rail close; its code ships an object of nulls.** This page tests both. The doc fix is a trading_dash task.
 
 ## Specified, never built
 

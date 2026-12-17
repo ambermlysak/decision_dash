@@ -193,6 +193,25 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
 }
 .qcard.open .qsrc { display: block; }
 .qcut { margin-top: 8px; }
+
+/* ── channels tab (phase 21) ── */
+h3.chgrp { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 18px 0 6px; font-weight: 500; }
+h3.chgrp .n { color: var(--ink-3); text-transform: none; }
+.chempty { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-style: italic; }
+table.chtab td.chcell { font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.55; }
+.chmiss { font-size: 10px; color: var(--ink-2); margin: 2px 0; }
+.chbar { position: relative; display: inline-block; width: 110px; height: 8px; background: var(--bg-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+.chbar .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--ink-3); }
+.chbar .dot { position: absolute; top: -1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--cyan); }
+.chbar .dot.clamp { background: var(--amber); }
+ul.chlist { list-style: none; font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.8; }
+ul.chlist.cols { display: flex; flex-wrap: wrap; gap: 0 22px; }
+ul.chlist.cols li { min-width: 120px; }
+td.chcell a, .chstages a, ul.chlist a:not(.tick) { color: var(--cyan); }
+ul.chlist .tick { margin-right: 6px; }
+tr.chexp > td { background: var(--bg-1); }
+.chstages .chstage { display: grid; grid-template-columns: 190px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
+.chstages .chstage .k { color: var(--ink-2); }
 .qcut .toggle { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); cursor: pointer; }
 .qcut .list { display: none; margin-top: 7px; }
 .qcut.open .list { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -827,6 +846,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
   <nav>
     <a href="#today"   data-v="today">Today</a>
     <a href="#names"   data-v="names">Names</a>
+    <a href="#channels" data-v="channels">Channels</a>
     <a href="#options" data-v="options">Options</a>
     <a href="#income"  data-v="income">Diversify</a>
   </nav>
@@ -904,6 +924,15 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
     <div class="footnote" id="names-notes"></div>
   </section>
 
+  <!-- ═══ CHANNELS (phase 21) ═══ -->
+  <section class="view" id="v-channels">
+    <h2 class="sec">Channels <span class="n" id="chan-count">· loading</span>
+      <span class="qm" onclick="chanLegendOpen()" title="methodology — every word of legend lives here, none above the data">?</span>
+      <span class="right badges" id="chan-badges"></span></h2>
+    <div id="chan-body"><div class="statusbox"><div class="loading">waiting for the shared watchlist batch…</div></div></div>
+    <div class="footnote" id="chan-notes"></div>
+  </section>
+
   <!-- ═══ OPTIONS ═══ -->
   <section class="view" id="v-options">
     <h2 class="sec">Options — long premium <span class="n" id="opt-count"></span>
@@ -931,6 +960,11 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
     <div class="footnote" id="div-notes"></div>
   </section>
 
+</div>
+
+<!-- Channels legend modal — ALL channel methodology prose lives here (design contract #8); rendered from channelParams on open -->
+<div class="modal-bg" id="chan-modal" onclick="if(event.target===this)this.classList.remove('show')">
+  <div class="modal" id="chan-modal-body"></div>
 </div>
 
 <!-- Options legend modal — ALL methodology prose lives here (design contract #8) -->
@@ -1023,7 +1057,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'plan-p20-1';
+const DD_BUILD = 'channels-p21-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1678,6 +1712,466 @@ function namesSwingCell(s) {
   }
   return `<td class="m11" title="${esc(tip + ' · swingSignal is null: the gate did not fire. A declined signal, not a missing reading.')}">${esc(z)} <span class="dim">no signal</span></td>`;
 }
+
+/* ═══ CHANNELS (phase 21) — the Worker's channel detector, rendered ═══════════
+ *
+ * THE PAGE DECIDES NOTHING. `state`, `call`, `confidence`, `conflict`, `side`,
+ * `tilt`, `plan.againstTilt` and every gate result are the Worker's
+ * (`channelRead()` in trading_dash worker.js) and render as shipped. No shipped
+ * number is compared to a threshold here. `state.channelParams` rides on the
+ * batch ENVELOPE so a tooltip or the legend can NAME a figure — it never
+ * decides one. The position bar's clamp is drawing, not deciding: the dot stops
+ * at the bar's end and says so, the number beside it is the shipped z.
+ *
+ * THREE "NO DATA" STATES, used on every surface and never merged:
+ *  - the `channel` KEY is absent from the row → an older Worker
+ *    ("the deployed Worker does not publish channel");
+ *  - `channel: null` → the Worker could not read one, and `channelReason` says why;
+ *  - `state: 'not_channel'` → a FINDING: the gate ran and refused, `gate.reasons`
+ *    name why.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+const CHAN_OLD_WORKER = 'the deployed Worker does not publish channel';
+
+/** Which of the three no-data states (or a reading) a batch row is in. */
+function chanRead(s) {
+  if (!s || !Object.prototype.hasOwnProperty.call(s, 'channel')) return { kind: 'field-absent', ch: null, reason: CHAN_OLD_WORKER };
+  if (s.channel == null) {
+    const reason = typeof s.channelReason === 'string' && s.channelReason
+      ? s.channelReason
+      : ('channelReason' in s ? 'channel is null and channelReason is ' + JSON.stringify(s.channelReason) : 'channel is null and channelReason is not on the row');
+    return { kind: 'null', ch: null, reason };
+  }
+  return { kind: 'reading', ch: s.channel, reason: null };
+}
+
+/** A channelParams figure, or null when the envelope did not carry it. */
+function chanP(key) {
+  const p = state.channelParams;
+  return p && isNum(p[key]) ? p[key] : null;
+}
+function chanPTxt(key) {
+  const v = chanP(key);
+  return v == null ? `channelParams.${key} n/p` : String(v);
+}
+
+/* An absent field renders n/p WITH THE FIELD NAMED; null renders as null (a
+ * different fact); a number renders. */
+function chanNp(path) { return `<span class="dim" title="${esc('channel.' + path + ' is not on this payload')}">${esc(path)} n/p</span>`; }
+function chanNum(obj, key, path, d = 2, suffix = '') {
+  if (!obj || !(key in obj)) return chanNp(path);
+  const v = obj[key];
+  if (v === null) return `<span class="dim" title="${esc('channel.' + path + ' is null on this payload')}">null</span>`;
+  if (!isNum(v)) return `<span class="dim" title="${esc('channel.' + path + ' is not a number: ' + JSON.stringify(v))}">${esc(String(v))}</span>`;
+  return `${esc(fmt(v, d))}${esc(suffix)}`;
+}
+function chanZTxt(z) {
+  if (!isNum(z)) return null;
+  return `${z > 0 ? '+' : z < 0 ? '−' : ''}${Math.abs(z).toFixed(2)}σ`;
+}
+function chanZ(ch) {
+  if (!ch || !('z' in ch)) return chanNp('z');
+  const t = chanZTxt(ch.z);
+  return t ? esc(t) : `<span class="dim" title="channel.z is null on this payload">z null</span>`;
+}
+
+const CHAN_STATE_WORDS = {
+  turn_confirmed: 'turn confirmed', at_rail: 'at a rail, waiting', breaking: 'breaking',
+  mid: 'mid-channel', not_channel: 'not a channel',
+};
+function chanStateWord(st) {
+  return CHAN_STATE_WORDS[st] || `state "${st}" (not one this page knows — rendered as shipped)`;
+}
+/** The shipped ordinal word, capitalised. Never a number. */
+function chanConfWord(c) {
+  if (c === 'high') return 'High';
+  if (c === 'moderate') return 'Moderate';
+  if (c == null) return null;
+  return String(c);
+}
+function chanCallCls(call) { return call === 'BUY' ? 'up' : call === 'SELL' ? 'dn' : ''; }
+function chanAsOf(ch) {
+  return ch && ch.asOf ? `bars through ${esc(ch.asOf)}` : chanNp('asOf');
+}
+
+/** The verdict line: conflict reported, never resolved. */
+function chanVerdictLine(ch) {
+  if (ch.conflict === true) {
+    return `<span class="amb" title="${esc('channel.conflict is true: the Worker reports the stored rating opposes this rail. Both are shown; neither is preferred.')}">conflicts with verdict ${esc(String(ch.verdictRating))} — both shown</span>`;
+  }
+  if (!('verdictRating' in ch)) return chanNp('verdictRating');
+  return ch.verdictRating == null
+    ? `<span class="dim" title="channel.verdictRating is null: no rating under 48 hours old was passed to the detector">no rating under 48h</span>`
+    : `<span class="m10">verdict ${esc(ch.verdictRating)}</span>`;
+}
+
+/** Channel call column: the call with its rail and confidence word, each
+ *  confidenceMissing detail in the shipped order, then the verdict line. */
+function chanCallHtml(ch) {
+  const lines = [];
+  if (ch.state === 'turn_confirmed') {
+    const conf = chanConfWord(ch.confidence);
+    lines.push(`<b class="${chanCallCls(ch.call)}">${esc(String(ch.call ?? 'call null'))}</b> · ${esc(String(ch.side))} rail · ${
+      conf ? `<b>${esc(conf)}</b>` : chanNp('confidence')}`);
+    const miss = Array.isArray(ch.confidenceMissing) ? ch.confidenceMissing : null;
+    if (miss && miss.length) {
+      lines.push(`<div class="chmiss">${miss.map(m => `<div title="${esc('confidenceMissing · ' + m.kind)}">· ${esc(m.detail || m.kind)}</div>`).join('')}</div>`);
+    } else if (!miss && ch.confidence !== 'high') {
+      lines.push(chanNp('confidenceMissing'));
+    }
+  } else if (ch.state === 'at_rail') {
+    lines.push(`watch · ${esc(String(ch.side))} rail`);
+  } else {
+    lines.push(esc(chanStateWord(ch.state)));
+  }
+  lines.push(`<div>${chanVerdictLine(ch)}</div>`);
+  return lines.join('');
+}
+
+/** Position bar −bandZ … +bandZ, midline tick, dot at z clamped at the ends with
+ *  the clamp shown. A bar is a rendered number: with no z or no bandZ, no bar. */
+function chanPosBar(ch) {
+  const b = chanP('bandZ');
+  const zt = chanZ(ch);
+  if (!isNum(ch.z)) return zt;
+  if (b == null || !(b > 0)) return `${zt} <span class="dim" title="the bar spans ±channelParams.bandZ, which this envelope does not carry">no bar — bandZ n/p</span>`;
+  const clamped = ch.z < -b ? 'lo' : ch.z > b ? 'hi' : null;
+  const zc = Math.max(-b, Math.min(b, ch.z));
+  const pct = ((zc + b) / (2 * b)) * 100;
+  const tip = `z ${ch.z} (shipped) on a bar from −${b}σ to +${b}σ (channelParams.bandZ)`
+    + (clamped ? ` — z is past the ${clamped === 'lo' ? 'lower' : 'upper'} end, so the dot is held at the end` : '');
+  return `<span class="chbar" title="${esc(tip)}"><i class="mid"></i><i class="dot${clamped ? ' clamp' : ''}" style="left:${pct.toFixed(1)}%"></i></span>${
+    clamped === 'lo' ? '<span class="m10">◀ clamped</span> ' : ''}${zt}${clamped === 'hi' ? ' <span class="m10">clamped ▶</span>' : ''}`;
+}
+
+/** The channel column: tilt · width · touches · ADX. */
+function chanShapeHtml(ch) {
+  const t = ch.touches || null;
+  return `${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}
+    · width ${chanNum(ch, 'widthPct', 'widthPct', 1, '%')} / ${chanNum(ch, 'widthAtr', 'widthAtr', 2, ' ATR')}
+    <div class="m10">touches ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)} lower / ${chanNum(t, 'upper', 'touches.upper', 0)} upper` : chanNp('touches')}
+    · ADX ${ch.gate ? chanNum(ch.gate, 'adx', 'gate.adx', 1) : chanNp('gate')}</div>`;
+}
+
+/** The channel's plan. `full` adds labels for the expander's stage 5. */
+function chanPlanHtml(ch, full) {
+  if (!('plan' in ch)) return chanNp('plan');
+  const p = ch.plan;
+  if (p == null) return `<span class="dim" title="channel.plan is null: the Worker builds a plan only at a rail">no channel plan on this reading</span>`;
+  const n = (k, d = 2) => chanNum(p, k, 'plan.' + k, d);
+  const rr = (isNum(p.rrMid) || isNum(p.rrFar))
+    ? `R:R ${n('rrMid')} / ${n('rrFar')}`
+    : `R:R <span class="dim" title="${esc('rrMid / rrFar are null')}">${esc(p.rrReason || 'null — rrReason not published')}</span>`;
+  const out = [
+    `entry <b>${n('entryLow')}–${n('entryHigh')}</b>`,
+    `target mid <b>${n('targetMid')}</b>`,
+    `far <b>${n('targetFar')}</b>`,
+    `void close <b>${n('voidClose')}</b>`,
+    rr,
+  ];
+  const notes = [];
+  if (p.extended === true) {
+    notes.push(`<span class="amb">price ${isNum(p.extendedPct) ? esc(fmt(p.extendedPct, 2)) + '%' : chanNp('plan.extendedPct')} past the entry zone</span>`);
+  }
+  if (p.againstTilt === true) {
+    notes.push(`<span class="amb">against the ${esc(String(ch.tilt))} tilt — the midline target moves ${n('targetMidDriftPerBar', 4)} per bar</span>`);
+  }
+  if (full) {
+    return `${out.join(' · ')}${notes.length ? '<br />' + notes.join(' · ') : ''}<br /><span class="m10">channel ${chanAsOf(ch)} · ${
+      isNum(ch.bars) ? ch.bars + ' completed bars read' : chanNp('bars')} · levels are the Worker's, printed as shipped</span>`;
+  }
+  return `${out.slice(0, 4).join(' · ')}<div class="m10">${rr}</div>${notes.map(x => `<div class="m10">${x}</div>`).join('')}`;
+}
+
+/* ── Express: which side the best structure is on, read from the STRUCTURE ──
+ * Not from `type`: lane F's `bull put spread` carries type PUT and is bullish,
+ * its `bear call spread` carries CALL and is bearish (trading_dash worker.js
+ * lane F literal). Mapping, from the Worker's own lane definitions:
+ *   A/B  longCandidate (single leg)   CALL → long call (bull) · PUT → long put (bear)
+ *   C    debit vertical               CALL → call debit vertical (bull) · PUT → put debit vertical (bear)
+ *   F    `structure` string           'bull put spread' (bull) · 'bear call spread' (bear)
+ *   D    calendar / diagonal          non-directional
+ *   E    straddle / strangle          non-directional
+ * Anything else → "direction not known for <structure>", never guessed. */
+const CHAN_STRUCT_DIR = {
+  A: { CALL: ['bull', 'long call'], PUT: ['bear', 'long put'] },
+  B: { CALL: ['bull', 'long call'], PUT: ['bear', 'long put'] },
+  C: { CALL: ['bull', 'call debit vertical'], PUT: ['bear', 'put debit vertical'] },
+  F: { 'bull put spread': ['bull', 'bull put spread'], 'bear call spread': ['bear', 'bear call spread'] },
+};
+function chanStructDir(best) {
+  const c = best.c, lane = c.lane || best.L?.lane;
+  if (lane === 'D' || lane === 'E') return { dir: 'none', name: lane === 'D' ? 'calendar/diagonal' : (c.kind || 'straddle/strangle') };
+  const m = CHAN_STRUCT_DIR[lane];
+  const key = lane === 'F' ? c.structure : c.type;
+  if (m && m[key]) return { dir: m[key][0], name: m[key][1] };
+  return { dir: 'unknown', name: `lane ${lane ?? '?'} ${c.structure || c.type || c.kind || 'candidate'}` };
+}
+
+/** Express column: the long row's vol state through volChip(), and on a
+ *  confirmed turn whether the best structure is on the call's side. */
+function chanExpressHtml(sym, ch) {
+  const lr = longRowFor(sym);
+  if (!lr) {
+    const miss = (state.longMissing || []).find(m => m.symbol === sym);
+    return `<span class="dim" title="${esc(miss?.reason ? 'long batch: ' + miss.reason : 'no row for this symbol in the long batch')}">options row not loaded — a load state, not a verdict</span>
+      <div class="m10"><a href="#options/${encodeURIComponent(sym)}">open in Options to fetch</a></div>`;
+  }
+  const parts = [volChip(lr) || ''];
+  if (ch.state === 'turn_confirmed') {
+    const best = lr.status === 'ok' ? bestCandidate(lr) : null;
+    if (!best) {
+      parts.push(`<div class="m10 dim">${esc(lr.status === 'ok' ? 'no candidate carries a scored expectancy' : 'long row status ' + lr.status)} — no structure shown</div>`);
+    } else {
+      const d = chanStructDir(best);
+      const want = ch.call === 'BUY' ? 'bull' : ch.call === 'SELL' ? 'bear' : null;
+      const lbl = esc(structureLabel(best));
+      if (d.dir === 'unknown') parts.push(`<div class="m10 dim">best structure ${lbl} — direction not known for ${esc(d.name)}</div>`);
+      else if (d.dir === 'none') parts.push(`<div class="m10 dim">best structure ${lbl} (${esc(d.name)}) is non-directional, not on either side</div>`);
+      else if (want && d.dir === want) parts.push(`<div class="m10"><a href="#options/${encodeURIComponent(sym)}" title="${esc('highest expectancyMean across the long row; ' + d.name + ' is on the ' + ch.call + ' side')}">${lbl}</a> <span class="dim">${esc(d.name)}</span></div>`);
+      else parts.push(`<div class="m10 dim">best structure ${lbl} (${esc(d.name)}) is ${d.dir === 'bull' ? 'bullish' : 'bearish'} — not on the ${esc(String(ch.call))} side</div>`);
+    }
+  }
+  return parts.join('');
+}
+
+/* ── The five stages — ONE renderer, used by the tab's expander and (phase 21
+ * task 4) the ticker page's Technicals group. ── */
+function chanStagesHtml(ch, sym) {
+  const g = ch.gate || null;
+  const line = (n, k, v) => `<div class="chstage"><span class="k">${n} · ${esc(k)}</span><span class="v">${v}</span></div>`;
+
+  const s1 = g
+    ? `${g.pass === true ? '<b class="up">pass</b>' : g.pass === false ? '<b class="dn">fail</b>' : chanNp('gate.pass')}
+       · ADX ${chanNum(g, 'adx', 'gate.adx', 1)} <span class="m10">(gate at ${esc(chanPTxt('adxMax'))})</span>
+       · drift ${chanNum(g, 'drift', 'gate.drift', 2)} widths <span class="m10">(trend past ${esc(chanPTxt('trendDrift'))}, flat under ${esc(chanPTxt('flatDrift'))})</span>
+       · tilt ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}
+       · touches ${ch.touches ? `${chanNum(ch.touches, 'lower', 'touches.lower', 0)} lower / ${chanNum(ch.touches, 'upper', 'touches.upper', 0)} upper` : chanNp('touches')}
+       ${Array.isArray(g.reasons) && g.reasons.length ? `<div class="m10">${g.reasons.map(r => esc(r.detail || r.kind)).join(' · ')}</div>` : ''}`
+    : chanNp('gate');
+
+  const s2 = `side ${'side' in ch ? esc(String(ch.side)) : chanNp('side')} · z ${chanZ(ch)}
+    · Bollinger %B ${ch.bollinger ? chanNum(ch.bollinger, 'pctB', 'bollinger.pctB', 2) : chanNp('bollinger')}
+    <span class="m10">(rail ±${esc(chanPTxt('railZ'))}σ, turn zone ±${esc(chanPTxt('turnZoneZ'))}σ)</span>`;
+
+  const st = ch.stretch;
+  const lb = chanP('turnLookback');
+  let s3;
+  if (st == null || st.barsAgo == null) {
+    s3 = `no rail close in the last ${lb != null ? lb + 1 : '(channelParams.turnLookback n/p) + 1'} bars
+      <span class="m10">— the stretch is read on the rail bar, so there is nothing to read and no turn can be confirmed</span>`;
+  } else {
+    s3 = `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · %K ${chanNum(st, 'stochK', 'stretch.stochK', 1)} / %D ${chanNum(st, 'stochD', 'stretch.stochD', 1)}
+      · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} · <b>${chanNum(st, 'count', 'stretch.count', 0)}</b> of 3 stretched
+      <span class="m10">(needs ${esc(chanPTxt('minVotes'))})</span>
+      <div class="m10">read on the rail bar ${esc(String(st.asOf ?? 'asOf n/p'))} — ${st.barsAgo === 0 ? 'the latest completed close' : esc(String(st.barsAgo)) + ' bar' + (st.barsAgo === 1 ? '' : 's') + ' ago'}</div>`;
+  }
+  const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
+  s3 += `<div class="m10">turn signals: ${sig ? (sig.length ? sig.map(esc).join(' · ') : 'none') : chanNp('turn.signals')}
+    · confirmed ${ch.turn && 'confirmed' in ch.turn ? esc(String(ch.turn.confirmed)) : chanNp('turn.confirmed')}</div>`;
+
+  const v = Array.isArray(ch.vetoes) ? ch.vetoes : null;
+  const s4 = v
+    ? (v.length ? v.map(x => x.kind === 'news'
+        ? `<div><b class="amb">news: NOT CHECKED</b> <span class="m10">— ${esc(x.detail || '')} · <a href="#ticker/${encodeURIComponent(sym)}">open ${esc(sym)}'s page</a></span></div>`
+        : `<div>${esc(x.kind)}: ${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}</div>`).join('')
+      : '<span class="dim">vetoes[] is empty</span>')
+    : chanNp('vetoes');
+
+  return `<div class="chstages">
+    ${line(1, 'Is it a channel', s1)}
+    ${line(2, 'Where is price', s2)}
+    ${line(3, 'Stretched and turned', s3)}
+    ${line(4, 'Reasons not to', s4)}
+    ${line(5, 'Levels', chanPlanHtml(ch, true))}
+  </div>`;
+}
+
+/* ── The Channels tab ─────────────────────────────────────────────────────── */
+
+/* ONE array: the header, the expander's colspan and the row assertion all read it. */
+const CHAN_HEAD = [
+  { label: 'Ticker',       w: 108 },
+  { label: 'Channel call', w: 230 },
+  { label: 'Position',     w: 200 },
+  { label: 'The channel',  w: 190 },
+  { label: 'Plan',         w: 270 },
+  { label: 'Express' },
+];
+const CHAN_GROUP_ORDER = [
+  { key: 'turn_confirmed', label: 'Turn confirmed',       full: true },
+  { key: 'at_rail',        label: 'At a rail, waiting',   full: true },
+  { key: 'breaking',       label: 'Breaking' },
+  { key: 'mid',            label: 'Mid-channel' },
+  { key: 'not_channel',    label: 'Not a channel' },
+  { key: 'none',           label: 'No reading' },
+];
+
+/** Group a row by the SHIPPED state. Everything that is not a known state —
+ *  null, field-absent on a mixed batch, a state this page does not know — goes
+ *  to No reading WITH its own reason. */
+function chanGroupKey(r) {
+  if (r.kind !== 'reading') return 'none';
+  return CHAN_STATE_WORDS[r.ch.state] ? r.ch.state : 'none';
+}
+function chanNoReadingReason(r) {
+  if (r.kind === 'field-absent') return CHAN_OLD_WORKER + ' on this row';
+  if (r.kind === 'null') return r.reason;
+  return `${chanStateWord(r.ch.state)}`;
+}
+
+function chanToggle(ev, sym) {
+  if (ev && ev.target && ev.target.closest && ev.target.closest('a')) return;   // a link navigates, it does not toggle
+  const o = state.chanOpen || (state.chanOpen = []);
+  state.chanOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
+  renderChannels();
+}
+
+/** Per-state counts read off the rows, for the header and for verification. */
+function chanCounts() {
+  const c = { turn_confirmed: 0, at_rail: 0, breaking: 0, mid: 0, not_channel: 0, none: 0 };
+  for (const t of Object.keys(state.stocks || {})) c[chanGroupKey(chanRead(state.stocks[t]))]++;
+  return c;
+}
+
+function renderChannels() {
+  const body = document.getElementById('chan-body');
+  if (!body) return;
+  const cnt = document.getElementById('chan-count');
+  const badges = document.getElementById('chan-badges');
+  const notes = document.getElementById('chan-notes');
+  if (!state.stocks) {
+    if (state.errors.shared) body.innerHTML = moduleFail(state.errors.shared, 'Channels');
+    return;
+  }
+  if (badges) badges.innerHTML = state.meta ? renderBadges(state.meta, state.fetchedAt, 'watchlist') : '';
+  const syms = Object.keys(state.stocks).sort();
+  const reads = syms.map(sym => ({ sym, s: state.stocks[sym], r: chanRead(state.stocks[sym]) }));
+
+  /* Every row lacks the key: ONE older-Worker state, not six empty groups. */
+  if (reads.length && reads.every(x => x.r.kind === 'field-absent')) {
+    cnt.textContent = `· ${reads.length} names · channel not published`;
+    body.innerHTML = `<div class="statusbox"><div class="fail-title">${esc(CHAN_OLD_WORKER)}</div>
+      <div class="fail-body">None of the ${reads.length} rows in /api/watchlist/batch carries a <code>channel</code> key, so this
+      Worker predates the channel detector. Nothing is derived here in its place — the Swing column on Names is a different, older field.</div></div>`;
+    if (notes) notes.innerHTML = '';
+    return;
+  }
+
+  const G = {};
+  for (const g of CHAN_GROUP_ORDER) G[g.key] = [];
+  for (const x of reads) G[chanGroupKey(x.r)].push(x);
+
+  const WORDS = { turn_confirmed: 'turn confirmed', at_rail: 'at a rail', breaking: 'breaking', mid: 'mid-channel', not_channel: 'not a channel', none: 'no reading' };
+  cnt.innerHTML = `· ${CHAN_GROUP_ORDER.map(g => `${G[g.key].length} ${WORDS[g.key]}`).join(' · ')}
+    <span class="m10">· batch fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}</span>`;
+
+  const NC = CHAN_HEAD.length;
+  let bad = 0, asserted = 0;
+  const assertTr = (tr, key) => { asserted++; if (!tableAssertRow(tableCellsOf(tr), NC, 'CHAN_ROW_CELL_MISMATCH', key)) bad++; return tr; };
+  const fullRow = x => {
+    const ch = x.r.ch, sym = x.sym;
+    const open = (state.chanOpen || []).includes(sym);
+    let tr = assertTr(`<tr class="row" onclick="chanToggle(event,'${esc(sym)}')">`
+      + tickerCell(x.s)
+      + `<td class="chcell">${chanCallHtml(ch)}</td>`
+      + `<td class="chcell">${chanPosBar(ch)}<div class="m10">${chanAsOf(ch)}</div></td>`
+      + `<td class="chcell">${chanShapeHtml(ch)}</td>`
+      + `<td class="chcell">${chanPlanHtml(ch, false)}</td>`
+      + `<td class="chcell">${chanExpressHtml(sym, ch)}</td>`
+      + `</tr>`, sym);
+    if (open) tr += assertTr(`<tr class="chexp"><td colspan="${NC}">${chanStagesHtml(ch, sym)}</td></tr>`, sym + ' expander');
+    return tr;
+  };
+
+  let html = '';
+  for (const g of CHAN_GROUP_ORDER) {
+    const rows = G[g.key];
+    html += `<h3 class="chgrp">${esc(g.label)} <span class="n">· ${rows.length}</span></h3>`;
+    if (!rows.length) { html += `<div class="chempty">none on the watchlist in this batch</div>`; continue; }
+    if (g.full) {
+      html += `<table class="chtab"><thead><tr>${CHAN_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`
+        + rows.map(fullRow).join('') + `</tbody></table>`
+        + `<div class="m10" style="margin-top:4px">click a row for the five stages</div>`;
+      continue;
+    }
+    const tick = sym => `<a class="tick" href="#ticker/${encodeURIComponent(sym)}">${esc(sym)}</a>`;
+    let items;
+    if (g.key === 'breaking') {
+      items = rows.map(x => {
+        const b = x.r.ch.breaking || null;
+        const vol = !b ? '' : isNum(b.volumeRatio) ? `volume ${esc(fmt(b.volumeRatio, 2))}× the ${esc(chanPTxt('bandBars'))}-bar average`
+          : `<span class="dim">${esc(b.volumeReason || 'volumeRatio null, volumeReason not published')}</span>`;
+        return `<li>${tick(x.sym)} ${b ? `${esc(String(b.side))} rail · via ${esc(String(b.via))} · ${vol}` : chanNp('breaking')} · z ${chanZ(x.r.ch)} <span class="m10">${chanAsOf(x.r.ch)}</span></li>`;
+      });
+    } else if (g.key === 'mid') {
+      items = rows.map(x => `<li>${tick(x.sym)} ${chanZ(x.r.ch)}</li>`);
+    } else if (g.key === 'not_channel') {
+      items = rows.map(x => {
+        const rs = x.r.ch.gate && Array.isArray(x.r.ch.gate.reasons) ? x.r.ch.gate.reasons : null;
+        return `<li>${tick(x.sym)} <span class="dim">${rs ? (rs.length ? rs.map(r => esc(r.detail || r.kind)).join(' · ') : 'gate.reasons is empty') : chanNp('gate.reasons')}</span></li>`;
+      });
+    } else {
+      items = rows.map(x => `<li>${tick(x.sym)} <span class="dim">${esc(chanNoReadingReason(x.r))}</span></li>`);
+    }
+    html += `<ul class="chlist${g.key === 'mid' ? ' cols' : ''}">${items.join('')}</ul>`;
+  }
+  body.innerHTML = html;
+  state.chanAssert = { asserted, bad };
+
+  if (notes) {
+    const nr = state.notReturned || [];
+    const params = state.channelParams ? 'channelParams on the batch envelope' : '<span class="amb">channelParams is not on the batch envelope — thresholds are unnamed in tooltips</span>';
+    notes.innerHTML = `Source: Worker channel detector, on every /api/watchlist/batch row · every state, call, grade and conflict
+      above is the Worker's, rendered as shipped · ${params}${nr.length ? ` · ${nr.length} requested but not returned by the batch: ${nr.map(esc).join(', ')}` : ''}`;
+  }
+}
+
+/** The ? legend — ALL methodology text for the tab, figures named from channelParams. */
+function chanLegendHtml() {
+  const P = k => `<code>${esc(chanPTxt(k))}</code>`;
+  return `<h3>How the channel detector works</h3>
+    <p>Everything on this tab is decided by the Worker's channel detector and rendered as shipped. This page compares no shipped
+      number to a threshold of its own; the figures below are named from <code>channelParams</code> on the batch envelope${
+      state.channelParams ? '' : ' — <b>which this Worker did not send</b>, so they read n/p'}.</p>
+    <p><b>The line.</b> An ordinary least-squares line through the last ${P('regBars')} completed daily closes; σ is the spread of
+      the closes about that line. <code>z</code> is the live price's distance from the line in σ — the same number as the Swing
+      column's <code>swingZ</code>. Structure is decided on completed bars; only z, the reward:risk and "extended" use the live price.</p>
+    <p><b>1 · Is it a channel.</b> Refused if ADX(${P('period')}) is at or above ${P('adxMax')}; if the line drifted more than
+      ${P('trendDrift')} channel widths over the window; if the channel is narrower than ${P('minWidthAtr')} ATRs; or with fewer
+      than ${P('minTouches')} distinct rail touches. The tilt is flat under ${P('flatDrift')} widths of drift. A refusal is
+      <b>Not a channel</b>, with its reasons.</p>
+    <p><b>2 · Where is price.</b> The rail is ±${P('railZ')}σ, the far edge of the entry zone ±${P('bandZ')}σ (the position bar
+      spans this), and a completed close past ±${P('voidZ')}σ voids the range. A name is on a rail's side when the live price is at the
+      rail, or is past ±${P('turnZoneZ')}σ toward it with a rail close among the latest completed close and the ${P('turnLookback')}
+      before it. In that zone without a confirmed turn it reads Mid-channel, with its side still set.</p>
+    <p><b>3 · Stretched and turned.</b> On the rail-close bar, RSI(${P('period')}) ≤ ${P('rsiLow')}, Stochastic %K ≤ ${P('stochLow')}
+      and CCI(${P('bandBars')}) ≤ −${P('cciAbs')} (mirrored at the upper rail); ${P('minVotes')} of 3 must agree. The turn needs
+      ${P('minVotes')} of three signals: a %K/%D cross, two bars of MACD-histogram turn, and a close back inside.</p>
+    <p><b>4 · Reasons not to.</b> Earnings within ${P('earningsVetoDays')} days; an absent earnings date is an untested veto, except
+      for a fund. <b>News is never checked</b> — whether a move has a company-specific cause is not something the Worker can decide,
+      and every reading says so.</p>
+    <p><b>5 · Levels.</b> Entry zone between the rail and the band edge, targets at the midline and the far band edge, the void close
+      as the invalidation. Reward:risk is information and grades nothing. A trade against the tilt cannot grade High, and its midline
+      target moves by <code>targetMidDriftPerBar</code> every bar.</p>
+    <p><b>Breaking</b> is two completed closes beyond the void level, or one on ${P('breakVolMult')}× the average volume of the
+      ${P('bandBars')} bars before it. A reading needs ${P('minBars')} completed bars.</p>
+    <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed
+      under it in the order the Worker ships. A turn grades High only with none of: an earnings veto (tested or untested), fewer than ${P('highMinTouches')} touches,
+      a trade against the tilt, the live price beyond the void level, or a stored rating (under 48h) that is not the call.</p>
+    <p><b>These thresholds are initial values, not scored against forward returns.</b> No hit rate or base rate ships, so none
+      renders here.</p>
+    <p><b>Known weakness: the turn test is mostly one fact.</b> A close back inside fires the back-inside signal by definition and
+      usually drags %K across %D with it (15 of 21 such bars in the Worker's measurement), so two of three signals is close to one.
+      The Worker's planned backtest scores stricter variants.</p>
+    <p class="m10" style="color:var(--ink-3)">esc or click outside to close</p>`;
+}
+function chanLegendOpen() {
+  const m = document.getElementById('chan-modal');
+  document.getElementById('chan-modal-body').innerHTML = chanLegendHtml();
+  m.classList.add('show');
+}
+
 
 /* Earnings — date + countdown, ⚠ inside 7 days, and the session tag.
  *
@@ -8242,6 +8736,8 @@ const state = {
   top3Open: [],          // entries showing their score decomposition
   top3ExclOpen: false,   // the exclusions list
   asked: [], notReturned: [],
+  channelParams: null,   // the channel detector's figures, from the batch envelope (tooltips only)
+  chanOpen: [],          // Channels rows showing their five stages
   // Today-only payloads
   snapshot: null, snapMeta: null, snapFetchedAt: null,
   econ: null, econMeta: null,
@@ -8678,6 +9174,8 @@ function loadShared(reason) {
          * predating it sends neither key — recorded as absent, never assumed. */
         if ('swingThreshold' in d) state.swingThreshold = d.swingThreshold;
         if ('swingBars' in d) state.swingBars = d.swingBars;
+        /* The channel detector's figures, for tooltips and the legend ONLY. */
+        if ('channelParams' in d) state.channelParams = d.channelParams;
       }
       planFixStore(stocks);
       state.stocks = stocks;
@@ -8861,6 +9359,7 @@ function loadToday(reason) {
  * on screen without either tab owning the data. */
 function paintAll() {
   if (state.stocks) renderNames();
+  renderChannels();
   renderWlEdit();   // the add control renders even when the batch failed
   renderToday();
   renderOptions();
@@ -8874,7 +9373,7 @@ function loadAll(reason) {
 
 /* ── routing ─────────────────────────────────────────────────────────────── */
 
-const VIEWS = ['today', 'names', 'options', 'income', 'ticker'];
+const VIEWS = ['today', 'names', 'channels', 'options', 'income', 'ticker'];
 
 /* The resolved view, which is NOT the same as the hash: the default route is
  * Today on an empty or unrecognised hash. Anything that asks "which tab is on?"
@@ -8898,7 +9397,7 @@ function route() {
    * carries its levels, its earnings session and its verdict. Deep-linking
    * straight to #ticker must therefore start the same shared sweep, or the
    * page silently degrades to off-watchlist rendering for a name that is on it. */
-  if ((v === 'today' || v === 'names' || v === 'options' || v === 'ticker') && !sharedInflight && !sharedDone) loadShared('route');
+  if ((v === 'today' || v === 'names' || v === 'channels' || v === 'options' || v === 'ticker') && !sharedInflight && !sharedDone) loadShared('route');
   if (v === 'today' && !todayInflight && !todayDone) loadToday('route');
   /* The sleeve is fetched for BOTH tabs: Today needs it for the events line and
    * the calendar's ex-div entries, which is the whole of its quiet presence. */
@@ -8942,13 +9441,13 @@ window.addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const v = currentView();
-  if (v !== 'today' && v !== 'names' && v !== 'options') return;
+  if (v !== 'today' && v !== 'names' && v !== 'channels' && v !== 'options') return;
   sharedDone = false; todayDone = false;
   loadAll('visibilitychange');
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') document.getElementById('opt-modal')?.classList.remove('show');
+  if (e.key === 'Escape') { document.getElementById('opt-modal')?.classList.remove('show'); document.getElementById('chan-modal')?.classList.remove('show'); }
 });
 
 setInterval(() => {

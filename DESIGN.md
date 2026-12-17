@@ -13,10 +13,10 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> Phases 0–20 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–21 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
 > Phases 0–7 (to 2026-08-19) built what this document argued for; 8–20 (to
 > 2026-12-17) extended it. `CLAUDE.md`'s build plan lists every commit.
-> Four tabs — **Today · Names · Options · Diversify** — plus the per-ticker page.
+> Five tabs — **Today · Names · Channels · Options · Diversify** — plus the per-ticker page.
 >
 > **Where as-built diverges from this document:**
 >
@@ -40,6 +40,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | Names default sort: attention, the only order (§2) | attention stays the default; **column sorting** on six of seven columns (not Options), nulls last both ways — phase 19.4 (AS BUILT note in §2) | amended by Amber 2026-11-27 |
 > | one verdict record per ticker per day is the whole story (contract #3) | the record still stands, and a **plan persists across days beside it**: the Worker computes the stop, it only tightens, and once hit it stays hit. Rating and plan are never derived from each other, so a stopped plan beside a BUY is a valid pair — phase 20 | NVDA's "stop" was wording in the model's call and moved from 124 to 118 overnight, so nothing could ever be stopped out |
 > | queue tier 3 is "at/through level", and a HOLD never cards on it (§1 Today) | tier 3 is **at/through level or stop**: an open plan with the price through its stop, or a stop-out from the current or previous trading day, cards whatever the rating — phase 20 | same NVDA incident: a stop being hit is a fact, like an earnings deadline, and must not depend on that day's rating |
+> | four tabs (contract #1) | **five** — **Channels** between Names and Options renders the Worker's channel detector — phase 21 (AS BUILT note after §2) | the Worker began shipping a range reading with a gate that can say "not a channel"; amended by Amber 2026-12-17 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -264,6 +265,29 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > its content depends on which rows happen to be loaded; a table whose order
 > changed when you opened an Options row would be ranking the cache, not the
 > names.
+
+### 2b. CHANNELS (phase 21)
+
+> **AS BUILT — the fifth tab (contract #1 amended by Amber, 2026-12-17).** The
+> Worker began shipping a channel detector on every watchlist row: is this name
+> in a range, where in it is the price, and has it turned. It is a second reading
+> of the same regression line as the Swing column, with one thing Swing cannot do
+> — a gate that says *this is not a channel*. The tab renders it and decides
+> nothing: every state, call, confidence word and conflict is the Worker's, and
+> the thresholds are named only in the `?` legend, which also says they are
+> initial values not scored against forward returns, that the turn test is
+> mostly one fact, and that news is never checked.
+>
+> The groups follow the question's order of urgency — turn confirmed, at a rail
+> and waiting, breaking, mid-channel, not a channel, no reading — and only the
+> first two, where a plan exists, are full rows: the call with every condition
+> that kept it from High, a position bar, the channel's shape, the Worker's
+> levels, and how the options row would express it (direction read from the
+> structure, so a bull put spread counts as bullish). The other four are lists,
+> because a mid-channel name or a refused gate is a fact to see, not a row to
+> work. "No channel published", "the Worker could not read one" and "the gate
+> said no" are three different facts and never share a render. There is no base
+> rate, no Radar channel list and no chart on the tab.
 
 ### 3. OPTIONS (rebuilt Long)
 
