@@ -41,6 +41,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | one verdict record per ticker per day is the whole story (contract #3) | the record still stands, and a **plan persists across days beside it**: the Worker computes the stop, it only tightens, and once hit it stays hit. Rating and plan are never derived from each other, so a stopped plan beside a BUY is a valid pair — phase 20 | NVDA's "stop" was wording in the model's call and moved from 124 to 118 overnight, so nothing could ever be stopped out |
 > | queue tier 3 is "at/through level", and a HOLD never cards on it (§1 Today) | tier 3 is **at/through level or stop**: an open plan with the price through its stop, or a stop-out from the current or previous trading day, cards whatever the rating — phase 20 | same NVDA incident: a stop being hit is a fact, like an earnings deadline, and must not depend on that day's rating |
 > | four tabs (contract #1) | **five** — **Channels** between Names and Options renders the Worker's channel detector — phase 21 (AS BUILT note after §2) | the Worker began shipping a range reading with a gate that can say "not a channel"; amended by Amber 2026-12-17 |
+> | Names column 5 is Swing (phase 19, §2) | **Channel** — the detector's state, call and confidence word over the same z; Swing output when the Worker does not publish channel — phase 21 (AS BUILT note in §2) | one column, one line: channel.z IS swingZ; amended by Amber 2026-12-17 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.
@@ -246,6 +247,14 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > its three states apart on the face: a σ reading with its signal, a σ reading
 > whose gate declined (`no signal`, dim, because a declined signal is a finding
 > about the reading), and no reading at all, naming why.
+>
+> **Swing became Channel (phase 21, amended by Amber 2026-12-17).** The column
+> now renders the Worker's channel detector over the same z — the call and its
+> confidence word on a confirmed turn, the rail and *waiting* at one, *breaking*,
+> *mid*, or the gate's first reason dim — so the row says whether the σ reading
+> sits in a range at all. A conflict with the stored rating is written in the
+> cell, never resolved. A Worker that does not publish channel still renders the
+> Swing cell, saying that is what it is. It still sorts on σ.
 >
 > **Verdict filters** sit above the table — All, BUY, HOLD, SELL, no record,
 > each with its count — and they filter *inside* the attention groups rather than

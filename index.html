@@ -212,6 +212,7 @@ ul.chlist .tick { margin-right: 6px; }
 tr.chexp > td { background: var(--bg-1); }
 .chstages .chstage { display: grid; grid-template-columns: 190px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
 .chstages .chstage .k { color: var(--ink-2); }
+td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: normal; line-height: 1.45; }
 .qcut .toggle { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); cursor: pointer; }
 .qcut .list { display: none; margin-top: 7px; }
 .qcut.open .list { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1057,7 +1058,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'channels-p21-1';
+const DD_BUILD = 'channels-p21-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2053,7 +2054,8 @@ function renderChannels() {
     cnt.textContent = `· ${reads.length} names · channel not published`;
     body.innerHTML = `<div class="statusbox"><div class="fail-title">${esc(CHAN_OLD_WORKER)}</div>
       <div class="fail-body">None of the ${reads.length} rows in /api/watchlist/batch carries a <code>channel</code> key, so this
-      Worker predates the channel detector. Nothing is derived here in its place — the Swing column on Names is a different, older field.</div></div>`;
+      Worker predates the channel detector. Nothing is derived here in its place — the Names column falls back to the Swing reading,
+      which is a different, older field.</div></div>`;
     if (notes) notes.innerHTML = '';
     return;
   }
@@ -2170,6 +2172,45 @@ function chanLegendOpen() {
   const m = document.getElementById('chan-modal');
   document.getElementById('chan-modal-body').innerHTML = chanLegendHtml();
   m.classList.add('show');
+}
+
+/* ── Names: the Channel column (phase 21; replaces Swing, still 7 columns) ── */
+function namesChannelCell(s) {
+  const r = chanRead(s);
+  if (r.kind === 'field-absent') {
+    /* An undeployed Worker still renders: the Swing cell, unchanged, with its
+     * tooltip saying that is what it is. */
+    const why = `showing Swing (swingZ) — ${CHAN_OLD_WORKER} on this row · `;
+    const td = namesSwingCell(s);
+    return /^<td class="m11" title="/.test(td)
+      ? td.replace(/^<td class="m11" title="/, `<td class="m11" title="${esc(why)}`)
+      : td.replace(/^<td class="m11"/, `<td class="m11" title="${esc(why)}"`);
+  }
+  if (r.kind === 'null') {
+    return `<td class="chnm" title="${esc('channel is null · channelReason: ' + r.reason)}"><span class="dim">${esc(r.reason)}</span></td>`;
+  }
+  const ch = r.ch;
+  const z = chanZ(ch);
+  const tip = `Worker channel detector · state ${ch.state} · z ${ch.z} (= swingZ) · ${ch.asOf ? 'bars through ' + ch.asOf : 'asOf n/p'}`
+    + ` · rail ±${chanPTxt('railZ')}σ · decided by the Worker, never here`;
+  const conflict = ch.conflict === true ? `<div class="amb">conflicts with ${esc(String(ch.verdictRating))}</div>` : '';
+  let inner;
+  if (ch.state === 'turn_confirmed') {
+    const conf = chanConfWord(ch.confidence);
+    inner = `<b class="${chanCallCls(ch.call)}">${esc(String(ch.call))}</b> ${conf ? esc(conf) : chanNp('confidence')} ${z}`;
+  } else if (ch.state === 'at_rail') {
+    inner = `${esc(String(ch.side))} · waiting ${z}`;
+  } else if (ch.state === 'breaking') {
+    inner = `breaking ${esc(String(ch.breaking?.side ?? ch.side))} ${z}`;
+  } else if (ch.state === 'mid') {
+    inner = `mid ${z}`;
+  } else if (ch.state === 'not_channel') {
+    const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
+    return `<td class="chnm" title="${esc(tip + ' · gate.reasons: ' + (rs.map(x => x.detail || x.kind).join(' · ') || 'none published'))}"><span class="dim">not a channel: ${esc(rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons n/p')}</span></td>`;
+  } else {
+    inner = `${esc(chanStateWord(ch.state))} ${z}`;
+  }
+  return `<td class="chnm" title="${esc(tip)}">${inner}${conflict}</td>`;
 }
 
 
@@ -8887,7 +8928,7 @@ const NAMES_HEAD = [
   { key: 'verdict',  label: 'Verdict · the call', w: 290 },
   { key: 'level',    label: 'Key level',          w: 132 },
   { key: 'trend',    label: 'Trend',              w: 150 },
-  { key: 'swing',    label: 'Swing',              w: 120, tip: () => `regression-channel residual in σ · signal gate ${swingGateText()} — decided by the Worker, never re-derived here` },
+  { key: 'channel',  label: 'Channel',            w: 140, tip: () => `Worker channel detector: state, call, confidence word and z — decided by the Worker, never re-derived here · z is the same number as swingZ, and the column sorts on swingZ · rail ±${chanPTxt('railZ')}σ over ${chanPTxt('regBars')} bars (channelParams) · a row without the channel key shows the Swing reading (gate ${swingGateText()})` },
   { key: 'earnings', label: 'Earnings',           w: 138 },
   { key: 'options',  label: 'Options' },
 ];
@@ -8946,7 +8987,9 @@ const NAMES_SORT = {
   verdict:  { fn: r => isNum(r.recRank) ? r.recRank : null, first: -1, words: ['SELL conviction → HOLD → BUY conviction', 'BUY conviction → HOLD → SELL conviction'] },
   level:    { fn: r => (isNum(r.levelPct) && r.levelKind) ? Math.abs(r.levelPct) : null, first: 1, words: ['nearest the key level first', 'farthest from the key level first'] },
   trend:    { fn: r => (isNum(r.crossSpread) && isNum(r.crossFast) && isNum(r.crossSlow) && isNum(r.crossGap)) ? r.crossGap : null, first: 1, words: ['smallest SMA gap (crossGap) first', 'largest SMA gap (crossGap) first'] },
-  swing:    { fn: r => isNum(r.swingZ) ? r.swingZ : null, first: 1, words: ['most negative σ first', 'most positive σ first'] },
+  /* Channel sorts on swingZ: channel.z IS swingZ (read from swingChannel in the
+   * Worker, not recomputed), so the key is the number the cell shows. */
+  channel:  { fn: r => isNum(r.swingZ) ? r.swingZ : null, first: 1, words: ['most negative σ (swingZ) first', 'most positive σ (swingZ) first'] },
   earnings: { fn: r => (isNum(r.daysToEarnings) && r.daysToEarnings >= 0) ? r.daysToEarnings : null, first: 1, words: ['soonest upcoming report first', 'latest upcoming report first'] },
 };
 const NAMES_UNSORTABLE_TIP = 'not sortable — the Options chip depends on which long rows happen to be loaded, and order must never depend on a load state';
@@ -9037,7 +9080,7 @@ function renderNames() {
             + verdictCell(row, state.analysisLoading)
             + levelCell(row)
             + trendCell(row)
-            + namesSwingCell(row)
+            + namesChannelCell(row)
             + earningsCell(row)
             + optionsCell(row.symbol, longBySym[row.symbol], missBySym[row.symbol])
             + `</tr>`, row.symbol)

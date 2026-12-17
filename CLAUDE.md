@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–20 and 21.1–21.1 are SHIPPED**, the last (phase 21,
+**Status (as of 2026-12-17): phases 0–20 and 21.1–21.2 are SHIPPED**, the last (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -126,9 +126,10 @@ silently; flag if a task conflicts.
    confirms the symbol on `/api/quote` first and states on its face that the
    new row will generate a verdict (one Claude call); the click is the consent.
    Remove is a two-step in-page confirm naming what it does and does not do.
-10. **Names is 7 columns: Ticker · Verdict · Key level · Trend · Swing ·
+10. **Names is 7 columns: Ticker · Verdict · Key level · Trend · Channel ·
    Earnings · Options** (amended from 6 by Amber 2026-11-27, phase 19 — this
-   reverses DESIGN.md's cut of Swing to the expander). Attention order stays
+   reverses DESIGN.md's cut of Swing to the expander; **Swing became Channel,
+   still 7 columns, amended by Amber 2026-12-17, phase 21**). Attention order stays
    the default. **Names gains verdict filters (phase 19.3) and column sorting
    (phase 19.4)** — same amendment. A filter never hides a row silently: the
    count line states how many it hides.
@@ -1051,6 +1052,13 @@ envelope carries all 21 params.
   thresholds are initial values, not scored against forward returns — the legend
   says so), VWAP, seasonality, an open-interest line, channels on Radar, and a
   tab-level chart. None is in the payload.
+- **The Names Channel column** (`namesChannelCell()`, key `channel` in
+  `NAMES_HEAD` / `NAMES_SORT`) sorts on `swingZ` — `channel.z` IS `swingZ`
+  (read from `swingChannel`, not recomputed), so the key is the number the cell
+  shows. With the `channel` key absent it returns `namesSwingCell()` unchanged
+  except for a tooltip saying it is showing Swing because the Worker does not
+  publish channel, so an undeployed Worker still renders. The expander's swing
+  gate line stays. Filters and the 7-cell invariant are untouched.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1369,7 +1377,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1034–9489 of 9492 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1035–9532 of 9535 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1554,6 +1562,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 19.4 | **Names column sorting** — a click on a sortable header flattens the attention groups into one list, a second reverses, "reset to attention order" restores the default; direction shown in text (`▲ asc` / `▼ desc`) as well as the glyph and in words on the count line; keys are the value each cell already shows (`recRank` with 0 between BUY and SELL; `|levelPct|`; **`crossGap`**, null whenever `trendCell()` renders its dash; `swingZ`; `daysToEarnings` upcoming only); nulls last both ways, ties on ticker; Options not sortable (load-state dependent) and says so; combines with the filters; state in `state.namesSort` | `git log --grep "Phase 19.4"` |
 | 20 | **Tracked plans and stops** — the Worker's `plan` on the Names cell and expander, queue card, ticker hero and ladder through one renderer; price-through-stop display; two stop events added to queue tier 3; call flags and the old-era note; regenerate carries the plan into the shared store; `?planfix=1` | `git log --grep "Phase 20"` |
 | 21.1 | **Channels tab** — design contract #1 amended to five tabs; `#channels` between Names and Options, in `VIEWS`, the shared-sweep routes and the focus re-read; `channelParams` captured off the batch envelope; a header of per-state counts with the batch as-of and a `?` legend holding all methodology (thresholds named from `channelParams`, initial values not scored, the turn test's known weakness, news never checked); six groups in order — Turn confirmed and At a rail as 6-column tables (call + confidence + `confidenceMissing` in order + verdict/conflict line · position bar ±`bandZ` with clamp · tilt/width/touches/ADX · the channel plan · `volChip()` + the best structure by direction) with a five-stage expander, then Breaking, Mid-channel, Not a channel and No reading as lists; the three no-data states kept apart; every full row asserted | `git log --grep "Phase 21.1"` |
+| 21.2 | **Names: Swing → Channel** — design contract #10 amended; `namesChannelCell()` renders each state (call + confidence word + z · side waiting · breaking · mid · dim first gate reason · `channelReason`), a conflict as "conflicts with <rating>", and with the key absent the unchanged `namesSwingCell()` output whose tooltip says it is showing Swing; sorts on `swingZ`; filters and the 7-cell invariant unchanged | `git log --grep "Phase 21.2"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
