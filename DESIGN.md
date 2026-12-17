@@ -42,6 +42,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | queue tier 3 is "at/through level", and a HOLD never cards on it (§1 Today) | tier 3 is **at/through level or stop**: an open plan with the price through its stop, or a stop-out from the current or previous trading day, cards whatever the rating — phase 20 | same NVDA incident: a stop being hit is a fact, like an earnings deadline, and must not depend on that day's rating |
 > | four tabs (contract #1) | **five** — **Channels** between Names and Options renders the Worker's channel detector — phase 21 (AS BUILT note after §2) | the Worker began shipping a range reading with a gate that can say "not a channel"; amended by Amber 2026-12-17 |
 > | Names column 5 is Swing (phase 19, §2) | **Channel** — the detector's state, call and confidence word over the same z; Swing output when the Worker does not publish channel — phase 21 (AS BUILT note in §2) | one column, one line: channel.z IS swingZ; amended by Amber 2026-12-17 |
+> | the queue's verdict-driven cards are level cards and capped fills (§1) | a **high-confidence channel turn** with no tier 1–4 is promoted to tier 4, ranked last in it, so it always cards — phase 21 | a confirmed turn at a rail with every grade condition met is an action with a level; amended by Amber 2026-12-17 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
 > the running app, the app is right and the table above says why.

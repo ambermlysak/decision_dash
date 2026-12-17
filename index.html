@@ -193,6 +193,7 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
 }
 .qcard.open .qsrc { display: block; }
 .qcut { margin-top: 8px; }
+.chq { flex-basis: 100%; }
 
 /* ── channels tab (phase 21) ── */
 h3.chgrp { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 18px 0 6px; font-weight: 500; }
@@ -207,7 +208,7 @@ table.chtab td.chcell { font-family: var(--mono); font-size: 11px; color: var(--
 ul.chlist { list-style: none; font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.8; }
 ul.chlist.cols { display: flex; flex-wrap: wrap; gap: 0 22px; }
 ul.chlist.cols li { min-width: 120px; }
-td.chcell a, .chstages a, ul.chlist a:not(.tick) { color: var(--cyan); }
+td.chcell a, .chstages a, ul.chlist a:not(.tick), .chq a { color: var(--cyan); }
 ul.chlist .tick { margin-right: 6px; }
 tr.chexp > td { background: var(--bg-1); }
 .chstages .chstage { display: grid; grid-template-columns: 190px 1fr; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
@@ -1058,7 +1059,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'channels-p21-2';
+const DD_BUILD = 'channels-p21-3';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2213,6 +2214,33 @@ function namesChannelCell(s) {
   return `<td class="chnm" title="${esc(tip)}">${inner}${conflict}</td>`;
 }
 
+/* ── Today queue: the channel line (phase 21) ───────────────────────────────
+ * Only turn_confirmed AND confidence 'high' — read as shipped. Moderate never
+ * enters or alters the queue. */
+function queueChannelHigh(s) {
+  const r = chanRead(s);
+  return r.kind === 'reading' && r.ch.state === 'turn_confirmed' && r.ch.confidence === 'high' ? r.ch : null;
+}
+function queueChannelLine(row) {
+  const ch = row.chan;
+  if (!ch) return '';
+  const p = ch.plan || null;
+  const n = k => p ? chanNum(p, k, 'plan.' + k, 2) : chanNp('plan');
+  let express = '';
+  const lr = row.longRow;
+  if (lr && lr.status === 'ok' && row.best) {
+    const d = chanStructDir(row.best);
+    const want = ch.call === 'BUY' ? 'bull' : ch.call === 'SELL' ? 'bear' : null;
+    if (want && d.dir === want) express = ` · express <b>${esc(structureLabel(row.best))}</b> <span class="dim">${esc(d.name)}</span>`;
+  }
+  return `<span class="chq" title="${esc('Source: Worker channel detector, shipped decided. ' + (row.chanPromoted
+      ? 'This card is in the queue BECAUSE of a high-confidence channel turn: the name held no tier 1–4, so it was promoted to tier 4 and ranks last within it.'
+      : 'This name is in the queue for its own reason; the channel turn is an added line.'))}">${row.chanPromoted ? '<b class="amb">in the queue for a high-confidence channel turn</b> · ' : ''}channel:
+    <b class="${chanCallCls(ch.call)}">CHANNEL ${esc(String(ch.call))}</b> · ${esc(String(ch.side))} rail · High
+    · entry <b>${n('entryLow')}–${n('entryHigh')}</b> · targets <b>${n('targetMid')}</b> / <b>${n('targetFar')}</b>
+    · channel void close <b>${n('voidClose')}</b>${express}
+    · <span class="m10">Worker channel detector · ${chanAsOf(ch)}</span></span>`;
+}
 
 /* Earnings — date + countdown, ⚠ inside 7 days, and the session tag.
  *
@@ -3981,6 +4009,9 @@ function buildQueue() {
       hasStructure: Boolean(best), best, longRow: longBySym[sym] || null,
       tier: null, kind: null, why: '', deadlineIso: null, assumed: null,
       price: isNum(s.price) ? s.price : null, plan: planRead(s),
+      /* Phase 21: a HIGH-confidence channel turn, read as shipped (moderate is
+       * never read here). It adds a line to this row's card wherever it renders. */
+      chan: queueChannelHigh(s), chanPromoted: false,
     };
     row.throughStop = planThrough(row.plan.p, row.price);
     row.freshStopOut = planFreshStopOut(row.plan.p, todayIso);
@@ -4042,6 +4073,17 @@ function buildQueue() {
         : `${row.rating} verdict within ${Math.abs(row.levelPct).toFixed(1)}% of its ${row.levelKind}`;
     }
 
+    /* b2. HIGH-CONFIDENCE CHANNEL TURN (phase 21, Amber 2026-12-17). A row
+     * whose channel is turn_confirmed AND confidence 'high' and that holds no
+     * tier 1–4 is PROMOTED to tier 4, so it always cards (tiers 1–4 are
+     * uncapped). It ranks LAST within tier 4 (see the sort) and so never
+     * displaces or reorders a tier 1–3 card. A row already in tiers 1–4 keeps
+     * its tier and only gains the channel line. Moderate never enters here. */
+    if (row.tier == null && row.chan) {
+      row.tier = 4; row.kind = 'channel'; row.chanPromoted = true;
+      row.why = `high-confidence channel turn (${row.chan.call}, ${row.chan.side} rail) — Worker channel detector, bars through ${row.chan.asOf}`;
+    }
+
     /* c. conviction fill — CONVICTION ONLY (amended 2026-08-20).
      * A HOLD is a verdict, not an action: recRank 0 gets NO tier and is never a
      * queue candidate on verdict grounds. It renders in the scored table with
@@ -4078,6 +4120,8 @@ function buildQueue() {
   scored.sort((a, b) => {
     const at = a.tier ?? 9, bt = b.tier ?? 9;
     if (at !== bt) return at - bt;
+    /* A channel-promoted tier-4 row ranks after every other tier-4 card. */
+    if (at === 4 && a.chanPromoted !== b.chanPromoted) return a.chanPromoted ? 1 : -1;
     const ar = a.recRank == null ? -1 : Math.abs(a.recRank);
     const br = b.recRank == null ? -1 : Math.abs(b.recRank);
     if (ar !== br) return br - ar;
@@ -4192,6 +4236,8 @@ function dumpQueueTable() {
     earnIso: r.earnIso, sess: r.sess, struct: r.hasStructure,
     planState: r.plan.kind, planSide: r.plan.p?.side ?? null, stop: r.plan.p?.stop ?? null, price: r.price,
     throughStop: r.throughStop, breachPt: r.plan.p?.breachPt ?? null,
+    chanState: state.stocks[r.sym]?.channel?.state ?? (state.stocks[r.sym] && 'channel' in state.stocks[r.sym] ? 'null' : 'field-absent'),
+    chanConf: state.stocks[r.sym]?.channel?.confidence ?? null, chanHigh: Boolean(r.chan), chanPromoted: r.chanPromoted,
     selected: q.selected.includes(r), why: r.why,
   }));
   console.table(rows);
@@ -4254,6 +4300,8 @@ function queueStateChip(row, q) {
       + `source 15-min delayed. We hold one delayed snapshot, not an intraday tape: no trigger time is knowable here.`
     : 'no batch _meta — provenance unknown';
 
+  if (row.kind === 'channel') return { label: `CHANNEL ${row.chan.call}`, cls: 'plan',
+    tip: `In the queue because of a high-confidence channel turn — source Worker channel detector, bars through ${row.chan.asOf}. Not a level or a deadline.` };
   if (row.kind === 'through-stop') return { label: 'THROUGH STOP', cls: 'hard', tip: `${row.why}. ${planAsOfText(row.plan.p)}. ${priceTip}` };
   if (row.kind === 'stopped') return { label: 'STOPPED OUT', cls: 'hard', tip: `${row.why}. ${planAsOfText(row.plan.p)}. The rating is a separate fact.` };
   if (row.kind === 'decide' || row.kind === 'react') {
@@ -4327,6 +4375,8 @@ function queueCard(row, q, opts = {}) {
       title="${esc('E[R] = expectancyMean: mean P/L across historical windows ÷ capital risked, HELD TO EXPIRY. A relative ranking, not a P&L forecast. Click: open in Options.')}">structure: <b>${esc(structureLabel(row.best))}</b> · E[R] <b class="${
       row.best.c.expectancyMean > 0 ? 'up' : 'dn'}">${er}</b>${row.best.c.upsideTruncated ? '<span class="amb">↑</span>' : ''}</span>`);
   }
+  // phase 21: the channel line, on a high-confidence turn only
+  if (row.chan) sub.push(queueChannelLine(row));
   // deadline line on earnings cards, in PT
   if (row.deadlineIso) {
     sub.push(`<span class="${st.cls === 'hard' ? 'amb' : ''}">deadline: <b>${esc(dowLabel(row.deadlineIso))} 13:00 PT</b> (16:00 ET close)</span>`);
@@ -4339,7 +4389,8 @@ function queueCard(row, q, opts = {}) {
 
   const src = [
     `why: ${esc(row.why)}`,
-    `tier ${row.tier} (${TIER_LABELS[row.tier]})` + (row.recRank != null ? ` · recRank ${row.recRank}` : ''),
+    `tier ${row.tier} (${row.chanPromoted ? 'promoted: high-confidence channel turn, ranked last in tier 4' : TIER_LABELS[row.tier]})` + (row.recRank != null ? ` · recRank ${row.recRank}` : ''),
+    row.chan ? `channel: Worker channel detector, bars through ${esc(String(row.chan.asOf))}` : null,
     `verdict: analysis record${isNum(s.analysisTs) ? `, as of ${esc(fmtClock(s.analysisTs))}` : ' — as-of not published'}`,
     `level: watchlist batch, fetched ${esc(fmtClock(state.fetchedAt))}${state.meta?.delayed ? ' (source 15-min delayed)' : ''}`,
     planEraProv(s),
@@ -4392,7 +4443,8 @@ function renderQueue() {
       ${esc(PHASE_TEXT[q.phase])} · PT ${esc(dowLabel(q.todayIso))} ${String(Math.floor(q.pt.minutes / 60)).padStart(2, '0')}:${String(q.pt.minutes % 60).padStart(2, '0')} · ${
       calendarSource().ok ? 'NYSE calendar' : '<span class="amb">holidays not modelled</span>'}</span>`;
 
-  count.textContent = `· ${q.core.length} tier 1–4 (uncapped)`
+  const nChan = q.core.filter(r => r.chanPromoted).length;
+  count.textContent = `· ${q.core.length} tier 1–4 (uncapped)` + (nChan ? ` incl. ${nChan} by channel turn` : '')
     + (q.ptRows.length ? ` + ${q.ptRows.length} print-vs-tape` : '')
     + ` + ${q.fills.length} of ${q.fillPool.length} conviction fill${q.fillPool.length === 1 ? '' : 's'}`
     + (q.ptRest.length ? ` · ${q.ptRest.length} in Rest` : '')

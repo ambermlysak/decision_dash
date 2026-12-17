@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–20 and 21.1–21.2 are SHIPPED**, the last (phase 21,
+**Status (as of 2026-12-17): phases 0–20 and 21.1–21.3 are SHIPPED**, the last (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -1103,6 +1103,23 @@ envelope carries all 21 params.
   event is a fact, like a deadline. Tier-1 and tier-2 rows keep their tier.
   `dumpQueueTable()` prints plan state, side, stop, price, through-stop and
   `breachPt`. Names grouping and sort do not read the plan.
+- **A HIGH-CONFIDENCE CHANNEL TURN ALWAYS CARDS** (amended by Amber 2026-12-17,
+  phase 21). Only `channel.state === 'turn_confirmed'` AND `confidence === 'high'`,
+  read as shipped (`queueChannelHigh()`); **moderate never enters or alters the
+  queue**. Guards: a row with no tier 1–4 is PROMOTED to tier 4 (`kind:
+  'channel'`, `chanPromoted`), so the uncapped half of the cap carries it; it
+  ranks LAST within tier 4, after every other tier-4 card, so it never displaces
+  or reorders a tier 1–3 card (it can push a tier-5 fill below the cap — that is
+  the point); a row already in tiers 1–4 keeps its tier and position and only
+  gains the channel line (`queueChannelLine()`); still one card per ticker, and
+  the print-tape family is untouched. The card states on its face that it is in
+  the queue for a high-confidence channel turn, source *Worker channel
+  detector*, with `channel.asOf`; its chip reads `CHANNEL <call>` and its tier
+  label says *promoted*, not TIER_LABELS[4]. The invalidation line stays the
+  tracked plan; the channel's own void close is labelled *channel void close*.
+  `dumpQueueTable()` prints `chanState` / `chanConf` / `chanHigh` /
+  `chanPromoted`. Verified on a fixture with 20 fills: HD (BUY 41) was cut
+  before and is `t4*` after, tier 1–3 order identical.
 - **HOLDs are never queue candidates on verdict grounds** (amended 2026-08-20).
   A HOLD is a verdict, not an action. `recRank === 0` gets NO tier and renders in
   the scored table with its own reason, `HOLD — not actionable`, listed in the
@@ -1377,7 +1394,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1035–9532 of 9535 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1036–9584 of 9587 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1563,6 +1580,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 20 | **Tracked plans and stops** — the Worker's `plan` on the Names cell and expander, queue card, ticker hero and ladder through one renderer; price-through-stop display; two stop events added to queue tier 3; call flags and the old-era note; regenerate carries the plan into the shared store; `?planfix=1` | `git log --grep "Phase 20"` |
 | 21.1 | **Channels tab** — design contract #1 amended to five tabs; `#channels` between Names and Options, in `VIEWS`, the shared-sweep routes and the focus re-read; `channelParams` captured off the batch envelope; a header of per-state counts with the batch as-of and a `?` legend holding all methodology (thresholds named from `channelParams`, initial values not scored, the turn test's known weakness, news never checked); six groups in order — Turn confirmed and At a rail as 6-column tables (call + confidence + `confidenceMissing` in order + verdict/conflict line · position bar ±`bandZ` with clamp · tilt/width/touches/ADX · the channel plan · `volChip()` + the best structure by direction) with a five-stage expander, then Breaking, Mid-channel, Not a channel and No reading as lists; the three no-data states kept apart; every full row asserted | `git log --grep "Phase 21.1"` |
 | 21.2 | **Names: Swing → Channel** — design contract #10 amended; `namesChannelCell()` renders each state (call + confidence word + z · side waiting · breaking · mid · dim first gate reason · `channelReason`), a conflict as "conflicts with <rating>", and with the key absent the unchanged `namesSwingCell()` output whose tooltip says it is showing Swing; sorts on `swingZ`; filters and the 7-cell invariant unchanged | `git log --grep "Phase 21.2"` |
+| 21.3 | **Queue: high-confidence channel turns** — a `turn_confirmed` + `high` row with no tier 1–4 is promoted to tier 4 and ranks last in it; a row already in tiers 1–4 keeps its place and gains the channel line; moderate never enters or alters the queue; one card per ticker; the card states its provenance on its face | `git log --grep "Phase 21.3"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
 (phase-5 payload facts), `0cfe1fa` (CLAUDE.md / DESIGN.md / README synced to
