@@ -298,6 +298,12 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > work. "No channel published", "the Worker could not read one" and "the gate
 > said no" are three different facts and never share a render. There is no base
 > rate, no Radar channel list and no chart on the tab.
+>
+> **On the ticker page** the same record is one hero line and the five stages in
+> Technicals, and the chart draws the Worker's line, rails and band edges from the
+> shipped numbers — anchored where the Worker read them, with the rebuilt rails
+> printed beside the shipped ones. An off-watchlist ticker says it has no batch
+> row, which is not the same as a Worker that does not publish channel.
 
 ### 3. OPTIONS (rebuilt Long)
 

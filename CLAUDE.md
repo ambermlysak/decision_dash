@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–20 and 21.1–21.4 are SHIPPED**, the last (phase 21,
+**Status (as of 2026-12-17): phases 0–21 are SHIPPED**, the last (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -1082,6 +1082,25 @@ envelope carries all 21 params.
   all. Off-watchlist is NOT the older-Worker state and never reads as one: the
   detector runs only on batch rows. Verified on 11 fixture tickers plus KO
   (off-watchlist) and the older-Worker batch.
+- **The tk-chart overlay** (task 5, `tkChannelOverlay()`) DRAWS SHIPPED NUMBERS:
+  `value(x, k) = channel.mid + channel.slopePerBar · (x − swingEvalX) + k · channel.sigma`,
+  k ∈ {0, ±railZ, ±bandZ} from `channelParams`, over the `regBars` completed bars
+  ending at the bar dated `channel.asOf`. **The anchor is `swingEvalX` on the ROW**
+  (not inside `channel`): `regBars − 1` when the window ends on the quote's
+  session (post-settlement — measured live 2026-12-17 after the close, all three
+  names `29`), `regBars` when it ends the day before. At `regBars` the lines run to
+  the next session's bar when the chart holds one; otherwise they stop at the last
+  completed bar and the note under the chart says the shipped rails refer to the
+  next session. Nothing is drawn — and the note says why — for null, key-absent,
+  off-watchlist, `not_channel`, an unknown state, missing params or fields,
+  `swingAsOf ≠ channel.asOf`, an asOf bar the chart lacks, or a high/low/close gap
+  inside the window. **`mid`/`sigma` ship at 2dp and `slopePerBar` at 4dp, and the
+  Worker rounds AFTER adding, so a rebuilt rail can sit a cent off `rails.*`; the
+  note prints both and the drawing is never adjusted to hide it.** Checked live
+  2026-12-17 at swingEvalX 29: AAPL 328.08 / 350.22 vs shipped 328.08 / 350.21
+  (upper +0.01), AMD 356.89 / 490.21 vs 356.89 / 490.21 (0), HD 330.30 / 356.40 vs
+  330.30 / 356.40 (0). Line colours are read from `--violet` / `--amber` /
+  `--ink-3`, not typed.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1417,7 +1436,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1036–9584 of 9587 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1036–9740 of 9743 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1605,6 +1624,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.2 | **Names: Swing → Channel** — design contract #10 amended; `namesChannelCell()` renders each state (call + confidence word + z · side waiting · breaking · mid · dim first gate reason · `channelReason`), a conflict as "conflicts with <rating>", and with the key absent the unchanged `namesSwingCell()` output whose tooltip says it is showing Swing; sorts on `swingZ`; filters and the 7-cell invariant unchanged | `git log --grep "Phase 21.2"` |
 | 21.3 | **Queue: high-confidence channel turns** — a `turn_confirmed` + `high` row with no tier 1–4 is promoted to tier 4 and ranks last in it; a row already in tiers 1–4 keeps its place and gains the channel line; moderate never enters or alters the queue; one card per ticker; the card states its provenance on its face | `git log --grep "Phase 21.3"` |
 | 21.4 | **Ticker page channel** — `tkChannelLine()` in the hero (state, call + confidence word, z, targets, void close, conflict, as-of) and the five stages in Technicals through the tab's renderer; off-watchlist, batch-loading and batch-failed named as their own states | `git log --grep "Phase 21.4"` |
+| 21.5 | **Channel overlay on tk-chart** — the Worker's regression line, ±railZ rails and ±bandZ band edges drawn from `mid` / `slopePerBar` / `sigma` anchored at the row's `swingEvalX`, to the next session's bar when the chart holds one; a stated note under the chart naming why nothing is drawn, and the rebuilt-vs-shipped rail delta | `git log --grep "Phase 21.5"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -1778,6 +1798,7 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 14. **A scale-suspect confidence still feeds `recRank`**, so a 6 meant as 6/10 sorts as very low conviction, and the Top plays strip still shows its ordinal word.
 15. **No live `turn_confirmed` + `high` row had rendered when phase 21 shipped** (2026-12-17): the live batch held one turn, AAPL `moderate`. High, the conflict, breaking-by-volume, an extended plan and the older-Worker state are fixture-verified only.
 16. **trading_dash's CLAUDE.md says the stretch block is null with no recent rail close; its code ships an object of nulls.** This page tests both. The doc fix is a trading_dash task.
+17. **The overlay's window is located by DATE, not cross-checked bar-for-bar against the Worker's window.** It takes the `regBars` chart bars ending at `channel.asOf`; the ticker page's chart is a separate 6-month fetch from the Worker's 3-month one. Matching rails at swingEvalX (deltas ≤ 0.01 on AAPL / AMD / HD) say the anchor is right; they cannot show that the first bar of the drawn window is the Worker's first bar, because the line is drawn from shipped numbers, not refitted. The `swingEvalX = regBars` branch (a pre-close load) was exercised only by mutating the row in memory on 2026-12-17 after the close — with a next-session bar (31 points, edge x = 30) and without one (30 points, the note shown) — never on a live pre-close payload.
 
 ## Specified, never built
 

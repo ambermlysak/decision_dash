@@ -1059,7 +1059,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'tkchannel-p21-5';
+const DD_BUILD = 'chanoverlay-p21-6';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -7853,7 +7853,10 @@ function groupTechnicals(sym) {
   const nearest = isNum(s?.levelPrice) ? `${s.levelKind === 'support' ? 'above' : 'below'} ${fmt(s.levelPrice)}` : null;
   const sum = `${nearest ? esc(nearest) + ' — ' : ''}${bits.join(' · ') || 'indicators computed'}`;
 
+  tk.chanOverlay = tkChannelOverlay(sym);
   const body = `<div id="tk-chart"></div>
+    <div class="lnote" id="tk-chan-note" style="margin-top:6px">${esc(tk.chanOverlay.note)}${tk.chanOverlay.ok
+      ? ' · <span style="color:var(--violet)">━ regression line</span> · <span class="amb">┅ rails</span> · <span class="dim">┈ band edges</span> · <span style="color:var(--cyan)">— Bollinger mid (computed here)</span>' : ''}</div>
     <div class="indgrid">
       ${chip('RSI(14)', isNum(ind.rsi) ? ind.rsi.toFixed(1) : null, 'Wilder RSI over the daily closes in this fetch')}
       ${chip('MACD hist', isNum(ind.macdHist) ? ind.macdHist.toFixed(2) : null, '12/26/9 EMA')}
@@ -8420,6 +8423,75 @@ function renderTicker() {
   if (tk.open.tech) drawTkChart();
 }
 
+/* ── The channel overlay on tk-chart (phase 21 task 5) ──────────────────────
+ * DRAWING SHIPPED NUMBERS, NOT DECIDING ANYTHING. The line is the Worker's own:
+ * value(x, k) = channel.mid + channel.slopePerBar · (x − swingEvalX) + k · channel.sigma,
+ * with k ∈ {0, ±railZ, ±bandZ} from channelParams, over the regBars completed bars
+ * ending at the bar dated channel.asOf (x = 0 … regBars − 1). `mid` is read at
+ * swingEvalX — the session the live quote belongs to — so the anchor is that one
+ * field: regBars − 1 when the window already ends on the quote's session
+ * (post-settlement), regBars when it ends the day before. In the second case the
+ * lines run one bar past the window to that session WHEN THE CHART HOLDS A BAR
+ * FOR IT, and otherwise stop at the last completed bar with the reason stated.
+ * The shipped figures are rounded (mid, sigma to 2dp, slopePerBar to 4dp) and
+ * the Worker rounds AFTER adding, so a rebuilt rail can sit a cent off
+ * rails.* — `check` reports that delta; it never adjusts the drawing to hide it. */
+function tkChannelOverlay(sym) {
+  const no = note => ({ ok: false, note: `no channel overlay — ${note}` });
+  const r = tkChannelSource(sym);
+  if (r.kind !== 'reading') return no(r.reason);
+  const ch = r.ch, s = state.stocks[sym];
+  if (ch.state === 'not_channel') {
+    const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons.map(x => x.detail || x.kind).join(' · ') : 'gate.reasons n/p';
+    return no(`the Worker's gate says this is not a channel (${rs}), so there is no range to draw`);
+  }
+  if (!CHAN_STATE_WORDS[ch.state]) return no(`state "${ch.state}" is not one this page knows`);
+  const n = chanP('regBars'), railZ = chanP('railZ'), bandZ = chanP('bandZ');
+  if (n == null || railZ == null || bandZ == null) return no('channelParams.regBars / railZ / bandZ are not on the batch envelope, so the multiples are unnamed');
+  for (const f of ['mid', 'slopePerBar', 'sigma']) if (!isNum(ch[f])) return no(`channel.${f} is ${f in ch ? 'not a number' : 'not on this payload'}`);
+  if (!isNum(s.swingEvalX)) return no(`swingEvalX is ${'swingEvalX' in s ? 'null' : 'not on this row'}, so the line's anchor cannot be placed`);
+  if (s.swingAsOf !== ch.asOf) return no(`swingAsOf ${s.swingAsOf ?? 'n/p'} and channel.asOf ${ch.asOf ?? 'n/p'} disagree, so swingEvalX does not anchor this window`);
+  if (s.swingEvalX !== n && s.swingEvalX !== n - 1) return no(`swingEvalX ${s.swingEvalX} is neither ${n - 1} nor ${n}, which the Worker never ships`);
+  const res = tk.data.chart?.chart?.result?.[0];
+  const ts = res?.timestamp, q = res?.indicators?.quote?.[0];
+  if (!Array.isArray(ts) || !q) return no('the chart payload has no bars');
+  const bars = ts.map((t, i) => ({ t, iso: new Date(t * 1000).toISOString().slice(0, 10), h: q.high?.[i], l: q.low?.[i], c: q.close?.[i] }));
+  const ai = bars.findIndex(b => b.iso === ch.asOf);
+  if (ai < 0) return no(`this chart holds no bar dated ${ch.asOf} (channel.asOf)`);
+  if (ai < n - 1) return no(`this chart holds ${ai + 1} bars up to ${ch.asOf}; the window is ${n}`);
+  const win = bars.slice(ai - n + 1, ai + 1);
+  const gap = win.find(b => b.c == null || b.h == null || b.l == null);
+  if (gap) return no(`the chart has no high/low/close for ${gap.iso} inside the window, so its bars are not the Worker's`);
+  const pts = win.map((b, i) => ({ t: b.t, iso: b.iso, x: i }));
+  let endNote = null;
+  if (s.swingEvalX === n) {
+    const nx = bars[ai + 1];
+    if (nx) pts.push({ t: nx.t, iso: nx.iso, x: n });
+    else endNote = `the shipped rails are read at the next session (swingEvalX ${n}); this chart holds no bar for it, so the lines end at the last completed bar ${ch.asOf}`;
+  }
+  const val = (x, k) => ch.mid + ch.slopePerBar * (x - s.swingEvalX) + k * ch.sigma;
+  const r4 = v => Math.round(v * 10000) / 10000;
+  const LINES = [
+    { key: 'mid', k: 0, label: 'regression line' },
+    { key: 'railUp', k: railZ, label: `+${railZ}σ rail` }, { key: 'railLo', k: -railZ, label: `−${railZ}σ rail` },
+    { key: 'bandUp', k: bandZ, label: `+${bandZ}σ band edge` }, { key: 'bandLo', k: -bandZ, label: `−${bandZ}σ band edge` },
+  ].map(L => ({ ...L, data: pts.map(p => ({ time: p.t, value: r4(val(p.x, L.k)) })) }));
+  const edge = pts[pts.length - 1];
+  const atEval = { upper: r4(val(s.swingEvalX, railZ)), lower: r4(val(s.swingEvalX, -railZ)) };
+  const shipped = ch.rails ? { upper: ch.rails.upper, lower: ch.rails.lower } : null;
+  const check = {
+    evalX: s.swingEvalX, edgeX: edge.x, edgeIso: edge.iso, drawnToEvalX: edge.x === s.swingEvalX,
+    edge: { upper: r4(val(edge.x, railZ)), lower: r4(val(edge.x, -railZ)) }, atEval, shipped,
+    delta: shipped && isNum(shipped.upper) && isNum(shipped.lower)
+      ? { upper: r4(atEval.upper - shipped.upper), lower: r4(atEval.lower - shipped.lower) } : null,
+  };
+  const note = `channel overlay — the Worker's regression line, ±${railZ}σ rails and ±${bandZ}σ band edges drawn from channel.mid / slopePerBar / sigma`
+    + ` over ${win[0].iso} → ${edge.iso} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
+    + (endNote ? ` · ${endNote}` : '')
+    + (check.delta ? ` · rebuilt rails at swingEvalX ${fmt(atEval.lower, 2)} / ${fmt(atEval.upper, 2)} vs shipped ${fmt(shipped.lower, 2)} / ${fmt(shipped.upper, 2)} (the Worker rounds after adding; a cent of difference is that)` : ' · rails.* not on this payload');
+  return { ok: true, lines: LINES, check, note };
+}
+
 function drawTkChart() {
   const host = document.getElementById('tk-chart');
   const ind = tk.indicators;
@@ -8443,6 +8515,21 @@ function drawTkChart() {
   series.setData(ind.rows.map(r => ({ time: r.t, open: r.o, high: r.h, low: r.l, close: r.c })));
   const mid = c.addLineSeries({ color: '#5ec5ea', lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
   mid.setData(ind.rows.map((r, i) => ({ time: r.t, value: ind.bb.mid[i] })).filter(p => p.value != null));
+  /* Phase 21: the Worker's channel, drawn from its shipped numbers. Colours are
+   * read from the design tokens rather than typed as hexes. */
+  const ov = tk.chanOverlay;
+  if (ov && ov.ok) {
+    const css = getComputedStyle(document.documentElement);
+    const tok = (name, fb) => (css.getPropertyValue(name) || '').trim() || fb;
+    const style = { mid: { color: tok('--violet', 'violet'), lineWidth: 2, lineStyle: 0 },
+      rail: { color: tok('--amber', 'orange'), lineWidth: 1, lineStyle: 2 },
+      band: { color: tok('--ink-3', 'gray'), lineWidth: 1, lineStyle: 1 } };
+    for (const L of ov.lines) {
+      const st = L.key === 'mid' ? style.mid : L.key.startsWith('rail') ? style.rail : style.band;
+      const ls = c.addLineSeries({ ...st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: '' });
+      ls.setData(L.data);
+    }
+  }
   c.timeScale().fitContent();
   tk.chartApi = c;
 }
