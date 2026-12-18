@@ -1156,6 +1156,23 @@ envelope carries all 21 params.
   after the close (swingEvalX 29): CRCL rebuilt 33.55 / 44.29 vs shipped
   33.56 / 44.29 (lower −0.01, the Worker rounding after adding), NVDA
   108.12 / 135.72 vs 108.12 / 135.72 (0).
+- **THE CHANNELS TAB ALONE MAY USE A WIDE SCREEN** (follow-up). `.wrap`
+  caps every view at `max-width: 1280px` with 24px side padding; `route()`
+  toggles `.wrap.chwide` on the Channels view only, raising that cap to 2000px
+  with the same padding. Column widths live in CSS (`th.chc-*`, from
+  `CHAN_HEAD[].cls`), not inline: below a 1440px viewport they are the old
+  widths (Ticker 108 · Channel call 230 · Position 200 · The channel 190 ·
+  Plan 270 · Express the rest), so ≤1280 and phone width are unchanged
+  (measured identical). From 1440px the table goes `table-layout: fixed`:
+  Ticker 108, Position 200 and Express 280 are fixed, Channel call takes 19.5%
+  and The channel 16.5% of the table, and Plan has no width, so it takes the
+  rest, always the largest share. `calc()` widths were tried first and Chrome
+  ignores them in a fixed table, splitting the three equally. Measured on the
+  fixture (Plan / Call / Channel): 1600 → 396 / 300 / 254, 1920 → 601 / 362 /
+  306, 2400 (capped at 1952) → 661 / 381 / 322; AAPL's Plan levels line went
+  from 3 lines to 2 / 1 / 1 and The channel's first line from 2 to 1. Lists,
+  list expanders and every table share `#chan-body`'s width. Every other view
+  measured 1232px at 1600 / 1920 / 2400 before and after.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1683,6 +1700,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.6 | **Position dot colour follows the shipped state** — `chanDotCls()`: BUY turn green, SELL turn red, at a rail amber, breaking a hollow red ring, else cyan; clamping shown by an end cap, not a colour; state in the tooltip; key in the legend | `git log --grep "Phase 21.6"` |
 | 21.7 | **Breaking and Mid-channel lines expand** — the five stages through `chanToggle()` / `chanStagesHtml()`, stage 4 led by the breaking block on a break, one null-plan wording (`CHAN_NO_PLAN`) on the tab and the ticker page, stage rows that wrap by container width at phone size | `git log --grep "Phase 21.7"` |
 | 21.8 | **Extended in a trend** — `not_channel` + a shipped `swingSignal` as its own unscored Channels group (no call, grade, plan or card), out of Not a channel, with the groups-sum line; z back on every Names not_channel cell; the same wording on the ticker hero; a dashed regression line and ±railZ on the chart | `git log --grep "Phase 21.8"` |
+| 21.9 | **Channels uses a wide screen** — `.wrap.chwide` on the Channels view only (cap 2000px); column widths moved to CSS; from 1440px a fixed layout with Ticker / Position / Express fixed and Plan > Channel call > The channel sharing the rest | `git log --grep "Phase 21.9"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`

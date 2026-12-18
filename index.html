@@ -200,6 +200,21 @@ h3.chgrp { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; te
 h3.chgrp .n { color: var(--ink-3); text-transform: none; }
 .chempty { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-style: italic; }
 table.chtab td.chcell { font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.55; }
+table.chtab th.chc-tick { width: 108px; } table.chtab th.chc-call { width: 230px; } table.chtab th.chc-pos { width: 200px; }
+table.chtab th.chc-shape { width: 190px; } table.chtab th.chc-plan { width: 270px; }
+/* Channels only: the content cap rises to 2000px (same 24px side padding);
+   every other view keeps .wrap's 1280px. route() sets .chwide. */
+.wrap.chwide { max-width: 2000px; }
+@media (min-width: 1440px) {
+  .wrap.chwide table.chtab { table-layout: fixed; }
+  .wrap.chwide table.chtab th.chc-tick { width: 108px; }
+  .wrap.chwide table.chtab th.chc-pos { width: 200px; }
+  .wrap.chwide table.chtab th.chc-expr { width: 280px; }
+  .wrap.chwide table.chtab th.chc-call { width: 19.5%; }
+  .wrap.chwide table.chtab th.chc-shape { width: 16.5%; }
+  .wrap.chwide table.chtab th.chc-plan { width: auto; }     /* the rest: the largest share */
+  .wrap.chwide table.chtab td.chcell { overflow-wrap: anywhere; }
+}
 .chmiss { font-size: 10px; color: var(--ink-2); margin: 2px 0; }
 .chbar { position: relative; display: inline-block; width: 110px; height: 8px; background: var(--bg-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
 .chbar .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--ink-3); }
@@ -1073,7 +1088,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanext-p21-9';
+const DD_BUILD = 'chanwide-p21-10';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2049,13 +2064,18 @@ function chanStagesHtml(ch, sym) {
 /* ── The Channels tab ─────────────────────────────────────────────────────── */
 
 /* ONE array: the header, the expander's colspan and the row assertion all read it. */
+/* Widths live in CSS (`th.chc-*`), not inline, so the wide-screen rule can
+ * override them: up to a 1440px viewport they are exactly the old inline
+ * widths (Express takes the rest); from 1440px the table is fixed-layout with
+ * Ticker / Position / Express fixed and Channel call, The channel and Plan
+ * sharing the rest, Plan the largest. */
 const CHAN_HEAD = [
-  { label: 'Ticker',       w: 108 },
-  { label: 'Channel call', w: 230 },
-  { label: 'Position',     w: 200 },
-  { label: 'The channel',  w: 190 },
-  { label: 'Plan',         w: 270 },
-  { label: 'Express' },
+  { label: 'Ticker',       cls: 'chc-tick' },
+  { label: 'Channel call', cls: 'chc-call' },
+  { label: 'Position',     cls: 'chc-pos' },
+  { label: 'The channel',  cls: 'chc-shape' },
+  { label: 'Plan',         cls: 'chc-plan' },
+  { label: 'Express',      cls: 'chc-expr' },
 ];
 const CHAN_GROUP_ORDER = [
   { key: 'turn_confirmed', label: 'Turn confirmed',       full: true },
@@ -2155,7 +2175,7 @@ function renderChannels() {
       + (g.caption ? `<div class="m10 chcap">${esc(g.caption)}</div>` : '');
     if (!rows.length) { html += `<div class="chempty">none on the watchlist in this batch</div>`; continue; }
     if (g.full) {
-      html += `<table class="chtab"><thead><tr>${CHAN_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`
+      html += `<table class="chtab"><thead><tr>${CHAN_HEAD.map(h => `<th class="${h.cls}">${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`
         + rows.map(fullRow).join('') + `</tbody></table>`
         + `<div class="m10" style="margin-top:4px">click a row for the five stages</div>`;
       continue;
@@ -9743,6 +9763,9 @@ function currentView() {
 
 function route() {
   const v = currentView();
+  /* The Channels tab alone may use a wide screen (CSS: .wrap.chwide). */
+  const wrapEl = document.querySelector('.wrap');
+  if (wrapEl) wrapEl.classList.toggle('chwide', v === 'channels');
   VIEWS.forEach(x => {
     document.getElementById('v-' + x).classList.toggle('on', x === v);
     const a = document.querySelector(`nav a[data-v="${x}"]`);
