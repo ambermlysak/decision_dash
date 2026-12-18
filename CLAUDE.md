@@ -1112,6 +1112,27 @@ envelope carries all 21 params.
   meaning are in the bar's tooltip, and the state word sits in the Channel call
   cell, so the colour is never the only signal. The key is in the `?` legend.
   Today the bar renders only on the Turn confirmed and At a rail tables.
+- **THE BREAKING AND MID-CHANNEL LINES EXPAND** (follow-up), through the same
+  `chanToggle()` / `state.chanOpen` path as the full rows, into the same
+  `chanStagesHtml()`. No chart in any expander; the ticker page holds the chart.
+  The lists stay `<ul>` lists: each line is an `<li class="chx">` (role button,
+  Enter/Space toggles, a click on the ticker link still navigates), and an open
+  line is followed by a SECOND `<li class="chlexp">` with `flex-basis: 100%`,
+  which in the flex-wrapped Mid list takes its own full-width line rather than a
+  column slot. **The stage rows are flex-wrap, keyed to the container, not a
+  media query**: the label is 190px and the value drops under it when the box is
+  narrower than label + 260px. A `max-width` media query was tried first and
+  never fired in a 390px emulation, because the header (`hdr-right`, the nav, the
+  ticker input) already widens the layout viewport to 819px; measured after the
+  change at 390px, every expander and stage value sits inside the 366px column,
+  the value under its label. Breaking's stage 4 leads with the breaking block
+  (`chanBreakingHtml()`: side · via · volumeRatio or volumeReason), the same
+  helper the list line uses. **A null `plan` renders ONE wording,
+  `CHAN_NO_PLAN`**: *"no plan — a plan is published only at a rail or on a
+  confirmed turn"*, in stage 5 on the tab and the ticker page and on the ticker
+  hero line. The Worker sets `plan: null` on every state but at_rail and
+  turn_confirmed (worker.js `let plan = null; if (atRail) …`), so it is a
+  design fact, not an n/p.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1637,6 +1658,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.4 | **Ticker page channel** — `tkChannelLine()` in the hero (state, call + confidence word, z, targets, void close, conflict, as-of) and the five stages in Technicals through the tab's renderer; off-watchlist, batch-loading and batch-failed named as their own states | `git log --grep "Phase 21.4"` |
 | 21.5 | **Channel overlay on tk-chart** — the Worker's regression line, ±railZ rails and ±bandZ band edges drawn from `mid` / `slopePerBar` / `sigma` anchored at the row's `swingEvalX`, to the next session's bar when the chart holds one; a stated note under the chart naming why nothing is drawn, and the rebuilt-vs-shipped rail delta | `git log --grep "Phase 21.5"` |
 | 21.6 | **Position dot colour follows the shipped state** — `chanDotCls()`: BUY turn green, SELL turn red, at a rail amber, breaking a hollow red ring, else cyan; clamping shown by an end cap, not a colour; state in the tooltip; key in the legend | `git log --grep "Phase 21.6"` |
+| 21.7 | **Breaking and Mid-channel lines expand** — the five stages through `chanToggle()` / `chanStagesHtml()`, stage 4 led by the breaking block on a break, one null-plan wording (`CHAN_NO_PLAN`) on the tab and the ticker page, stage rows that wrap by container width at phone size | `git log --grep "Phase 21.7"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
