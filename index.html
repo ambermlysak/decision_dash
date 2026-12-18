@@ -238,6 +238,10 @@ ul.chlist li.chlexp { flex-basis: 100%; width: 100%; min-width: 0; background: v
 tr.chexp > td { background: var(--bg-1); }
 .chstages .chstage { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
 .chstages .chstage .k { color: var(--ink-2); flex: 0 0 190px; }
+.chstages .chs4 { margin-bottom: 3px; }
+.chstages .chs4 > .lbl { color: var(--ink-2); text-transform: uppercase; font-size: 9.5px; letter-spacing: .06em; margin-right: 4px; }
+.chstages .chs4 .chips { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+.chstages .chs4 .opt-macro-line { margin: 2px 0 0; }
 /* the value takes the rest of the row, and drops under its label when the
    box itself is narrower than label + 260px: keyed to the container, not to
    the viewport, so it holds at phone width even when the page overflows */
@@ -1088,7 +1092,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanwide-p21-10';
+const DD_BUILD = 'chans4-p21-11';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2010,6 +2014,72 @@ function chanBreakingHtml(b) {
     : `<span class="dim">${esc(b.volumeReason || 'volumeRatio null, volumeReason not published')}</span>`;
   return `${esc(String(b.side))} rail · via ${esc(String(b.via))} · ${vol}`;
 }
+/** Stage 4, "Reasons not to": five labelled lines, in order. ONLY THE EARNINGS
+ *  LINE IS A CHANNEL VETO — it renders the Worker's own vetoes[] entry, or,
+ *  with none, restates the Worker's decision with the row's shipped date. News
+ *  is the Worker's permanent NOT CHECKED. The verdict and market lines are
+ *  context: they are other records, never read by the detector, and nothing
+ *  here turns them into a veto. Changes no state, call, grade, card or count. */
+function chanStage4Html(ch, sym, s) {
+  const L = (k, v, tip) => `<div class="chs4"><span class="lbl"${tip ? ` title="${esc(tip)}"` : ''}>${esc(k)}</span> ${v}</div>`;
+  const v = Array.isArray(ch.vetoes) ? ch.vetoes : null;
+  const out = [];
+  const win = chanPTxt('earningsVetoDays');
+  /* a · Earnings — always one line. */
+  if (!v) out.push(L('Earnings', chanNp('vetoes')));
+  else {
+    const e = v.filter(x => x.kind === 'earnings');
+    if (e.length) {
+      out.push(L('Earnings', e.map(x => `${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}`).join(' · '),
+        'the Worker\'s earnings veto (vetoes[] kind earnings) — the only stage-4 line that can affect the grade'));
+    } else if (s && s.earningsDate) {
+      const d = s.daysToEarnings;
+      const tag = 'earningsSession' in s
+        ? sessionTag({ session: s.earningsSession, ts: s.earningsTs }) + ' ' + estimateTag({ isEstimate: s.earningsIsEstimate })
+        : sessionTag({ session: undefined });
+      const vw = chanP('earningsVetoDays');
+      let txt;
+      if (!isNum(d)) txt = `earnings ${esc(s.earningsDate)}`;
+      else if (d < 0) txt = `earnings ${esc(s.earningsDate)} · stored date passed ${Math.abs(d)}d ago — no earnings veto reported`;
+      /* A restatement of the Worker's own decision. If the shipped numbers
+       * would contradict it (inside the window with no veto), say only what
+       * was shipped rather than assert "outside". */
+      else if (vw != null && d <= vw) txt = `earnings ${esc(s.earningsDate)} · in ${d} days — no earnings veto reported`;
+      else txt = `earnings ${esc(s.earningsDate)} · in ${d} days — outside the ${esc(win)}-day window`;
+      out.push(L('Earnings', `${txt} ${tag}`, 'no earnings entry in vetoes[]: the Worker\'s veto did not fire; this restates its decision with the row\'s shipped date'));
+    } else if (s && s.quoteType) {
+      out.push(L('Earnings', `no earnings — ${esc(String(s.quoteType))}`, 'no earnings entry and no date: the Worker exempts a fund from the earnings veto'));
+    } else {
+      out.push(L('Earnings', `<span class="dim">no earnings veto reported</span>`, 'no earnings entry in vetoes[] and no earnings date or quoteType on this row'));
+    }
+  }
+  /* b · News — the Worker's permanent NOT CHECKED, word for word. */
+  if (v) {
+    for (const x of v.filter(x => x.kind === 'news'))
+      out.push(`<div><b class="amb">news: NOT CHECKED</b> <span class="m10">— ${esc(x.detail || '')} · <a href="#ticker/${encodeURIComponent(sym)}">open ${esc(sym)}'s page</a></span></div>`);
+    if (!v.some(x => x.kind === 'news')) out.push(L('News', '<span class="dim">no news entry in vetoes[]</span>'));
+    for (const x of v.filter(x => x.kind !== 'news' && x.kind !== 'earnings'))
+      out.push(`<div>${esc(x.kind)}: ${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}</div>`);
+  }
+  /* c · From today's verdict — another record, never the detector's finding. */
+  const vtip = 'the analysis record (the verdict), shown as context — the channel detector does not read it here, and none of it is a channel veto';
+  if (!s || s.rating == null) {
+    out.push(L("From today's verdict", '<span class="dim">no verdict record for this ticker</span>', vtip));
+  } else {
+    const asof = isNum(s.analysisTs)
+      ? `<div class="rasof${Date.now() - s.analysisTs > VERDICT_FRESH_MS ? ' aged' : ''}" data-ts="${s.analysisTs}">${verdictAsOfHtml(s.analysisTs)}</div>`
+      : `<div class="rasof dim" title="analysisTs absent — this record cannot be dated">as-of not published</div>`;
+    out.push(L("From today's verdict", `<span class="chips">${namesDriversHtml(s)}</span>${s.summary
+      ? `<div class="m10">${esc(s.summary)}</div>` : '<div class="m10 dim">summary not published</div>'}${asof}`, vtip));
+  }
+  /* d · Market — context only. Never fetched from here. */
+  let mk;
+  if (state.errors.shared && !state.longRows && !state.longMissing) mk = '<span class="dim">macro not loaded — the shared sweep failed before the long batch arrived</span>';
+  else if (!state.longRows && !state.longMissing) mk = '<span class="dim">macro not loaded on this view yet — it rides on the long batch, which has not landed; nothing is fetched from here</span>';
+  else mk = optMacroLineHtml(state.macro);
+  out.push(L('Market', `<span class="m10">context only — not a channel input</span>${mk}`, 'the macro chip from the Options tab, display only'));
+  return out.join('');
+}
 function chanStagesHtml(ch, sym) {
   const g = ch.gate || null;
   const line = (n, k, v) => `<div class="chstage"><span class="k">${n} · ${esc(k)}</span><span class="v">${v}</span></div>`;
@@ -2043,13 +2113,7 @@ function chanStagesHtml(ch, sym) {
   s3 += `<div class="m10">turn signals: ${sig ? (sig.length ? sig.map(esc).join(' · ') : 'none') : chanNp('turn.signals')}
     · confirmed ${ch.turn && 'confirmed' in ch.turn ? esc(String(ch.turn.confirmed)) : chanNp('turn.confirmed')}</div>`;
 
-  const v = Array.isArray(ch.vetoes) ? ch.vetoes : null;
-  const s4 = v
-    ? (v.length ? v.map(x => x.kind === 'news'
-        ? `<div><b class="amb">news: NOT CHECKED</b> <span class="m10">— ${esc(x.detail || '')} · <a href="#ticker/${encodeURIComponent(sym)}">open ${esc(sym)}'s page</a></span></div>`
-        : `<div>${esc(x.kind)}: ${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}</div>`).join('')
-      : '<span class="dim">vetoes[] is empty</span>')
-    : chanNp('vetoes');
+  const s4 = chanStage4Html(ch, sym, state.stocks ? state.stocks[sym] : null);
   const s4lead = ch.state === 'breaking' ? `<div><b class="dn">breaking:</b> ${chanBreakingHtml(ch.breaking || null)}</div>` : '';
 
   return `<div class="chstages">
@@ -2266,6 +2330,10 @@ function chanLegendHtml() {
       forward returns for it, so these rows carry no call, no confidence word, no plan and no Today card, and their dot stays neutral.
       They leave <i>Not a channel</i>, so no name is counted twice. On the ticker chart only the regression line and the
       ±${P('railZ')}σ lines are drawn for them, dashed and neutral.</p>
+    <p><b>Stage 4 lines.</b> <i>Earnings</i> is the Worker's earnings veto, or, when none fired, the row's shipped date restated
+      — it is the only stage-4 line that can affect the grade. <i>News</i> is never checked; <i>From today's verdict</i> is the
+      analysis record's drivers and summary and <i>Market</i> is the macro chip — both are context from other records, not the
+      detector's findings, and neither is a veto.</p>
     <p><b>Breaking</b> is two completed closes beyond the void level, or one on ${P('breakVolMult')}× the average volume of the
       ${P('bandBars')} bars before it. A reading needs ${P('minBars')} completed bars.</p>
     <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed
@@ -2325,6 +2393,23 @@ function namesChannelCell(s) {
     inner = `${esc(chanStateWord(ch.state))} ${z}`;
   }
   return `<td class="chnm" title="${esc(tip)}">${inner}${conflict}</td>`;
+}
+
+/** The verdict record's drivers as chips — ONE renderer, shared by the Names
+ *  expander and the channel's stage 4. (`verdictDrivers()` was deleted in
+ *  4c48c4d once the Worker normalised the record; this renders the canonical
+ *  field.) Wrap it in `.chips` for the chip styling. */
+function namesDriversHtml(s) {
+  const drvList = Array.isArray(s.drivers) && s.drivers.length ? s.drivers : null;
+  return drvList
+    ? drvList.map(d => `<span class="c">${esc(d)}</span>`).join('')
+    : `<span class="c absent" title="${esc(s.rating == null
+        ? 'no analysis record for this ticker, so no drivers'
+        : s.driversSource
+          ? `the record carries a rating but no drivers list; the Worker reports driversSource "${s.driversSource}"`
+          : 'the record carries a rating but no drivers list. This payload publishes no driversSource to say why — '
+            + 'the watchlist batch does not carry one; the ticker page reads /api/analysis, which does.'
+        )}">drivers n/p</span>`;
 }
 
 /* ── Today queue: the channel line (phase 21) ───────────────────────────────
@@ -2539,16 +2624,7 @@ function expanderRow(s, meta, fetchedAtMs) {
    * record. Null is named, never blank: the reason quotes the payload's own
    * driversSource where there is one, and says the payload carries none where
    * there is not — the watchlist batch does not publish that field. */
-  const drvList = Array.isArray(s.drivers) && s.drivers.length ? s.drivers : null;
-  const drivers = drvList
-    ? drvList.map(d => `<span class="c">${esc(d)}</span>`).join('')
-    : `<span class="c absent" title="${esc(s.rating == null
-        ? 'no analysis record for this ticker, so no drivers'
-        : s.driversSource
-          ? `the record carries a rating but no drivers list; the Worker reports driversSource "${s.driversSource}"`
-          : 'the record carries a rating but no drivers list. This payload publishes no driversSource to say why — '
-            + 'the watchlist batch does not carry one; the ticker page reads /api/analysis, which does.'
-        )}">drivers n/p</span>`;
+  const drivers = namesDriversHtml(s);
 
   const summary = s.summary
     ? `<div class="xsum">${esc(s.summary)}</div>`
@@ -6855,6 +6931,19 @@ function renderTop3Modal() {
     <br /><b>Tie-break:</b> ${esc(g.tieBreak || 'n/p')} <b>Slots:</b> ${esc(g.slotRule || 'n/p')}</p>`;
 }
 
+/** The macro chip with the payload's own notUsedNote — ONE renderer, shared by
+ *  the Options tab and the channel's stage 4. Display only. */
+function optMacroLineHtml(m) {
+  return m
+      ? `<div class="opt-macro-line">
+          <span class="stance ${['constructive','mixed','hostile'].includes(m.state) ? m.state : 'unavailable'}" title="${esc(m.label || '')}">${esc(String(m.state || 'unavailable').toUpperCase())}</span>
+          <span>${esc(m.notUsedNote || 'Shown for context. Macro state does not sort, gate or filter anything on this screen.')}</span>
+          <span class="m10">as of the ${esc(m.asOfClose || 'n/p')} close${m.stale ? ' · stale' : ''}</span>
+        </div>`
+      : `<div class="opt-macro-line"><span class="stance absent">macro not published</span>
+         <span class="m10">the long-batch envelope carried no macro object — an older Worker, not "macro unavailable"</span></div>`;
+}
+
 function renderOptions() {
   const body = document.getElementById('opt-body');
   if (!body) return;
@@ -6865,15 +6954,7 @@ function renderOptions() {
    * chip above a ranked list reads as a ranking input unless it denies it. */
   const macroEl = document.getElementById('opt-macro');
   if (macroEl) {
-    const m = state.macro;
-    macroEl.innerHTML = m
-      ? `<div class="opt-macro-line">
-          <span class="stance ${['constructive','mixed','hostile'].includes(m.state) ? m.state : 'unavailable'}" title="${esc(m.label || '')}">${esc(String(m.state || 'unavailable').toUpperCase())}</span>
-          <span>${esc(m.notUsedNote || 'Shown for context. Macro state does not sort, gate or filter anything on this screen.')}</span>
-          <span class="m10">as of the ${esc(m.asOfClose || 'n/p')} close${m.stale ? ' · stale' : ''}</span>
-        </div>`
-      : `<div class="opt-macro-line"><span class="stance absent">macro not published</span>
-         <span class="m10">the long-batch envelope carried no macro object — an older Worker, not "macro unavailable"</span></div>`;
+    macroEl.innerHTML = optMacroLineHtml(state.macro);
   }
 
   renderTop3();

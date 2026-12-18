@@ -313,6 +313,15 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > stretched from its line in a trend, shown so it is not hidden behind the
 > refusal, and deliberately unscored — no call, no grade, no plan, no Today card,
 > a dashed regression line on its chart.
+>
+> **Stage 4, "Reasons not to"** now shows what was checked and what is known, as
+> labelled lines: **Earnings** (the Worker's veto, or the date it cleared, with the
+> session tag), **News** (never checked, said so), **From today's verdict** (the
+> analysis record's drivers and summary, with its as-of) and **Market** (the macro
+> chip). Only the earnings line is a channel veto and can touch the grade; the
+> verdict and market lines are context from other records and read that way.
+> On a wide screen the Channels tab alone widens to 2000px, Plan taking the
+> largest share of the extra room.
 
 ### 3. OPTIONS (rebuilt Long)
 
