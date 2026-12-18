@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–20 and 21.1–21.3 are SHIPPED**, the last (phase 21,
+**Status (as of 2026-12-17): phases 0–20 and 21.1–21.4 are SHIPPED**, the last (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -1071,6 +1071,17 @@ envelope carries all 21 params.
   except for a tooltip saying it is showing Swing because the Worker does not
   publish channel, so an undeployed Worker still renders. The expander's swing
   gate line stays. Filters and the 7-cell invariant are untouched.
+- **The ticker page** (task 4) renders the SAME batch-row `channel`: one hero
+  line in Express it / what's next (`tkChannelLine()` — state in words, call and
+  confidence word, z, the plan's two targets and void close or *plan only at a
+  rail*, conflict, `channel.asOf`) and the five stages in the Technicals group
+  through `chanStagesHtml()`. The block is appended on EVERY Technicals path
+  (chart loading, failed, thin), because it does not depend on the chart fetch.
+  **The ticker page has states no other surface has** (`tkChannelSource()`): the
+  batch has not landed, the batch failed, and **off-watchlist** — no batch row at
+  all. Off-watchlist is NOT the older-Worker state and never reads as one: the
+  detector runs only on batch rows. Verified on 11 fixture tickers plus KO
+  (off-watchlist) and the older-Worker batch.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1593,6 +1604,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.1 | **Channels tab** — design contract #1 amended to five tabs; `#channels` between Names and Options, in `VIEWS`, the shared-sweep routes and the focus re-read; `channelParams` captured off the batch envelope; a header of per-state counts with the batch as-of and a `?` legend holding all methodology (thresholds named from `channelParams`, initial values not scored, the turn test's known weakness, news never checked); six groups in order — Turn confirmed and At a rail as 6-column tables (call + confidence + `confidenceMissing` in order + verdict/conflict line · position bar ±`bandZ` with clamp · tilt/width/touches/ADX · the channel plan · `volChip()` + the best structure by direction) with a five-stage expander, then Breaking, Mid-channel, Not a channel and No reading as lists; the three no-data states kept apart; every full row asserted | `git log --grep "Phase 21.1"` |
 | 21.2 | **Names: Swing → Channel** — design contract #10 amended; `namesChannelCell()` renders each state (call + confidence word + z · side waiting · breaking · mid · dim first gate reason · `channelReason`), a conflict as "conflicts with <rating>", and with the key absent the unchanged `namesSwingCell()` output whose tooltip says it is showing Swing; sorts on `swingZ`; filters and the 7-cell invariant unchanged | `git log --grep "Phase 21.2"` |
 | 21.3 | **Queue: high-confidence channel turns** — a `turn_confirmed` + `high` row with no tier 1–4 is promoted to tier 4 and ranks last in it; a row already in tiers 1–4 keeps its place and gains the channel line; moderate never enters or alters the queue; one card per ticker; the card states its provenance on its face | `git log --grep "Phase 21.3"` |
+| 21.4 | **Ticker page channel** — `tkChannelLine()` in the hero (state, call + confidence word, z, targets, void close, conflict, as-of) and the five stages in Technicals through the tab's renderer; off-watchlist, batch-loading and batch-failed named as their own states | `git log --grep "Phase 21.4"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`

@@ -1059,7 +1059,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'ivrank-p21-4';
+const DD_BUILD = 'tkchannel-p21-5';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -7350,6 +7350,9 @@ function heroExpress(sym) {
     out.push(`<div class="vline"><span class="k">Catalyst</span><span class="v dim">no scheduled earnings date on any payload for this ticker</span></div>`);
   }
 
+  // the channel — the Worker's detector, the same batch-row record Names and Channels render
+  out.push(tkChannelLine(sym));
+
   // print vs tape — every answer, not only the divergent one
   out.push(printTapeVline(sym));
 
@@ -7775,13 +7778,70 @@ function accordion(id, title, summary, bodyHtml) {
   </div>`;
 }
 
+/* ── Ticker page: the channel (phase 21 task 4) ─────────────────────────────
+ * Same record as the Channels tab and Names — the batch row's `channel` — so
+ * the three surfaces cannot disagree. The ticker page adds the states a
+ * batch-only field has there and nowhere else: the batch is still loading, it
+ * failed, or this ticker has NO batch row (off-watchlist). The last is not the
+ * older-Worker state and must never read as one. */
+function tkChannelSource(sym) {
+  if (!state.stocks) {
+    return state.errors.shared
+      ? { kind: 'batch-failed', reason: `the watchlist batch failed — ${state.errors.shared.message || 'no message'}` }
+      : { kind: 'batch-loading', reason: 'the watchlist batch has not landed yet' };
+  }
+  const s = state.stocks[sym];
+  if (!s) return { kind: 'off-watchlist', reason: 'no watchlist row — the Worker runs the channel detector only on /api/watchlist/batch rows, and this ticker is not on the watchlist' };
+  return chanRead(s);
+}
+function tkChannelLine(sym) {
+  const r = tkChannelSource(sym);
+  const wrap = v => `<div class="vline"><span class="k">Channel</span><span class="v">${v}</span></div>`;
+  if (r.kind !== 'reading') {
+    const word = r.kind === 'null' ? 'no reading' : r.kind === 'field-absent' ? 'not published' : r.kind === 'off-watchlist' ? 'off-watchlist' : r.kind === 'batch-failed' ? 'unavailable' : 'loading';
+    return wrap(`<span class="dim">${esc(word)} — ${esc(r.reason)}</span>`);
+  }
+  const ch = r.ch, p = ch.plan || null;
+  const parts = [`<b>${esc(chanStateWord(ch.state))}</b>`];
+  if (ch.state === 'turn_confirmed') {
+    const conf = chanConfWord(ch.confidence);
+    parts.push(`<b class="${chanCallCls(ch.call)}">${esc(String(ch.call))}</b> ${esc(String(ch.side))} rail · ${conf ? esc(conf) : chanNp('confidence')}`);
+  } else if (ch.state === 'at_rail') {
+    parts.push(`${esc(String(ch.side))} rail`);
+  } else if (ch.state === 'breaking') {
+    parts.push(`${esc(String(ch.breaking?.side ?? ch.side))} rail · via ${esc(String(ch.breaking?.via ?? 'n/p'))}`);
+  } else if (ch.state === 'not_channel') {
+    const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
+    parts.push(`<span class="dim">${esc(rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons n/p')}${rs.length > 1 ? ` (+${rs.length - 1} more in Technicals)` : ''}</span>`);
+  }
+  parts.push(`z ${chanZ(ch)}`);
+  if (p) {
+    parts.push(`target mid <b>${chanNum(p, 'targetMid', 'plan.targetMid')}</b> · far <b>${chanNum(p, 'targetFar', 'plan.targetFar')}</b> · void close <b>${chanNum(p, 'voidClose', 'plan.voidClose')}</b>`);
+  } else if ('plan' in ch) {
+    parts.push(`<span class="dim" title="channel.plan is null: the Worker builds a plan only at a rail">no channel levels — plan only at a rail</span>`);
+  } else {
+    parts.push(chanNp('plan'));
+  }
+  const conflict = ch.conflict === true ? `<br /><span class="amb">conflicts with verdict ${esc(String(ch.verdictRating))} — both shown</span>` : '';
+  return wrap(`${parts.join(' · ')}${conflict}<br /><span class="m10">Worker channel detector · ${chanAsOf(ch)} · <a href="#channels" style="color:var(--cyan)">all names on Channels</a></span>`);
+}
+/** The Technicals group's channel block: the five stages through the tab's own
+ *  renderer, or the stated no-data state. Independent of the chart fetch. */
+function tkChannelBlock(sym) {
+  const r = tkChannelSource(sym);
+  const head = `<div class="h3" style="margin-top:14px">Channel · Worker detector</div>`;
+  if (r.kind !== 'reading') return `${head}<div class="empty-state">${esc(r.reason)}</div>`;
+  return `${head}${chanStagesHtml(r.ch, sym)}`;
+}
+
 function groupTechnicals(sym) {
   const ind = tk.indicators;
   const s = state.stocks?.[sym];
-  if (tk.errors.chart) return { sum: '<span class="dn">chart unavailable</span>', body: moduleFail(tk.errors.chart, 'Technicals') };
-  if (!ind) return { sum: '<span class="dim">loading…</span>', body: '<div class="loading">loading bars…</div>' };
+  const chanBlock = tkChannelBlock(sym);
+  if (tk.errors.chart) return { sum: '<span class="dn">chart unavailable</span>', body: moduleFail(tk.errors.chart, 'Technicals') + chanBlock };
+  if (!ind) return { sum: '<span class="dim">loading…</span>', body: '<div class="loading">loading bars…</div>' + chanBlock };
   if (ind.thin) return { sum: `<span class="dim">only ${ind.rows.length} usable bars — indicators need 30</span>`,
-    body: `<div class="empty-state">The chart fetch returned ${ind.rows.length} usable daily bars; the indicators need at least 30. Nothing is computed from a shorter series rather than computing it on fewer bars and labelling it the same.</div>` };
+    body: `<div class="empty-state">The chart fetch returned ${ind.rows.length} usable daily bars; the indicators need at least 30. Nothing is computed from a shorter series rather than computing it on fewer bars and labelling it the same.</div>` + chanBlock };
 
   const chip = (label, val, tip) => `<span class="c" title="${esc(tip || '')}">${esc(label)} ${val == null ? '<span class="dim">n/p</span>' : `<b>${val}</b>`}</span>`;
   const cross = (isNum(s?.crossSpread)) ? (s.crossSpread > 0 ? 'golden' : 'death')
@@ -7805,7 +7865,8 @@ function groupTechnicals(sym) {
       ${chip('S/R (computed)', (isNum(ind.sr.support) || isNum(ind.sr.resist)) ? `${isNum(ind.sr.support) ? fmt(ind.sr.support) : '—'} / ${isNum(ind.sr.resist) ? fmt(ind.sr.resist) : '—'}` : null, 'local extrema over the last 60 bars, computed on this page — a different computation from the Worker\'s support/resist')}
     </div>
     <div class="lnote" style="margin-top:8px">${tk.data.chart?._meta ? esc(`${tk.data.chart._meta.source} · ${tk.data.chart._meta.note || ''}`) : 'no _meta on the chart payload'}
-      · every indicator above is computed in this page from those bars, not fetched</div>`;
+      · every indicator above is computed in this page from those bars, not fetched</div>
+    ${chanBlock}`;
   return { sum, body };
 }
 
