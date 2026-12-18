@@ -1092,7 +1092,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chans4-p21-11';
+const DD_BUILD = 'chandrop-p21-12';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1825,7 +1825,23 @@ function chanConfWord(c) {
   return String(c);
 }
 function chanCallCls(call) { return call === 'BUY' ? 'up' : call === 'SELL' ? 'dn' : ''; }
+/** channel.droppedNoClose as shipped: an array (empty or not) on a Worker that
+ *  reports dropped bars, null when the key is ABSENT (an older Worker). Absent is
+ *  never read as empty-and-verified. The page prints the dates and the shipped
+ *  asOf and compares neither — how far behind a reading is goes uncomputed. */
+function chanDropped(ch) {
+  return ch && Array.isArray(ch.droppedNoClose) ? ch.droppedNoClose : null;
+}
+/** The one wording, plain text; null when there is nothing to say (empty or absent). */
+function chanDroppedTxt(ch) {
+  const d = chanDropped(ch);
+  if (!d || !d.length) return null;
+  return `no close in the feed for ${d.join(', ')} — reading built without ${d.length === 1 ? 'it' : 'them'}, bars through ${ch.asOf ?? 'n/p'}`;
+}
+const CHAN_DROP_TIP = 'channel.droppedNoClose, as shipped: the feed gave these dates no closing price, so the Worker dropped them and built the reading from the sessions that remain. It changes no state, call, grade or plan.';
 function chanAsOf(ch) {
+  const t = chanDroppedTxt(ch);
+  if (t) return `<span class="amb chdrop" title="${esc(CHAN_DROP_TIP)}">${esc(t)}</span>`;
   return ch && ch.asOf ? `bars through ${esc(ch.asOf)}` : chanNp('asOf');
 }
 
@@ -2050,7 +2066,10 @@ function chanStage4Html(ch, sym, s) {
     } else if (s && s.quoteType) {
       out.push(L('Earnings', `no earnings — ${esc(String(s.quoteType))}`, 'no earnings entry and no date: the Worker exempts a fund from the earnings veto'));
     } else {
-      out.push(L('Earnings', `<span class="dim">no earnings veto reported</span>`, 'no earnings entry in vetoes[] and no earnings date or quoteType on this row'));
+      /* quoteType ABSENT (an older Worker) and quoteType NULL (the price module
+       * returned none) are different facts and read differently. */
+      const why = !s ? 'no batch row' : !('quoteType' in s) ? 'this Worker does not publish quoteType' : 'instrument type not returned';
+      out.push(L('Earnings', `<span class="dim">no earnings veto reported · ${why}</span>`, `no earnings entry in vetoes[] and no earnings date on this row; quoteType ${!s ? 'n/a' : !('quoteType' in s) ? 'absent from the row' : 'null'}`));
     }
   }
   /* b · News — the Worker's permanent NOT CHECKED, word for word. */
@@ -2212,6 +2231,8 @@ function renderChannels() {
   const gsum = CHAN_GROUP_ORDER.reduce((a, g) => a + G[g.key].length, 0);
   cnt.innerHTML = `· ${CHAN_GROUP_ORDER.map(g => `${G[g.key].length} ${WORDS[g.key]}`).join(' · ')}
     <span class="m10">· ${reads.length} rows, groups sum to ${gsum}${gsum === reads.length ? '' : ' <b class="dn">— MISMATCH</b>'}</span>
+    ${(() => { const k = reads.filter(x => x.r.kind === 'reading' && (chanDropped(x.r.ch) || []).length).length;
+      return k ? `<span class="m10 amb" title="${esc(CHAN_DROP_TIP)}">· ${k} reading${k === 1 ? '' : 's'} built without a no-close bar</span>` : ''; })()}
     <span class="m10">· batch fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}</span>`;
 
   const NC = CHAN_HEAD.length;
@@ -2330,6 +2351,11 @@ function chanLegendHtml() {
       forward returns for it, so these rows carry no call, no confidence word, no plan and no Today card, and their dot stays neutral.
       They leave <i>Not a channel</i>, so no name is counted twice. On the ticker chart only the regression line and the
       ±${P('railZ')}σ lines are drawn for them, dashed and neutral.</p>
+    <p><b>No close in the feed.</b> A note reading <i>no close in the feed for &lt;dates&gt; — reading built without it</i> means
+    the Worker's daily feed gave those dates no closing price, so the Worker dropped them and built the reading from the sessions that
+    remain; <i>bars through</i> is the last session it used. The Worker drops a bar only when the feed gave it no closing price; the note
+    changes no state, colour, group or card, and it needs a Worker that reports dropped bars (<code>droppedNoClose</code>) — on an older
+    one nothing is shown, which is not the same as nothing dropped.</p>
     <p><b>Stage 4 lines.</b> <i>Earnings</i> is the Worker's earnings veto, or, when none fired, the row's shipped date restated
       — it is the only stage-4 line that can affect the grade. <i>News</i> is never checked; <i>From today's verdict</i> is the
       analysis record's drivers and summary and <i>Market</i> is the macro chip — both are context from other records, not the
@@ -2369,7 +2395,7 @@ function namesChannelCell(s) {
   }
   const ch = r.ch;
   const z = chanZ(ch);
-  const tip = `Worker channel detector · state ${ch.state} · z ${ch.z} (= swingZ) · ${ch.asOf ? 'bars through ' + ch.asOf : 'asOf n/p'}`
+  const tip = `Worker channel detector · state ${ch.state} · z ${ch.z} (= swingZ) · ${chanDroppedTxt(ch) || (ch.asOf ? 'bars through ' + ch.asOf : 'asOf n/p')}`
     + ` · rail ±${chanPTxt('railZ')}σ · decided by the Worker, never here`;
   const conflict = ch.conflict === true ? `<div class="amb">conflicts with ${esc(String(ch.verdictRating))}</div>` : '';
   let inner;
@@ -8691,6 +8717,7 @@ function tkChannelOverlay(sym) {
       : `channel overlay — the Worker's regression line, ±${railZ}σ rails and ±${bandZ}σ band edges drawn from channel.mid / slopePerBar / sigma`)
     + ` over ${win[0].iso} → ${edge.iso} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
     + (endNote ? ` · ${endNote}` : '')
+    + (chanDroppedTxt(ch) ? ` · ${chanDroppedTxt(ch)}` : '')
     + (check.delta ? ` · rebuilt rails at swingEvalX ${fmt(atEval.lower, 2)} / ${fmt(atEval.upper, 2)} vs shipped ${fmt(shipped.lower, 2)} / ${fmt(shipped.upper, 2)} (the Worker rounds after adding; a cent of difference is that)` : ' · rails.* not on this payload');
   return { ok: true, ext, lines: LINES, check, note };
 }

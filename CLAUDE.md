@@ -1209,6 +1209,30 @@ envelope carries all 21 params.
   Nothing in stage 4 changes state, call, confidence, the queue or any count.
   Verified: Names chips (40 rows) and the Options macro line byte-identical to
   `20c0a87`; cold Channels and one expand make the same requests before and after.
+- **`channel.droppedNoClose` — A NOTE, NEVER A GATE** (trading_dash `0b83033`, deployed:
+  39 of 39 live non-null channels carried it on 2026-12-18 08:02 PT, all `[]`). The Worker
+  drops a daily entry only when the feed gave it no closing price (the 2026-12-17 blackout,
+  trading_dash `60c0dc4`) and lists the dropped dates from its last 36 sessions, oldest
+  first. **Three states, kept apart by `chanDropped()`**: an array with dates → the note;
+  `[]` → nothing; the key ABSENT on a non-null channel → nothing as well, but that is an
+  older Worker, not "nothing dropped", and the `?` legend says the note needs a Worker that
+  reports dropped bars. The note has ONE wording, from `chanDroppedTxt()`: *"no close in
+  the feed for <dates> — reading built without <it|them>, bars through <asOf>"* — the
+  shipped dates and the shipped `asOf` printed side by side, **never compared**; how far
+  behind a reading is goes uncomputed. It replaces the plain *bars through* wherever
+  `chanAsOf()` renders it (Channels full rows, the Breaking and Extended lines, stage 5,
+  the ticker hero), and is appended to the Names cell tooltip and the chart overlay note.
+  The Mid-channel and Not-a-channel lists print no as-of, so they print no note. The
+  header adds *"N readings built without a no-close bar"* when N > 0. It changes no
+  state, colour, group, count or queue card (checked: counts, group keys and
+  `buildQueue().selected` identical with every array deleted, 36 rows).
+- **`quoteType` on the batch row** (trading_dash `1c61322`, deployed: 40 of 40 live rows,
+  all `EQUITY`, 2026-12-18). Read in ONE place, stage 4's Earnings line, and only when the
+  row has no earnings veto entry and no date: a value → *"no earnings — <quoteType>"*
+  (the fund exemption); `null` → *"no earnings veto reported · instrument type not
+  returned"*; the key ABSENT → *"… · this Worker does not publish quoteType"*. Nothing
+  else on the page reads the row's `quoteType` (the Fundamentals group reads
+  `price.quoteType` off `/api/quote`, a different payload).
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1544,7 +1568,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1069–9950 of 9953 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1069–9977 of 9980 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1738,6 +1762,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.8 | **Extended in a trend** — `not_channel` + a shipped `swingSignal` as its own unscored Channels group (no call, grade, plan or card), out of Not a channel, with the groups-sum line; z back on every Names not_channel cell; the same wording on the ticker hero; a dashed regression line and ±railZ on the chart | `git log --grep "Phase 21.8"` |
 | 21.9 | **Channels uses a wide screen** — `.wrap.chwide` on the Channels view only (cap 2000px); column widths moved to CSS; from 1440px a fixed layout with Ticker / Position / Express fixed and Plan > Channel call > The channel sharing the rest | `git log --grep "Phase 21.9"` |
 | 21.10 | **Stage 4 shows what was checked and what is known** — Earnings (the only channel veto: the Worker's entry, or its decision restated from the row's date, session tag and quoteType), News NOT CHECKED, From today's verdict (drivers, summary, as-of — context), Market (the Options macro chip — context); two shared helpers extracted with unchanged output | `git log --grep "Phase 21.10"` |
+| 21.11 | **Two new Worker fields rendered** — `channel.droppedNoClose` as one note beside the as-of on every channel surface plus a header count, absent kept apart from empty; the row's `quoteType` split in stage 4 into a value, *instrument type not returned* (null) and *does not publish* (absent) | `git log --grep "Phase 21.11"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -1910,10 +1935,10 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 13. **The post-regenerate read-back accepts the first 200**, and `analysis:` and `plan:` are separate eventually-consistent keys, so it can briefly return an older copy of either.
 14. **A scale-suspect confidence still feeds `recRank`**, so a 6 meant as 6/10 sorts as very low conviction, and the Top plays strip still shows its ordinal word.
 15. **No live `turn_confirmed` + `high` row had rendered when phase 21 shipped** (2026-12-17): the live batch held one turn, AAPL `moderate`. High, the conflict, breaking-by-volume, an extended plan and the older-Worker state are fixture-verified only.
-16. **trading_dash's CLAUDE.md says the stretch block is null with no recent rail close; its code ships an object of nulls.** This page tests both. The doc fix is a trading_dash task.
+16. **~~trading_dash's CLAUDE.md said the stretch block is null~~ — CLOSED 2026-12-18** (trading_dash `81bd8fc`): its doc now says the block is an object whose fields are all null, which is what its code ships. This page still tests both shapes.
 17. **The overlay's window is located by DATE, not cross-checked bar-for-bar against the Worker's window.** It takes the `regBars` chart bars ending at `channel.asOf`; the ticker page's chart is a separate 6-month fetch from the Worker's 3-month one. Matching rails at swingEvalX (deltas ≤ 0.01 on AAPL / AMD / HD) say the anchor is right; they cannot show that the first bar of the drawn window is the Worker's first bar, because the line is drawn from shipped numbers, not refitted. The `swingEvalX = regBars` branch (a pre-close load) was exercised only by mutating the row in memory on 2026-12-17 after the close — with a next-session bar (31 points, edge x = 30) and without one (30 points, the note shown) — never on a live pre-close payload.
 18. **The phase-21 follow-up's phone layout was measured in a headless 390px emulation only**, not on a phone; the 819px layout viewport there comes from the page header, which predates this work and is not fixed. **The Extended overlay was checked live only after the close** (swingEvalX 29, CRCL and NVDA); its `swingEvalX = regBars` path is the Task 5 code and shares gap 17. **A breaking row with a null `volumeRatio`** (the `volumeReason` form of the stage-4 lead) is fixture-only (PANW); the one live break, ARM, carried a ratio.
-19. **No live stage 4 has rendered.** From about 16:50 PT on 2026-12-17 every one of the 39 live rows came back `channel: null` with the Worker's reason "no close for 2026-12-17, inside the 36-bar window", so the Channels tab read 39 No reading and no expander existed; stage 4 is fixture-verified (11 cases plus macro not loaded) on the real page. The `quoteType` fund branch cannot occur live until the batch row carries `quoteType`. The wide layout (21.9) was measured in headless Chrome only.
+19. **No live stage 4 has rendered.** From about 16:50 PT on 2026-12-17 every one of the 39 live rows came back `channel: null` with the Worker's reason "no close for 2026-12-17, inside the 36-bar window", so the Channels tab read 39 No reading and no expander existed; stage 4 is fixture-verified (11 cases plus macro not loaded) on the real page. The batch row now carries `quoteType` (21.11), but every live row read `EQUITY` on 2026-12-18, so the fund branch has still rendered only on the fixture. The wide layout (21.9) was measured in headless Chrome only.
 
 ## Specified, never built
 
