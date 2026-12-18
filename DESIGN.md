@@ -304,6 +304,15 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > shipped numbers — anchored where the Worker read them, with the rebuilt rails
 > printed beside the shipped ones. An off-watchlist ticker says it has no batch
 > row, which is not the same as a Worker that does not publish channel.
+>
+> **Follow-up.** The position dot takes the Worker's state and call as its colour
+> (green BUY turn, red SELL turn, amber at a rail, a hollow red ring breaking,
+> cyan otherwise), with the state in words beside it. Breaking and Mid-channel
+> lines open into the same five stages. A name the Worker refused as a channel
+> but whose swing signal fired sits in its own **Extended in a trend** group:
+> stretched from its line in a trend, shown so it is not hidden behind the
+> refusal, and deliberately unscored — no call, no grade, no plan, no Today card,
+> a dashed regression line on its chart.
 
 ### 3. OPTIONS (rebuilt Long)
 

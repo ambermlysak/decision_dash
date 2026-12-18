@@ -1133,6 +1133,29 @@ envelope carries all 21 params.
   hero line. The Worker sets `plan: null` on every state but at_rail and
   turn_confirmed (worker.js `let plan = null; if (atRail) …`), so it is a
   design fact, not an n/p.
+- **EXTENDED IN A TREND** (follow-up). Membership is two shipped fields:
+  `channel.state === 'not_channel'` AND `swingSignal != null` (`chanExtended()`).
+  The Worker decides `swingSignal` at ±`swingThreshold` on the same z; **the page
+  compares no z to any number**. Side comes from `swingSignal` (`SELL` → above the
+  line, `BUY` → below; `chanExtSide()`). These rows **leave Not a channel**, so no
+  name counts twice, and the header prints *"N rows, groups sum to N"* (a
+  mismatch would print MISMATCH in red). The group sits after Breaking and before
+  Mid-channel, with the caption *"stretched from its regression line, but not in
+  a channel — not a channel trade, no plan, no grade"* on its face; the longer
+  reason (fading a trend is a different setup and is not scored) is in the `?`
+  legend. **They are UNSCORED: no call, no confidence word, no plan, no Today
+  card** (`queueChannelHigh()` reads `turn_confirmed` only, so nothing changed
+  there), and the dot stays neutral cyan. Each line expands into the five stages.
+  **Names:** every not_channel cell shows z again beside the first gate reason;
+  an extended one reads *"extended · not a channel"* with its σ. Sorting is still
+  `swingZ`. **Ticker hero:** the same wording, the side and the caption.
+  **Chart:** for an extended row only, `tkChannelOverlay()` draws the line and
+  ±railZ, dashed, in `--ink-2` / `--ink-3`, with no band edges and no plan level,
+  and the note reads *"regression line only — not a channel: <first gate
+  reason>"*; every other not_channel row still draws nothing. Live 2026-12-17
+  after the close (swingEvalX 29): CRCL rebuilt 33.55 / 44.29 vs shipped
+  33.56 / 44.29 (lower −0.01, the Worker rounding after adding), NVDA
+  108.12 / 135.72 vs 108.12 / 135.72 (0).
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1468,7 +1491,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1036–9740 of 9743 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1050–9846 of 9849 as of phase 21; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1659,6 +1682,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.5 | **Channel overlay on tk-chart** — the Worker's regression line, ±railZ rails and ±bandZ band edges drawn from `mid` / `slopePerBar` / `sigma` anchored at the row's `swingEvalX`, to the next session's bar when the chart holds one; a stated note under the chart naming why nothing is drawn, and the rebuilt-vs-shipped rail delta | `git log --grep "Phase 21.5"` |
 | 21.6 | **Position dot colour follows the shipped state** — `chanDotCls()`: BUY turn green, SELL turn red, at a rail amber, breaking a hollow red ring, else cyan; clamping shown by an end cap, not a colour; state in the tooltip; key in the legend | `git log --grep "Phase 21.6"` |
 | 21.7 | **Breaking and Mid-channel lines expand** — the five stages through `chanToggle()` / `chanStagesHtml()`, stage 4 led by the breaking block on a break, one null-plan wording (`CHAN_NO_PLAN`) on the tab and the ticker page, stage rows that wrap by container width at phone size | `git log --grep "Phase 21.7"` |
+| 21.8 | **Extended in a trend** — `not_channel` + a shipped `swingSignal` as its own unscored Channels group (no call, grade, plan or card), out of Not a channel, with the groups-sum line; z back on every Names not_channel cell; the same wording on the ticker hero; a dashed regression line and ±railZ on the chart | `git log --grep "Phase 21.8"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -1833,6 +1857,7 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 15. **No live `turn_confirmed` + `high` row had rendered when phase 21 shipped** (2026-12-17): the live batch held one turn, AAPL `moderate`. High, the conflict, breaking-by-volume, an extended plan and the older-Worker state are fixture-verified only.
 16. **trading_dash's CLAUDE.md says the stretch block is null with no recent rail close; its code ships an object of nulls.** This page tests both. The doc fix is a trading_dash task.
 17. **The overlay's window is located by DATE, not cross-checked bar-for-bar against the Worker's window.** It takes the `regBars` chart bars ending at `channel.asOf`; the ticker page's chart is a separate 6-month fetch from the Worker's 3-month one. Matching rails at swingEvalX (deltas ≤ 0.01 on AAPL / AMD / HD) say the anchor is right; they cannot show that the first bar of the drawn window is the Worker's first bar, because the line is drawn from shipped numbers, not refitted. The `swingEvalX = regBars` branch (a pre-close load) was exercised only by mutating the row in memory on 2026-12-17 after the close — with a next-session bar (31 points, edge x = 30) and without one (30 points, the note shown) — never on a live pre-close payload.
+18. **The phase-21 follow-up's phone layout was measured in a headless 390px emulation only**, not on a phone; the 819px layout viewport there comes from the page header, which predates this work and is not fixed. **The Extended overlay was checked live only after the close** (swingEvalX 29, CRCL and NVDA); its `swingEvalX = regBars` path is the Task 5 code and shares gap 17. **A breaking row with a null `volumeRatio`** (the `volumeReason` form of the stage-4 lead) is fixture-only (PANW); the one live break, ARM, carried a ratio.
 
 ## Specified, never built
 

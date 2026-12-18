@@ -217,6 +217,7 @@ ul.chlist.cols li { min-width: 120px; }
 td.chcell a, .chstages a, ul.chlist a:not(.tick), .chq a { color: var(--cyan); }
 ul.chlist .tick { margin-right: 6px; }
 ul.chlist li.chx { cursor: pointer; }
+.chcap { margin: -2px 0 6px; color: var(--ink-3); }
 ul.chlist li.chx .car { color: var(--ink-2); font-size: 10px; }
 ul.chlist li.chlexp { flex-basis: 100%; width: 100%; min-width: 0; background: var(--bg-1); padding: 2px 10px 8px; margin: 2px 0 8px; line-height: 1.5; }
 tr.chexp > td { background: var(--bg-1); }
@@ -1072,7 +1073,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanexpand-p21-8';
+const DD_BUILD = 'chanext-p21-9';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1872,6 +1873,25 @@ function chanPosBar(ch) {
     clamped === 'lo' ? '<span class="m10">◀ clamped</span> ' : ''}${zt}${clamped === 'hi' ? ' <span class="m10">clamped ▶</span>' : ''}`;
 }
 
+/** EXTENDED IN A TREND — membership read off two SHIPPED fields only: the
+ *  Worker's channel state is not_channel AND its swingSignal is non-null (the
+ *  Worker decided that at ±swingThreshold). The page compares no z to anything.
+ *  These rows are unscored: no call, no confidence word, no plan, no Today card. */
+function chanExtended(s, r) {
+  return Boolean(s && r && r.kind === 'reading' && r.ch.state === 'not_channel' && s.swingSignal != null);
+}
+/** Which side of the line, from swingSignal: the Worker's BUY is a z at or below
+ *  −swingThreshold, its SELL one at or above +swingThreshold. */
+function chanExtSide(s) {
+  return s.swingSignal === 'SELL' ? 'above the line' : s.swingSignal === 'BUY' ? 'below the line'
+    : `side not known for swingSignal ${String(s.swingSignal)}`;
+}
+const CHAN_EXT_CAPTION = 'stretched from its regression line, but not in a channel — not a channel trade, no plan, no grade';
+function chanFirstReason(ch) {
+  const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : null;
+  return rs ? (rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons is empty') : 'gate.reasons n/p';
+}
+
 /** The channel column: tilt · width · touches · ADX. */
 function chanShapeHtml(ch) {
   const t = ch.touches || null;
@@ -2041,6 +2061,7 @@ const CHAN_GROUP_ORDER = [
   { key: 'turn_confirmed', label: 'Turn confirmed',       full: true },
   { key: 'at_rail',        label: 'At a rail, waiting',   full: true },
   { key: 'breaking',       label: 'Breaking' },
+  { key: 'extended',       label: 'Extended in a trend', caption: CHAN_EXT_CAPTION },
   { key: 'mid',            label: 'Mid-channel' },
   { key: 'not_channel',    label: 'Not a channel' },
   { key: 'none',           label: 'No reading' },
@@ -2049,8 +2070,9 @@ const CHAN_GROUP_ORDER = [
 /** Group a row by the SHIPPED state. Everything that is not a known state —
  *  null, field-absent on a mixed batch, a state this page does not know — goes
  *  to No reading WITH its own reason. */
-function chanGroupKey(r) {
+function chanGroupKey(r, s) {
   if (r.kind !== 'reading') return 'none';
+  if (chanExtended(s, r)) return 'extended';     // leaves Not a channel, so no name counts twice
   return CHAN_STATE_WORDS[r.ch.state] ? r.ch.state : 'none';
 }
 function chanNoReadingReason(r) {
@@ -2068,8 +2090,8 @@ function chanToggle(ev, sym) {
 
 /** Per-state counts read off the rows, for the header and for verification. */
 function chanCounts() {
-  const c = { turn_confirmed: 0, at_rail: 0, breaking: 0, mid: 0, not_channel: 0, none: 0 };
-  for (const t of Object.keys(state.stocks || {})) c[chanGroupKey(chanRead(state.stocks[t]))]++;
+  const c = { turn_confirmed: 0, at_rail: 0, breaking: 0, extended: 0, mid: 0, not_channel: 0, none: 0 };
+  for (const t of Object.keys(state.stocks || {})) c[chanGroupKey(chanRead(state.stocks[t]), state.stocks[t])]++;
   return c;
 }
 
@@ -2100,10 +2122,12 @@ function renderChannels() {
 
   const G = {};
   for (const g of CHAN_GROUP_ORDER) G[g.key] = [];
-  for (const x of reads) G[chanGroupKey(x.r)].push(x);
+  for (const x of reads) G[chanGroupKey(x.r, x.s)].push(x);
 
-  const WORDS = { turn_confirmed: 'turn confirmed', at_rail: 'at a rail', breaking: 'breaking', mid: 'mid-channel', not_channel: 'not a channel', none: 'no reading' };
+  const WORDS = { turn_confirmed: 'turn confirmed', at_rail: 'at a rail', breaking: 'breaking', extended: 'extended in a trend', mid: 'mid-channel', not_channel: 'not a channel', none: 'no reading' };
+  const gsum = CHAN_GROUP_ORDER.reduce((a, g) => a + G[g.key].length, 0);
   cnt.innerHTML = `· ${CHAN_GROUP_ORDER.map(g => `${G[g.key].length} ${WORDS[g.key]}`).join(' · ')}
+    <span class="m10">· ${reads.length} rows, groups sum to ${gsum}${gsum === reads.length ? '' : ' <b class="dn">— MISMATCH</b>'}</span>
     <span class="m10">· batch fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}</span>`;
 
   const NC = CHAN_HEAD.length;
@@ -2127,7 +2151,8 @@ function renderChannels() {
   let html = '';
   for (const g of CHAN_GROUP_ORDER) {
     const rows = G[g.key];
-    html += `<h3 class="chgrp">${esc(g.label)} <span class="n">· ${rows.length}</span></h3>`;
+    html += `<h3 class="chgrp">${esc(g.label)} <span class="n">· ${rows.length}</span></h3>`
+      + (g.caption ? `<div class="m10 chcap">${esc(g.caption)}</div>` : '');
     if (!rows.length) { html += `<div class="chempty">none on the watchlist in this batch</div>`; continue; }
     if (g.full) {
       html += `<table class="chtab"><thead><tr>${CHAN_HEAD.map(h => `<th${h.w ? ` style="width:${h.w}px"` : ''}>${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`
@@ -2153,6 +2178,13 @@ function renderChannels() {
       items = rows.map(x => xItem(x, `${tick(x.sym)} ${chanBreakingHtml(x.r.ch.breaking || null)} · z ${chanZ(x.r.ch)} <span class="m10">${chanAsOf(x.r.ch)}</span>`));
     } else if (g.key === 'mid') {
       items = rows.map(x => xItem(x, `${tick(x.sym)} ${chanZ(x.r.ch)}`));
+    } else if (g.key === 'extended') {
+      items = rows.map(x => {
+        const rs = x.r.ch.gate && Array.isArray(x.r.ch.gate.reasons) ? x.r.ch.gate.reasons : null;
+        return xItem(x, `${tick(x.sym)} z ${chanZ(x.r.ch)} · ${esc(chanExtSide(x.s))}
+          · <span class="dim">${rs ? (rs.length ? rs.map(r => esc(r.detail || r.kind)).join(' · ') : 'gate.reasons is empty') : chanNp('gate.reasons')}</span>
+          <span class="m10">${chanAsOf(x.r.ch)}</span>`);
+      });
     } else if (g.key === 'not_channel') {
       items = rows.map(x => {
         const rs = x.r.ch.gate && Array.isArray(x.r.ch.gate.reasons) ? x.r.ch.gate.reasons : null;
@@ -2207,6 +2239,13 @@ function chanLegendHtml() {
       <span class="dn">○ hollow red</span> breaking · <span style="color:var(--cyan)">● cyan</span> everything else. The state is
       always written beside it too. A z past the bar's end holds the dot at the end, adds a light end-cap mark there and the word
       <i>clamped</i>; the shipped z is printed beside it either way.</p>
+    <p><b>Extended in a trend</b> holds a name the Worker refused as a channel (stage 1 failed) whose <code>swingSignal</code> is
+      still set — the Worker's own ±${state.swingThreshold != null ? `<code>${esc(String(state.swingThreshold))}</code>` : '<code>swingThreshold</code> (n/p)'}σ
+      test on the same z. It is shown so a name stretched far from its line in a strong trend is not hidden behind a refusal. It is
+      <b>not a channel trade</b>: fading a trend is a different setup from fading a range, and nothing here has been scored against
+      forward returns for it, so these rows carry no call, no confidence word, no plan and no Today card, and their dot stays neutral.
+      They leave <i>Not a channel</i>, so no name is counted twice. On the ticker chart only the regression line and the
+      ±${P('railZ')}σ lines are drawn for them, dashed and neutral.</p>
     <p><b>Breaking</b> is two completed closes beyond the void level, or one on ${P('breakVolMult')}× the average volume of the
       ${P('bandBars')} bars before it. A reading needs ${P('minBars')} completed bars.</p>
     <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed
@@ -2257,7 +2296,11 @@ function namesChannelCell(s) {
     inner = `mid ${z}`;
   } else if (ch.state === 'not_channel') {
     const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
-    return `<td class="chnm" title="${esc(tip + ' · gate.reasons: ' + (rs.map(x => x.detail || x.kind).join(' · ') || 'none published'))}"><span class="dim">not a channel: ${esc(rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons n/p')}</span></td>`;
+    const ttl = tip + ' · gate.reasons: ' + (rs.map(x => x.detail || x.kind).join(' · ') || 'none published');
+    if (chanExtended(s, r)) {
+      return `<td class="chnm" title="${esc(ttl + ' · swingSignal ' + s.swingSignal + ' (the Worker\'s ±swingThreshold test): extended in a trend, ' + chanExtSide(s) + ' — unscored, no call')}">extended · not a channel ${z}<div class="dim">${esc(chanFirstReason(ch))}</div></td>`;
+    }
+    return `<td class="chnm" title="${esc(ttl)}"><span class="dim">not a channel: ${esc(chanFirstReason(ch))}</span> ${z}</td>`;
   } else {
     inner = `${esc(chanStateWord(ch.state))} ${z}`;
   }
@@ -7852,7 +7895,9 @@ function tkChannelLine(sym) {
     return wrap(`<span class="dim">${esc(word)} — ${esc(r.reason)}</span>`);
   }
   const ch = r.ch, p = ch.plan || null;
-  const parts = [`<b>${esc(chanStateWord(ch.state))}</b>`];
+  const ext = chanExtended(state.stocks[sym], r);
+  const parts = [`<b>${ext ? 'extended · not a channel' : esc(chanStateWord(ch.state))}</b>`];
+  if (ext) parts.push(`${esc(chanExtSide(state.stocks[sym]))} <span class="m10">— ${esc(CHAN_EXT_CAPTION)}</span>`);
   if (ch.state === 'turn_confirmed') {
     const conf = chanConfWord(ch.confidence);
     parts.push(`<b class="${chanCallCls(ch.call)}">${esc(String(ch.call))}</b> ${esc(String(ch.side))} rail · ${conf ? esc(conf) : chanNp('confidence')}`);
@@ -7905,7 +7950,9 @@ function groupTechnicals(sym) {
 
   tk.chanOverlay = tkChannelOverlay(sym);
   const body = `<div id="tk-chart"></div>
-    <div class="lnote" id="tk-chan-note" style="margin-top:6px">${esc(tk.chanOverlay.note)}${tk.chanOverlay.ok
+    <div class="lnote" id="tk-chan-note" style="margin-top:6px">${esc(tk.chanOverlay.note)}${tk.chanOverlay.ok && tk.chanOverlay.ext
+      ? ' · <span style="color:var(--ink-2)">╍ regression line</span> · <span class="dim">╍ ±rail lines</span> · <span style="color:var(--cyan)">— Bollinger mid (computed here)</span>'
+      : tk.chanOverlay.ok
       ? ' · <span style="color:var(--violet)">━ regression line</span> · <span class="amb">┅ rails</span> · <span class="dim">┈ band edges</span> · <span style="color:var(--cyan)">— Bollinger mid (computed here)</span>' : ''}</div>
     <div class="indgrid">
       ${chip('RSI(14)', isNum(ind.rsi) ? ind.rsi.toFixed(1) : null, 'Wilder RSI over the daily closes in this fetch')}
@@ -8491,7 +8538,10 @@ function tkChannelOverlay(sym) {
   const r = tkChannelSource(sym);
   if (r.kind !== 'reading') return no(r.reason);
   const ch = r.ch, s = state.stocks[sym];
-  if (ch.state === 'not_channel') {
+  /* Extended in a trend: the regression line and ±railZ only, dashed and
+   * neutral — no band edges and no plan level, because there is no channel. */
+  const ext = chanExtended(s, r);
+  if (ch.state === 'not_channel' && !ext) {
     const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons.map(x => x.detail || x.kind).join(' · ') : 'gate.reasons n/p';
     return no(`the Worker's gate says this is not a channel (${rs}), so there is no range to draw`);
   }
@@ -8525,7 +8575,7 @@ function tkChannelOverlay(sym) {
     { key: 'mid', k: 0, label: 'regression line' },
     { key: 'railUp', k: railZ, label: `+${railZ}σ rail` }, { key: 'railLo', k: -railZ, label: `−${railZ}σ rail` },
     { key: 'bandUp', k: bandZ, label: `+${bandZ}σ band edge` }, { key: 'bandLo', k: -bandZ, label: `−${bandZ}σ band edge` },
-  ].map(L => ({ ...L, data: pts.map(p => ({ time: p.t, value: r4(val(p.x, L.k)) })) }));
+  ].filter(L => !ext || !L.key.startsWith('band')).map(L => ({ ...L, data: pts.map(p => ({ time: p.t, value: r4(val(p.x, L.k)) })) }));
   const edge = pts[pts.length - 1];
   const atEval = { upper: r4(val(s.swingEvalX, railZ)), lower: r4(val(s.swingEvalX, -railZ)) };
   const shipped = ch.rails ? { upper: ch.rails.upper, lower: ch.rails.lower } : null;
@@ -8535,11 +8585,13 @@ function tkChannelOverlay(sym) {
     delta: shipped && isNum(shipped.upper) && isNum(shipped.lower)
       ? { upper: r4(atEval.upper - shipped.upper), lower: r4(atEval.lower - shipped.lower) } : null,
   };
-  const note = `channel overlay — the Worker's regression line, ±${railZ}σ rails and ±${bandZ}σ band edges drawn from channel.mid / slopePerBar / sigma`
+  const note = (ext
+      ? `regression line only — not a channel: ${chanFirstReason(ch)} · the Worker's line and ±${railZ}σ drawn dashed from channel.mid / slopePerBar / sigma, no band edges and no plan level`
+      : `channel overlay — the Worker's regression line, ±${railZ}σ rails and ±${bandZ}σ band edges drawn from channel.mid / slopePerBar / sigma`)
     + ` over ${win[0].iso} → ${edge.iso} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
     + (endNote ? ` · ${endNote}` : '')
     + (check.delta ? ` · rebuilt rails at swingEvalX ${fmt(atEval.lower, 2)} / ${fmt(atEval.upper, 2)} vs shipped ${fmt(shipped.lower, 2)} / ${fmt(shipped.upper, 2)} (the Worker rounds after adding; a cent of difference is that)` : ' · rails.* not on this payload');
-  return { ok: true, lines: LINES, check, note };
+  return { ok: true, ext, lines: LINES, check, note };
 }
 
 function drawTkChart() {
@@ -8574,6 +8626,10 @@ function drawTkChart() {
     const style = { mid: { color: tok('--violet', 'violet'), lineWidth: 2, lineStyle: 0 },
       rail: { color: tok('--amber', 'orange'), lineWidth: 1, lineStyle: 2 },
       band: { color: tok('--ink-3', 'gray'), lineWidth: 1, lineStyle: 1 } };
+    if (ov.ext) {   // extended in a trend: dashed and neutral throughout
+      style.mid = { color: tok('--ink-2', 'gray'), lineWidth: 2, lineStyle: 2 };
+      style.rail = { color: tok('--ink-3', 'gray'), lineWidth: 1, lineStyle: 2 };
+    }
     for (const L of ov.lines) {
       const st = L.key === 'mid' ? style.mid : L.key.startsWith('rail') ? style.rail : style.band;
       const ls = c.addLineSeries({ ...st, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: '' });
