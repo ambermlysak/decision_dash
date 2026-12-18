@@ -204,7 +204,13 @@ table.chtab td.chcell { font-family: var(--mono); font-size: 11px; color: var(--
 .chbar { position: relative; display: inline-block; width: 110px; height: 8px; background: var(--bg-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
 .chbar .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--ink-3); }
 .chbar .dot { position: absolute; top: -1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--cyan); }
-.chbar .dot.clamp { background: var(--amber); }
+.chbar .dot.bull { background: var(--bull); }
+.chbar .dot.bear { background: var(--bear); }
+.chbar .dot.amb { background: var(--amber); }
+.chbar .dot.brk { background: transparent; border: 2px solid var(--bear); box-sizing: border-box; }
+.chbar .cap { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink-0); }
+.chbar .cap.lo { left: -3px; }
+.chbar .cap.hi { right: -3px; }
 ul.chlist { list-style: none; font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.8; }
 ul.chlist.cols { display: flex; flex-wrap: wrap; gap: 0 22px; }
 ul.chlist.cols li { min-width: 120px; }
@@ -1059,7 +1065,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanoverlay-p21-6';
+const DD_BUILD = 'chandot-p21-7';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1832,6 +1838,18 @@ function chanCallHtml(ch) {
 
 /** Position bar −bandZ … +bandZ, midline tick, dot at z clamped at the ends with
  *  the clamp shown. A bar is a rendered number: with no z or no bandZ, no bar. */
+/** The position dot's colour, keyed ONLY off the shipped state and call. The
+ *  page decides nothing here: a turn's colour is the Worker's call, at_rail is
+ *  amber, breaking is a hollow red ring, everything else is neutral cyan —
+ *  not_channel included, extended in a trend or not. Clamping is drawn by an end
+ *  cap, never by a colour. The state word always sits beside it in text. */
+function chanDotCls(ch) {
+  if (ch.state === 'turn_confirmed' && ch.call === 'BUY') return { cls: 'bull', word: 'green — turn confirmed, BUY' };
+  if (ch.state === 'turn_confirmed' && ch.call === 'SELL') return { cls: 'bear', word: 'red — turn confirmed, SELL' };
+  if (ch.state === 'at_rail') return { cls: 'amb', word: 'amber — at a rail' };
+  if (ch.state === 'breaking') return { cls: 'brk', word: 'hollow red — breaking' };
+  return { cls: '', word: 'neutral cyan' };
+}
 function chanPosBar(ch) {
   const b = chanP('bandZ');
   const zt = chanZ(ch);
@@ -1840,9 +1858,10 @@ function chanPosBar(ch) {
   const clamped = ch.z < -b ? 'lo' : ch.z > b ? 'hi' : null;
   const zc = Math.max(-b, Math.min(b, ch.z));
   const pct = ((zc + b) / (2 * b)) * 100;
-  const tip = `z ${ch.z} (shipped) on a bar from −${b}σ to +${b}σ (channelParams.bandZ)`
-    + (clamped ? ` — z is past the ${clamped === 'lo' ? 'lower' : 'upper'} end, so the dot is held at the end` : '');
-  return `<span class="chbar" title="${esc(tip)}"><i class="mid"></i><i class="dot${clamped ? ' clamp' : ''}" style="left:${pct.toFixed(1)}%"></i></span>${
+  const dc = chanDotCls(ch);
+  const tip = `state ${chanStateWord(ch.state)}${ch.call ? ' · call ' + ch.call : ''} (dot: ${dc.word}) · z ${ch.z} (shipped) on a bar from −${b}σ to +${b}σ (channelParams.bandZ)`
+    + (clamped ? ` — z is past the ${clamped === 'lo' ? 'lower' : 'upper'} end, so the dot is held at the end (the bar mark there says so)` : '');
+  return `<span class="chbar" title="${esc(tip)}"><i class="mid"></i>${clamped ? `<i class="cap ${clamped}"></i>` : ''}<i class="dot${dc.cls ? ' ' + dc.cls : ''}" style="left:${pct.toFixed(1)}%"></i></span>${
     clamped === 'lo' ? '<span class="m10">◀ clamped</span> ' : ''}${zt}${clamped === 'hi' ? ' <span class="m10">clamped ▶</span>' : ''}`;
 }
 
@@ -2157,6 +2176,12 @@ function chanLegendHtml() {
     <p><b>5 · Levels.</b> Entry zone between the rail and the band edge, targets at the midline and the far band edge, the void close
       as the invalidation. Reward:risk is information and grades nothing. A trade against the tilt cannot grade High, and its midline
       target moves by <code>targetMidDriftPerBar</code> every bar.</p>
+    <p><b>The position bar</b> spans −${P('bandZ')}σ to +${P('bandZ')}σ with the line at the centre tick. Its dot is coloured by the
+      Worker's state and call, never by a number this page compares: <span class="up">● green</span> turn confirmed, BUY ·
+      <span class="dn">● red</span> turn confirmed, SELL · <span class="amb">● amber</span> at a rail, waiting ·
+      <span class="dn">○ hollow red</span> breaking · <span style="color:var(--cyan)">● cyan</span> everything else. The state is
+      always written beside it too. A z past the bar's end holds the dot at the end, adds a light end-cap mark there and the word
+      <i>clamped</i>; the shipped z is printed beside it either way.</p>
     <p><b>Breaking</b> is two completed closes beyond the void level, or one on ${P('breakVolMult')}× the average volume of the
       ${P('bandBars')} bars before it. A reading needs ${P('minBars')} completed bars.</p>
     <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed

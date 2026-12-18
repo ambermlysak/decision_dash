@@ -1101,6 +1101,17 @@ envelope carries all 21 params.
   (upper +0.01), AMD 356.89 / 490.21 vs 356.89 / 490.21 (0), HD 330.30 / 356.40 vs
   330.30 / 356.40 (0). Line colours are read from `--violet` / `--amber` /
   `--ink-3`, not typed.
+- **THE POSITION DOT'S COLOUR IS THE SHIPPED STATE AND CALL** (follow-up,
+  `chanDotCls()`, the only place a dot colour is chosen, called by
+  `chanPosBar()`): `turn_confirmed` + `BUY` → `--bull`, + `SELL` → `--bear`,
+  `at_rail` → `--amber`, `breaking` → a hollow `--bear` ring, everything else
+  (mid, not_channel, extended or not, an unknown state) → the neutral `--cyan`.
+  **Clamping no longer changes the colour** (it turned the dot amber, which now
+  means at a rail): a pinned dot gets an end-cap mark on the bar plus the
+  `clamped` word, and the shipped z prints beside it. The state and the colour's
+  meaning are in the bar's tooltip, and the state word sits in the Channel call
+  cell, so the colour is never the only signal. The key is in the `?` legend.
+  Today the bar renders only on the Turn confirmed and At a rail tables.
 - **Every Channels full row** goes through `tableAssertRow()` against
   `CHAN_HEAD.length` (6), logging `CHAN_ROW_CELL_MISMATCH`; the last render's
   count is in `state.chanAssert`.
@@ -1625,6 +1636,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.3 | **Queue: high-confidence channel turns** — a `turn_confirmed` + `high` row with no tier 1–4 is promoted to tier 4 and ranks last in it; a row already in tiers 1–4 keeps its place and gains the channel line; moderate never enters or alters the queue; one card per ticker; the card states its provenance on its face | `git log --grep "Phase 21.3"` |
 | 21.4 | **Ticker page channel** — `tkChannelLine()` in the hero (state, call + confidence word, z, targets, void close, conflict, as-of) and the five stages in Technicals through the tab's renderer; off-watchlist, batch-loading and batch-failed named as their own states | `git log --grep "Phase 21.4"` |
 | 21.5 | **Channel overlay on tk-chart** — the Worker's regression line, ±railZ rails and ±bandZ band edges drawn from `mid` / `slopePerBar` / `sigma` anchored at the row's `swingEvalX`, to the next session's bar when the chart holds one; a stated note under the chart naming why nothing is drawn, and the rebuilt-vs-shipped rail delta | `git log --grep "Phase 21.5"` |
+| 21.6 | **Position dot colour follows the shipped state** — `chanDotCls()`: BUY turn green, SELL turn red, at a rail amber, breaking a hollow red ring, else cyan; clamping shown by an end cap, not a colour; state in the tooltip; key in the legend | `git log --grep "Phase 21.6"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
