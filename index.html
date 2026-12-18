@@ -1092,7 +1092,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chandrop-p21-12';
+const DD_BUILD = 'chanrr-p21-13';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1944,15 +1944,13 @@ function chanPlanHtml(ch, full) {
   const p = ch.plan;
   if (p == null) return `<span class="dim" title="channel.plan is null on this state, by design">${CHAN_NO_PLAN}</span>`;
   const n = (k, d = 2) => chanNum(p, k, 'plan.' + k, d);
-  const rr = (isNum(p.rrMid) || isNum(p.rrFar))
-    ? `R:R ${n('rrMid')} / ${n('rrFar')}`
-    : `R:R <span class="dim" title="${esc('rrMid / rrFar are null')}">${esc(p.rrReason || 'null — rrReason not published')}</span>`;
+  /* plan.rrMid / rrFar / rrReason still ship; this page deliberately does not
+   * render them (Amber, 2026-12-18) — not as a number, not as n/p. */
   const out = [
     `entry <b>${n('entryLow')}–${n('entryHigh')}</b>`,
     `target mid <b>${n('targetMid')}</b>`,
     `far <b>${n('targetFar')}</b>`,
     `void close <b>${n('voidClose')}</b>`,
-    rr,
   ];
   const notes = [];
   if (p.extended === true) {
@@ -1962,10 +1960,10 @@ function chanPlanHtml(ch, full) {
     notes.push(`<span class="amb">against the ${esc(String(ch.tilt))} tilt — the midline target moves ${n('targetMidDriftPerBar', 4)} per bar</span>`);
   }
   if (full) {
-    return `${out.join(' · ')}${notes.length ? '<br />' + notes.join(' · ') : ''}<br /><span class="m10">channel ${chanAsOf(ch)} · ${
+    return `${out.join(' · ')}<br /><span class="m10">the void level is a closing threshold, not a stop price</span>${notes.length ? '<br />' + notes.join(' · ') : ''}<br /><span class="m10">channel ${chanAsOf(ch)} · ${
       isNum(ch.bars) ? ch.bars + ' completed bars read' : chanNp('bars')} · levels are the Worker's, printed as shipped</span>`;
   }
-  return `${out.slice(0, 4).join(' · ')}<div class="m10">${rr}</div>${notes.map(x => `<div class="m10">${x}</div>`).join('')}`;
+  return `${out.join(' · ')}${notes.map(x => `<div class="m10">${x}</div>`).join('')}`;
 }
 
 /* ── Express: which side the best structure is on, read from the STRUCTURE ──
@@ -2320,7 +2318,7 @@ function chanLegendHtml() {
       state.channelParams ? '' : ' — <b>which this Worker did not send</b>, so they read n/p'}.</p>
     <p><b>The line.</b> An ordinary least-squares line through the last ${P('regBars')} completed daily closes; σ is the spread of
       the closes about that line. <code>z</code> is the live price's distance from the line in σ — the same number as the Swing
-      column's <code>swingZ</code>. Structure is decided on completed bars; only z, the reward:risk and "extended" use the live price.</p>
+      column's <code>swingZ</code>. Structure is decided on completed bars; only z and "extended" use the live price.</p>
     <p><b>1 · Is it a channel.</b> Refused if ADX(${P('period')}) is at or above ${P('adxMax')}; if the line drifted more than
       ${P('trendDrift')} channel widths over the window; if the channel is narrower than ${P('minWidthAtr')} ATRs; or with fewer
       than ${P('minTouches')} distinct rail touches. The tilt is flat under ${P('flatDrift')} widths of drift. A refusal is
@@ -2336,7 +2334,7 @@ function chanLegendHtml() {
       for a fund. <b>News is never checked</b> — whether a move has a company-specific cause is not something the Worker can decide,
       and every reading says so.</p>
     <p><b>5 · Levels.</b> Entry zone between the rail and the band edge, targets at the midline and the far band edge, the void close
-      as the invalidation. Reward:risk is information and grades nothing. A trade against the tilt cannot grade High, and its midline
+      as the invalidation. A trade against the tilt cannot grade High, and its midline
       target moves by <code>targetMidDriftPerBar</code> every bar.</p>
     <p><b>The position bar</b> spans −${P('bandZ')}σ to +${P('bandZ')}σ with the line at the centre tick. Its dot is coloured by the
       Worker's state and call, never by a number this page compares: <span class="up">● green</span> turn confirmed, BUY ·
@@ -2365,8 +2363,7 @@ function chanLegendHtml() {
     <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed
       under it in the order the Worker ships. A turn grades High only with none of: an earnings veto (tested or untested), fewer than ${P('highMinTouches')} touches,
       a trade against the tilt, the live price beyond the void level, or a stored rating (under 48h) that is not the call.</p>
-    <p><b>These thresholds are initial values, not scored against forward returns.</b> No hit rate or base rate ships, so none
-      renders here.</p>
+    <p>No hit rate or base rate ships, so none renders here.</p>
     <p><b>Known weakness: the turn test is mostly one fact.</b> A close back inside fires the back-inside signal by definition and
       usually drags %K across %D with it (15 of 21 such bars in the Worker's measurement), so two of three signals is close to one.
       The Worker's planned backtest scores stricter variants.</p>

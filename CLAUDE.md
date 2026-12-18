@@ -1060,10 +1060,22 @@ envelope carries all 21 params.
   page says in words when it is on the other side or absent and never invents one.
 - **One renderer for the five stages** (`chanStagesHtml()`): the tab's row
   expander and (task 4) the ticker page's Technicals group.
-- **Deliberately absent:** a base-rate column or any placeholder for one (the
-  thresholds are initial values, not scored against forward returns — the legend
-  says so), VWAP, seasonality, an open-interest line, channels on Radar, and a
-  tab-level chart. None is in the payload.
+- **Deliberately absent:** a base-rate column or any placeholder for one, VWAP,
+  seasonality, an open-interest line, channels on Radar, and a tab-level chart.
+  None is in the payload. The legend still says no hit rate or base rate ships;
+  **its sentence calling the thresholds "initial values, not scored against
+  forward returns" was removed 2026-12-18 (phase 21.12), by Amber's decision,
+  and was not replaced with any result or hit rate.**
+- **REWARD:RISK IS DELIBERATELY NOT RENDERED** (Amber's decision, 2026-12-18,
+  phase 21.12). The Worker still ships `plan.rrMid` / `plan.rrFar` /
+  `plan.rrReason`; the page ignores all three: not as a number, not as n/p,
+  not in a tooltip, the `?` legend or the queue. It used to print in the
+  Channels Plan cell and stage 5 (`chanPlanHtml()`, the only site); the hero
+  line and the queue's channel line never carried it. Entry zone, target mid,
+  far target, void close, the extended note and the against-tilt note are
+  unchanged. Stage 5 (tab and ticker page) gained one line under the levels:
+  *"the void level is a closing threshold, not a stop price"*. Do not restore
+  R:R without Amber asking for it.
 - **The Names Channel column** (`namesChannelCell()`, key `channel` in
   `NAMES_HEAD` / `NAMES_SORT`) sorts on `swingZ` — `channel.z` IS `swingZ`
   (read from `swingChannel`, not recomputed), so the key is the number the cell
@@ -1763,6 +1775,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.9 | **Channels uses a wide screen** — `.wrap.chwide` on the Channels view only (cap 2000px); column widths moved to CSS; from 1440px a fixed layout with Ticker / Position / Express fixed and Plan > Channel call > The channel sharing the rest | `git log --grep "Phase 21.9"` |
 | 21.10 | **Stage 4 shows what was checked and what is known** — Earnings (the only channel veto: the Worker's entry, or its decision restated from the row's date, session tag and quoteType), News NOT CHECKED, From today's verdict (drivers, summary, as-of — context), Market (the Options macro chip — context); two shared helpers extracted with unchanged output | `git log --grep "Phase 21.10"` |
 | 21.11 | **Two new Worker fields rendered** — `channel.droppedNoClose` as one note beside the as-of on every channel surface plus a header count, absent kept apart from empty; the row's `quoteType` split in stage 4 into a value, *instrument type not returned* (null) and *does not publish* (absent) | `git log --grep "Phase 21.11"` |
+| 21.12 | **Reward:risk removed** — `plan.rrMid` / `rrFar` / `rrReason` no longer render anywhere (Plan cell, stage 5, legend); stage 5 says the void level is a closing threshold, not a stop price; the legend's "initial values, not scored" sentence removed (Amber, 2026-12-18) | `git log --grep "Phase 21.12"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`

@@ -284,9 +284,11 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > of the same regression line as the Swing column, with one thing Swing cannot do
 > — a gate that says *this is not a channel*. The tab renders it and decides
 > nothing: every state, call, confidence word and conflict is the Worker's, and
-> the thresholds are named only in the `?` legend, which also says they are
-> initial values not scored against forward returns, that the turn test is
-> mostly one fact, and that news is never checked.
+> the thresholds are named only in the `?` legend, which also says that the
+> turn test is mostly one fact and that news is never checked. *(Its sentence
+> calling the thresholds initial values not scored against forward returns was
+> removed by Amber on 2026-12-18, and the page no longer renders reward:risk;
+> see CLAUDE.md, phase 21.12.)*
 >
 > The groups follow the question's order of urgency — turn confirmed, at a rail
 > and waiting, breaking, mid-channel, not a channel, no reading — and only the
