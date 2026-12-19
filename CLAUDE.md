@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-19): phases 0–21 are SHIPPED, phase 22 (the off-watchlist scan) in progress**, the last shipped (phase 21,
+**Status (as of 2026-12-19): phases 0–21 are SHIPPED, phase 22 (the off-watchlist scan, settings from channelParams) shipped 2026-12-19 except its live check**, the last shipped (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -1312,6 +1312,22 @@ route"}` — the Worker with it is not deployed**, so every render below is fixt
   `GET /api/watchlist`, `POST /api/watchlist/save`, `GET /api/watchlist/batch?symbols=SYM`, all
   fixtured). After a success, or whenever the symbol is in the store, the row reads *"on the
   watchlist now — this row stays until the next scan"*.
+- **THE INDICATOR SETTINGS ARE NAMED FROM `channelParams`, never typed** (phase 22.2). The Worker
+  changed them on 2026-12-18 (trading_dash `bc900d7`: slow stochastic 14/3/3, CCI 14, MACD 9/21/9)
+  and ships `stochMode` · `stochSmooth` · `stochD` · `cciPeriod` · `macdFast` · `macdSlow` ·
+  `macdSignal` · `rsiPeriod` on the envelope (probed live 2026-12-19: all present). Before this the
+  legend read **`CCI(${bandBars})`, which printed 20 against a live CCI of 14** — a wrong key, not a
+  stale one — and named no stochastic or MACD lengths. Now: the legend's stage-1 and stage-3
+  paragraphs read `rsiPeriod`, `cciPeriod`, the MACD triple and the stochastic mode and lengths
+  (`chanStochWords()`; `%K` length is `period`, which is what `channelStoch` is passed); stage 3
+  prints one compact line, *"settings: RSI 14 · stochastic slow 14/3/3 · CCI 14 · MACD 9/21/9"*
+  (`chanSettingsLine()`). A key the envelope lacks prints `channelParams.<key> n/p` (checked with
+  all eight stripped). `chanPTxt()` now passes strings through, because `stochMode` is one.
+  **The ATR length is not on the envelope** (`atrPeriod` is research-only in the Worker), so the
+  legend says so rather than assume it equals `period`. The *15 of 21* weakness figure now says it
+  was measured under the earlier fast stochastic, as the Worker's doc does. The ticker page's own
+  client-side chips (`RSI(14)`, `MACD hist` 12/26/9 over the 6-month chart) are this page's
+  computation, labelled as such, and are not the detector's settings; they were not changed.
 
 ## Queue clock facts (phase 3)
 
@@ -1839,6 +1855,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.11 | **Two new Worker fields rendered** — `channel.droppedNoClose` as one note beside the as-of on every channel surface plus a header count, absent kept apart from empty; the row's `quoteType` split in stage 4 into a value, *instrument type not returned* (null) and *does not publish* (absent) | `git log --grep "Phase 21.11"` |
 | 21.12 | **Reward:risk removed** — `plan.rrMid` / `rrFar` / `rrReason` no longer render anywhere (Plan cell, stage 5, legend); stage 5 says the void level is a closing threshold, not a stop price; the legend's "initial values, not scored" sentence removed (Amber, 2026-12-18) | `git log --grep "Phase 21.12"` |
 | 22.1 | **Off-watchlist scan on Channels** — `GET /api/channel/scan` once on the Channels view; *Off-watchlist · confirmed turns* under Turn confirmed with its date, scanned-of-universe, cap, turned / dropped / unenriched counts and the universe gates; every state named; 6-column rows through the full-row renderers with a no-verdict line, Options and earnings, the five-stage expander; + watch through `wlAdd()` / `wlMutate()`; feeds nothing else | `git log --grep "Phase 22.1"` |
+| 22.2 | **Indicator settings named from `channelParams`** — legend stages 1 and 3 and one stage-3 settings line read `rsiPeriod`, the stochastic mode and lengths, `cciPeriod` and the MACD triple; the legend's CCI had read `bandBars` (20) against a live 14; a missing key prints n/p with its name | `git log --grep "Phase 22.2"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`

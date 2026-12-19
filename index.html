@@ -1095,7 +1095,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanscan-p22-1';
+const DD_BUILD = 'chanset-p22-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1789,8 +1789,30 @@ function chanP(key) {
   return p && isNum(p[key]) ? p[key] : null;
 }
 function chanPTxt(key) {
-  const v = chanP(key);
-  return v == null ? `channelParams.${key} n/p` : String(v);
+  const p = state.channelParams;
+  const v = p ? p[key] : undefined;
+  /* A number or a string (stochMode ships 'slow' / 'fast'); anything else n/p, key named. */
+  return isNum(v) || (typeof v === 'string' && v) ? String(v) : `channelParams.${key} n/p`;
+}
+/* ── Indicator settings, named from channelParams (phase 22.2). Nothing here is
+ * typed: an envelope without a key prints `channelParams.<key> n/p`, which is what
+ * a Worker predating the 2026-12-18 settings change produces. The ATR length is
+ * NOT on the envelope (atrPeriod is research-only in the Worker), so it is said
+ * to be unpublished rather than assumed. ── */
+function chanStochWords() {
+  const m = chanPTxt('stochMode'), k = chanPTxt('period'), sm = chanPTxt('stochSmooth'), d = chanPTxt('stochD');
+  if (m === 'slow') return `slow stochastic (%K over ${k} bars smoothed over ${sm}, %D a further ${d})`;
+  if (m === 'fast') return `fast stochastic (%K over ${k} bars, %D over ${d})`;
+  return `stochastic (mode ${m}; %K over ${k} bars, smoothing ${sm}, %D ${d})`;
+}
+function chanMacdTxt() { return `${chanPTxt('macdFast')}/${chanPTxt('macdSlow')}/${chanPTxt('macdSignal')}`; }
+/** Stage 3's one compact settings line. */
+function chanSettingsLine() {
+  const m = chanPTxt('stochMode');
+  const st = m === 'slow' ? `slow ${chanPTxt('period')}/${chanPTxt('stochSmooth')}/${chanPTxt('stochD')}`
+    : m === 'fast' ? `fast ${chanPTxt('period')}/${chanPTxt('stochD')}` : `${m} ${chanPTxt('period')}/${chanPTxt('stochSmooth')}/${chanPTxt('stochD')}`;
+  const tip = 'read from channelParams on the batch envelope: rsiPeriod · stochMode, period (%K length), stochSmooth, stochD · cciPeriod · macdFast/macdSlow/macdSignal';
+  return `<div class="m10" title="${esc(tip)}">settings: RSI ${esc(chanPTxt('rsiPeriod'))} · stochastic ${esc(st)} · CCI ${esc(chanPTxt('cciPeriod'))} · MACD ${esc(chanMacdTxt())}</div>`;
 }
 
 /* An absent field renders n/p WITH THE FIELD NAMED; null renders as null (a
@@ -2125,11 +2147,11 @@ function chanStagesHtml(ch, sym, sRow) {
   let s3;
   if (st == null || st.barsAgo == null) {
     s3 = `no rail close in the last ${lb != null ? lb + 1 : '(channelParams.turnLookback n/p) + 1'} bars
-      <span class="m10">— the stretch is read on the rail bar, so there is nothing to read and no turn can be confirmed</span>`;
+      <span class="m10">— the stretch is read on the rail bar, so there is nothing to read and no turn can be confirmed</span>${chanSettingsLine()}`;
   } else {
     s3 = `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · %K ${chanNum(st, 'stochK', 'stretch.stochK', 1)} / %D ${chanNum(st, 'stochD', 'stretch.stochD', 1)}
       · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} · <b>${chanNum(st, 'count', 'stretch.count', 0)}</b> of 3 stretched
-      <span class="m10">(needs ${esc(chanPTxt('minVotes'))})</span>
+      <span class="m10">(needs ${esc(chanPTxt('minVotes'))})</span>${chanSettingsLine()}
       <div class="m10">read on the rail bar ${esc(String(st.asOf ?? 'asOf n/p'))} — ${st.barsAgo === 0 ? 'the latest completed close' : esc(String(st.barsAgo)) + ' bar' + (st.barsAgo === 1 ? '' : 's') + ' ago'}</div>`;
   }
   const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
@@ -2564,16 +2586,18 @@ function chanLegendHtml() {
       the closes about that line. <code>z</code> is the live price's distance from the line in σ — the same number as the Swing
       column's <code>swingZ</code>. Structure is decided on completed bars; only z and "extended" use the live price.</p>
     <p><b>1 · Is it a channel.</b> Refused if ADX(${P('period')}) is at or above ${P('adxMax')}; if the line drifted more than
-      ${P('trendDrift')} channel widths over the window; if the channel is narrower than ${P('minWidthAtr')} ATRs; or with fewer
+      ${P('trendDrift')} channel widths over the window; if the channel is narrower than ${P('minWidthAtr')} ATRs (the ATR length is
+      not on <code>channelParams</code>); or with fewer
       than ${P('minTouches')} distinct rail touches. The tilt is flat under ${P('flatDrift')} widths of drift. A refusal is
       <b>Not a channel</b>, with its reasons.</p>
     <p><b>2 · Where is price.</b> The rail is ±${P('railZ')}σ, the far edge of the entry zone ±${P('bandZ')}σ (the position bar
       spans this), and a completed close past ±${P('voidZ')}σ voids the range. A name is on a rail's side when the live price is at the
       rail, or is past ±${P('turnZoneZ')}σ toward it with a rail close among the latest completed close and the ${P('turnLookback')}
       before it. In that zone without a confirmed turn it reads Mid-channel, with its side still set.</p>
-    <p><b>3 · Stretched and turned.</b> On the rail-close bar, RSI(${P('period')}) ≤ ${P('rsiLow')}, Stochastic %K ≤ ${P('stochLow')}
-      and CCI(${P('bandBars')}) ≤ −${P('cciAbs')} (mirrored at the upper rail); ${P('minVotes')} of 3 must agree. The turn needs
-      ${P('minVotes')} of three signals: a %K/%D cross, two bars of MACD-histogram turn, and a close back inside.</p>
+    <p><b>3 · Stretched and turned.</b> On the rail-close bar, RSI(${P('rsiPeriod')}) ≤ ${P('rsiLow')}, the
+      ${esc(chanStochWords())} %K ≤ ${P('stochLow')} and CCI(${P('cciPeriod')}) ≤ −${P('cciAbs')} (mirrored at the upper rail);
+      ${P('minVotes')} of 3 must agree. The turn needs ${P('minVotes')} of three signals: a %K/%D cross, two bars of
+      MACD(${esc(chanMacdTxt())})-histogram turn, and a close back inside.</p>
     <p><b>4 · Reasons not to.</b> Earnings within ${P('earningsVetoDays')} days; an absent earnings date is an untested veto, except
       for a fund. <b>News is never checked</b> — whether a move has a company-specific cause is not something the Worker can decide,
       and every reading says so.</p>
@@ -2616,7 +2640,7 @@ function chanLegendHtml() {
       a trade against the tilt, the live price beyond the void level, or a stored rating (under 48h) that is not the call.</p>
     <p>No hit rate or base rate ships, so none renders here.</p>
     <p><b>Known weakness: the turn test is mostly one fact.</b> A close back inside fires the back-inside signal by definition and
-      usually drags %K across %D with it (15 of 21 such bars in the Worker's measurement), so two of three signals is close to one.
+      usually drags %K across %D with it (15 of 21 such bars in the Worker's measurement, taken under its earlier fast stochastic), so two of three signals is close to one.
       The Worker's planned backtest scores stricter variants.</p>
     <p class="m10" style="color:var(--ink-3)">esc or click outside to close</p>`;
 }
