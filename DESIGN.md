@@ -42,6 +42,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | queue tier 3 is "at/through level", and a HOLD never cards on it (§1 Today) | tier 3 is **at/through level or stop**: an open plan with the price through its stop, or a stop-out from the current or previous trading day, cards whatever the rating — phase 20 | same NVDA incident: a stop being hit is a fact, like an earnings deadline, and must not depend on that day's rating |
 > | four tabs (contract #1) | **five** — **Channels** between Names and Options renders the Worker's channel detector — phase 21 (AS BUILT note after §2) | the Worker began shipping a range reading with a gate that can say "not a channel"; amended by Amber 2026-12-17 |
 > | Names column 5 is Swing (phase 19, §2) | **Channel** — the detector's state, call and confidence word over the same z; Swing output when the Worker does not publish channel — phase 21 (AS BUILT note in §2) | one column, one line: channel.z IS swingZ; amended by Amber 2026-12-17 |
+> | channels on the watchlist only (§2b) | an **off-watchlist · confirmed turns** section on Channels from the Worker's daily scan, rows with no verdict, never in the queue or Names — phase 22 (AS BUILT note in §2b) | the Worker began scanning a size-and-liquidity universe once a day |
 > | the queue's verdict-driven cards are level cards and capped fills (§1) | a **high-confidence channel turn** with no tier 1–4 is promoted to tier 4, ranked last in it, so it always cards — phase 21 | a confirmed turn at a rail with every grade condition met is an action with a level; amended by Amber 2026-12-17 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
@@ -300,6 +301,18 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > work. "No channel published", "the Worker could not read one" and "the gate
 > said no" are three different facts and never share a render. There is no base
 > rate, no Radar channel list and no chart on the tab.
+>
+> **AS BUILT — the off-watchlist scan (phase 22, 2026-12-19).** Under the
+> watchlist's Turn confirmed group sits the Worker's once-a-day scan of liquid,
+> large US names off the watchlist: confirmed turns only, because that is all it
+> publishes. Its header states the scan's own date, how many it read of how many,
+> whether it was capped (so a capped scan never reads as a full one) and the
+> universe's floors as the Worker ships them. The rows carry no verdict, so none
+> can grade High, and they feed nothing else: not the queue, not Names, not a
+> count above. *+ watch* is the Names add, with its statement that the new row
+> spends one verdict. Every absence is its own sentence: a Worker without the
+> route, no record, a refused scan, an incomplete one, an older one, a complete
+> one that found nothing.
 >
 > **On the ticker page** the same record is one hero line and the five stages in
 > Technicals, and the chart draws the Worker's line, rails and band edges from the

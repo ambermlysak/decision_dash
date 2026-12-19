@@ -9,7 +9,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status (as of 2026-12-17): phases 0–21 are SHIPPED**, the last (phase 21,
+**Status (as of 2026-12-19): phases 0–21 are SHIPPED, phase 22 (the off-watchlist scan) in progress**, the last shipped (phase 21,
 channels) on 2026-12-17. Phases 0–7 made the dashboard feature-complete against the design
 contract (2026-08-19); 8–20 extended it. Live at
 <https://ambermlysak.github.io/decision_dash/>. See the build plan below for the
@@ -1251,6 +1251,68 @@ envelope carries all 21 params.
 - **Fixture:** `rows.mjs` in the phase-21 scratchpad builds each `channel` block
   with `channelRead()`'s own level arithmetic, labelled FIXTURE in `_meta.source`.
 
+## Off-watchlist scan facts (phase 22)
+
+trading_dash `f184108` built `GET /api/channel/scan` (KV `chanscan:{PT-date}`, written by the
+2:00pm PT `channel-scan` job; its CLAUDE.md and `docs/history.md` "The off-watchlist channel scan"
+are authoritative). **Probed live 2026-12-19 08:01 PT: the route answers HTTP 404 `{"error":"unknown
+route"}` — the Worker with it is not deployed**, so every render below is fixture-verified only.
+
+- **The wire, from the handler and `collectChannelScan`, not from a probe.** Origin-gated, KV read,
+  no outbound fetch, no AI. Found: `{ok: true, requestedPt, schema: 1, ptDate, complete, reason,
+  capped, stoppedAt{index, ticker, reason}|null, rows[]|null, stats{}, _readInstr, _meta}` — today's
+  record or the newest within `CHANSCAN_SERVE_WALKBACK_DAYS` (**4** in `worker.js`; history.md says
+  3), served under ITS OWN `ptDate`. Nothing: `{ok: false, requestedPt, reason, _instr}`. A row:
+  `ticker · name · sector · exchange · marketCap · dollarVol · price · earningsTs · earningsSession ·
+  earningsIsEstimate · daysToEarnings · earningsChecked · earningsReason · chainOi · chainExpiry ·
+  enriched · unenrichedReason · channel` (the full block, read with NO rating). **No `quoteType`,
+  no `changePct`, no `earningsDate` string on a row.** `stats`: `universe{source, gates{minMarketCap,
+  minPrice, minDollarVol, exchanges[]}, exchangeInQuery, counts, removed, eligible, complete, reason}|null`
+  · `universeSize` (off-watchlist) · `onWatchlist` · `cap` · `scanned` · `unscanned` · `fetchFailures`
+  · `states` · `turned` · `enriched` · `unenriched` · `enrichCapHit` · `droppedOptions{total, belowOi,
+  noChain, fetchFailed}` · `enrichFailures{quoteSummary}` · `asOf` · `ranAt` · `_instr`.
+- **TWO KINDS OF UNENRICHED ROW, and `stats.unenriched` counts only one.** Past the enrichment cap
+  (25): `chainOi: null`, no earnings, `unenrichedReason` names the cap. A failed `quoteSummary`:
+  the chain PASSED (`chainOi` is a number) but no earnings were read; counted in
+  `enrichFailures.quoteSummary`, not `unenriched`. The page tells them apart by `chainOi == null`
+  (the shape), renders the first as *"not enriched — beyond the scan's enrichment limit"* and the
+  second as the OI plus *"earnings not read — <unenrichedReason>"*, and puts the quoteSummary count
+  in the header as *"N earnings read failed"*.
+- **One request, `GET /api/channel/scan`, on the Channels view only** (`chanScanLoad()`, from
+  `route()` and the Channels focus re-read), held in `state.chanScan`. Measured: a cold Channels
+  load went 8 → 9 requests, the one added being this; 0 `/api/ai/*`, 0 `/api/earnings*`.
+- **States, each its own render, never an empty table** (`chanScanStateOf()`): `not-loaded` ·
+  `route-absent` (HTTP 404 — an older Worker; NOT `ok: false`, and the live state today) · `failed`
+  (network or other HTTP) · `no-record` (`ok: false`, the reason verbatim) · `off-schema`
+  (`schema !== 1`, nothing past it read) · `refused` (`rows: null`, the header plus *"no rows —
+  <reason>"*) · `record`. On a record: `complete === false` is an amber *"scan incomplete"* banner
+  with `stoppedAt` or the reason and *scanned of universe*, the kept rows below it; `complete: true`
+  with no rows is *"scan complete — no confirmed turns off the watchlist"*; `capped: true` is in the
+  header (*"capped at <cap> — <unscanned> smaller names not scanned"*); a `ptDate` other than
+  `requestedPt` is an amber *"scan of D — older than today"* (a date equality, not a threshold), and
+  the run time re-ages every 30 s from `stats.ranAt` (`.csage`). A row whose state is not
+  `turn_confirmed` is not rendered and is counted in a line saying so.
+- **Placement and columns.** *Off-watchlist · confirmed turns* sits directly under the watchlist's
+  Turn confirmed group (`renderChannels()` inserts it before At a rail). Columns (`CHAN_SCAN_HEAD`,
+  6, asserted through `tableAssertRow()` as `CHAN_SCAN_ROW_CELL_MISMATCH`, `state.chanScanAssert`):
+  Ticker (name, price, link) · Channel call (`chanCallHtml(ch, CHAN_SCAN_NO_VERDICT)`: every
+  shipped `confidenceMissing` entry, including the Worker's own *"no rating under 48 hours old"*,
+  then *"off-watchlist — no verdict"*) · Position · The channel · Plan (the watchlist renderers;
+  no reward:risk) · Options and earnings (`chainOi` with `chainExpiry`, the ET date of `earningsTs`
+  with `daysToEarnings`, `sessionTag()` / `estimateTag()`). The expander is `chanStagesHtml(ch, sym,
+  chanScanStageRow(row))`: stage 4's verdict line reads *"off-watchlist — no verdict record"*; its
+  earnings and market lines are the watchlist's. Open state is `state.chanOpen` keyed `scan:SYM`.
+- **SCAN ROWS FEED NOTHING ELSE.** Not the queue, Names, any watchlist count or the per-state
+  counts; the header gains only *"S off-watchlist turns"* when S > 0. Checked on the fixture:
+  `chanCounts()`, `buildQueue().selected`, the store size and the Names rows identical with the
+  scan present and replaced by `ok: false`.
+- **+ watch is the Names add, behind a two-step confirm.** The confirm shows `WL_ADD_CONSENT`, the
+  one wording the Names add control now also renders, and calls `wlAdd()` → `wlMutate()`; nothing
+  is requested before it (measured: 0 requests on the first click; on confirm `GET /api/quote/SYM`,
+  `GET /api/watchlist`, `POST /api/watchlist/save`, `GET /api/watchlist/batch?symbols=SYM`, all
+  fixtured). After a success, or whenever the symbol is in the store, the row reads *"on the
+  watchlist now — this row stays until the next scan"*.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -1580,7 +1642,7 @@ envelope carries all 21 params.
 
 ## Render-scope facts (2026-08-20)
 
-- **`index.html` is ONE inline `<script>` block (lines 1069–9977 of 9980 as of phase 21; the
+- **`index.html` is ONE inline `<script>` block (lines 1072–10237 of 10239 as of phase 22.1; the
   only other `<script>` is the lightweight-charts CDN tag at line 10), so every render helper
   shares one global scope and a duplicate `function` name silently replaces the
   earlier one for EVERY caller.** Phase 7 added a second `function trendCell(r)`
@@ -1776,6 +1838,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.10 | **Stage 4 shows what was checked and what is known** — Earnings (the only channel veto: the Worker's entry, or its decision restated from the row's date, session tag and quoteType), News NOT CHECKED, From today's verdict (drivers, summary, as-of — context), Market (the Options macro chip — context); two shared helpers extracted with unchanged output | `git log --grep "Phase 21.10"` |
 | 21.11 | **Two new Worker fields rendered** — `channel.droppedNoClose` as one note beside the as-of on every channel surface plus a header count, absent kept apart from empty; the row's `quoteType` split in stage 4 into a value, *instrument type not returned* (null) and *does not publish* (absent) | `git log --grep "Phase 21.11"` |
 | 21.12 | **Reward:risk removed** — `plan.rrMid` / `rrFar` / `rrReason` no longer render anywhere (Plan cell, stage 5, legend); stage 5 says the void level is a closing threshold, not a stop price; the legend's "initial values, not scored" sentence removed (Amber, 2026-12-18) | `git log --grep "Phase 21.12"` |
+| 22.1 | **Off-watchlist scan on Channels** — `GET /api/channel/scan` once on the Channels view; *Off-watchlist · confirmed turns* under Turn confirmed with its date, scanned-of-universe, cap, turned / dropped / unenriched counts and the universe gates; every state named; 6-column rows through the full-row renderers with a no-verdict line, Options and earnings, the five-stage expander; + watch through `wlAdd()` / `wlMutate()`; feeds nothing else | `git log --grep "Phase 22.1"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
