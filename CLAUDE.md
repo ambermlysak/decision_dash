@@ -1329,6 +1329,63 @@ route"}` — the Worker with it is not deployed**, so every render below is fixt
   client-side chips (`RSI(14)`, `MACD hist` 12/26/9 over the 6-month chart) are this page's
   computation, labelled as such, and are not the detector's settings; they were not changed.
 
+## Rebuilt-bar facts (phase 23)
+
+trading_dash BARFIX (`ccc5b7f` helper · `b56dc53` plan engine · `4d47692` batch and scan ·
+`617c582` checks, 2026-12-24; its CLAUDE.md *"A REBUILT DAILY BAR COMES FROM YAHOO'S OWN HOURLY
+BARS"* and `docs/history.md` *"The empty daily bar"* are authoritative). An empty daily entry
+(2026-12-22: every field null, hourly series complete) is rebuilt from that session's hourly
+bars and checked against the nearest intact days, or dropped with its reason. **Shapes, read
+from `worker.js` at `617c582`, not from a probe:**
+
+- `channel.repairedBars` — `[]` when none, ABSENT before BARFIX. Each entry is
+  `barfixRebuild`'s provenance: `{date, source:'hourly', closeSource:'previousClose'|'hourly',
+  closeNote, bars, expectedBars, sessionRule:'tradingPeriods'|'fallback-min-bars',
+  checkedAgainst[≤3 dates], checked, highDiffPct, lowDiffPct, closeDiffPct}`. **The diffs are
+  PERCENT, signed, and are the worst over `checkedAgainst` — not per date.** `expectedBars` is
+  null on the fallback rule.
+- `channel.dropReasons` — parallel to `droppedNoClose`, same index, one string per date (the
+  rebuild's refusal, *"today's session: a forming or same-day bar is never rebuilt"* or *"no
+  rebuild was attempted for this date"*); ABSENT before BARFIX.
+- `channelParams` gains `barfixMinHourlyBars · barfixTolPct · barfixSelfCheckDates ·
+  barfixStopBandPct · barfixMaxRange` (`'3mo'`, a string).
+- `breaking.volumeReason` on a rebuilt LAST bar: *"the <date> bar was rebuilt from hourly bars and
+  carries no volume, so the one-close-on-volume test did not run"*. A rebuilt bar inside the
+  20-bar base is skipped by the average and ships no reason; the ratio still ships.
+- Scan `stats.repaired` / `stats.repairFailed` count NAMES (≥1 bar rebuilt / ≥1 empty bar not
+  rebuilt), not bars.
+
+**Section 1 — rendered, deciding nothing:**
+
+- **One wording, `chanRepairedTxt()`**: *"<date> rebuilt from hourly bars · close from <the
+  official previous close | the last hourly bar> · no volume for that day"*, `; `-joined for two.
+  An unknown `closeSource` prints `closeSource <value>`. It rides wherever the dropped note
+  rides, through `chanAsOf()` (Channels full rows, the Breaking and Extended lines, stage 5's
+  as-of line, the queue's channel line, the ticker hero, scan rows), and is appended to the Names
+  tooltip and the chart overlay note. **Style `.chrep` (`--ink-2`), calmer than the amber
+  `.chdrop`, because the reading is complete.** The provenance, in full, is its hover.
+- **Stage 5** ends with `chanRepairedStageHtml()`: every entry's provenance as shipped (bar count
+  against the published session length or the fallback, the dates checked, the largest high /
+  low / close differences, the close source with its `closeNote`). It renders on every state,
+  plan or no plan.
+- **`chanDroppedTxt()` appends `· not rebuilt — <date>: <reason>`** per date when `dropReasons`
+  ships a string at that index; nothing when the key is absent.
+- **Headers:** Channels *"N readings include a rebuilt bar"* (`.chrep`) beside the dropped count;
+  the scan *"N names read on a rebuilt bar"* and *"M names with a bar that could not be rebuilt"*
+  (amber), each only when non-zero.
+- **Absent and `[]` both render nothing**; the `?` legend's *Rebuilt from hourly bars* paragraph
+  (three sentences, `barfixTolPct` named from `channelParams`) says the note needs a Worker that
+  reports rebuilt bars. The Mid-channel and Not-a-channel lists print no as-of, so no note: a mid
+  row's rebuilt bar shows in its Names tooltip, hero and stage 5 only.
+- **The task said stage 3 shows `volumeReason`; it does not** — stage 4's breaking lead and the
+  Breaking list line do (`chanBreakingHtml()`), and both print the rebuilt wording as shipped.
+- **Verified on the fixture** (`p23/rows23.mjs`, labelled FIXTURE): with every new key stripped
+  the page is identical to `2f5a3d1` on 288 of 288 compared items (40 rows × row / expander /
+  Names cell / hero / plan full / plan compact / rung, 4 scan rows, header, scan header, queue,
+  Names); with the keys present only the 8 rows carrying a non-empty field, 2 scan rows, the
+  two headers and the queue's channel lines differ; counts, groups and the 8 queue cards are
+  identical present and stripped.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -1856,6 +1913,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 21.12 | **Reward:risk removed** — `plan.rrMid` / `rrFar` / `rrReason` no longer render anywhere (Plan cell, stage 5, legend); stage 5 says the void level is a closing threshold, not a stop price; the legend's "initial values, not scored" sentence removed (Amber, 2026-12-18) | `git log --grep "Phase 21.12"` |
 | 22.1 | **Off-watchlist scan on Channels** — `GET /api/channel/scan` once on the Channels view; *Off-watchlist · confirmed turns* under Turn confirmed with its date, scanned-of-universe, cap, turned / dropped / unenriched counts and the universe gates; every state named; 6-column rows through the full-row renderers with a no-verdict line, Options and earnings, the five-stage expander; + watch through `wlAdd()` / `wlMutate()`; feeds nothing else | `git log --grep "Phase 22.1"` |
 | 22.2 | **Indicator settings named from `channelParams`** — legend stages 1 and 3 and one stage-3 settings line read `rsiPeriod`, the stochastic mode and lengths, `cciPeriod` and the MACD triple; the legend's CCI had read `bandBars` (20) against a live 14; a missing key prints n/p with its name | `git log --grep "Phase 22.2"` |
+| 23.1 | **Rebuilt bars on channel surfaces** — `channel.repairedBars` as one calm note beside the as-of on every surface the dropped note reaches (`.chrep`, grey), its full provenance in stage 5 and on hover; `dropReasons` after the dropped note; a Channels header count and the scan's `repaired` / `repairFailed`; a three-sentence legend paragraph; absent and empty both render nothing | `git log --grep "Phase 23.1"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -2032,6 +2090,7 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 17. **The overlay's window is located by DATE, not cross-checked bar-for-bar against the Worker's window.** It takes the `regBars` chart bars ending at `channel.asOf`; the ticker page's chart is a separate 6-month fetch from the Worker's 3-month one. Matching rails at swingEvalX (deltas ≤ 0.01 on AAPL / AMD / HD) say the anchor is right; they cannot show that the first bar of the drawn window is the Worker's first bar, because the line is drawn from shipped numbers, not refitted. The `swingEvalX = regBars` branch (a pre-close load) was exercised only by mutating the row in memory on 2026-12-17 after the close — with a next-session bar (31 points, edge x = 30) and without one (30 points, the note shown) — never on a live pre-close payload.
 18. **The phase-21 follow-up's phone layout was measured in a headless 390px emulation only**, not on a phone; the 819px layout viewport there comes from the page header, which predates this work and is not fixed. **The Extended overlay was checked live only after the close** (swingEvalX 29, CRCL and NVDA); its `swingEvalX = regBars` path is the Task 5 code and shares gap 17. **A breaking row with a null `volumeRatio`** (the `volumeReason` form of the stage-4 lead) is fixture-only (PANW); the one live break, ARM, carried a ratio.
 19. **No live stage 4 has rendered.** From about 16:50 PT on 2026-12-17 every one of the 39 live rows came back `channel: null` with the Worker's reason "no close for 2026-12-17, inside the 36-bar window", so the Channels tab read 39 No reading and no expander existed; stage 4 is fixture-verified (11 cases plus macro not loaded) on the real page. The batch row now carries `quoteType` (21.11), but every live row read `EQUITY` on 2026-12-18, so the fund branch has still rendered only on the fixture. The wide layout (21.9) was measured in headless Chrome only.
+20. **Rebuilt bars have rendered on the fixture only** (phase 23, 2026-12-26). The live Worker carries none of BARFIX: on a spend-blocked live load that day 33 of 33 rows had a `channel` with `droppedNoClose` (all `[]`), **0 carried `dropReasons` or `repairedBars`**, `channelParams` had 29 keys and no `barfix*`, the scan's `stats` had no `repaired` / `repairFailed`, and **no plan carried `breachUntested`, `breachRebuilt` or `rebuiltTested`**. trading_dash `617c582` is committed and NOT deployed; nothing on the page changes until it is. **The ticker chart overlay is the page's own `/api/chart` fetch, which BARFIX does not repair**, so on a day with an empty daily entry the overlay can still refuse for a gap the channel reading itself no longer has (shares gap 17). **CLOSES nothing in 19**; narrows gap 18's null-`volumeRatio` case by adding the rebuilt-bar `volumeReason` wording, still fixture-only.
 
 ## Specified, never built
 

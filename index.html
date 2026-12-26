@@ -781,6 +781,9 @@ tr.grp .why { color: var(--ink-3); letter-spacing: 0.03em; text-transform: none;
 .px { font-family: var(--mono); font-size: 12px; color: var(--ink-1); margin-top: 2px; }
 .px small { font-size: 11px; }
 .up { color: var(--bull); } .dn { color: var(--bear); } .amb { color: var(--amber); }
+/* Phase 23: a rebuilt bar — the reading is complete, so calmer than the amber dropped note. */
+.chrep { color: var(--ink-2); }
+.chrepprov { margin-top: 4px; }
 .flat { color: var(--ink-3); }
 .m11 { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: nowrap; }
 .m10 { font-family: var(--mono); font-size: 10px; color: var(--ink-2); }
@@ -1095,7 +1098,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'chanset-p22-2';
+const DD_BUILD = 'rebuilt-p23-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1857,17 +1860,68 @@ function chanCallCls(call) { return call === 'BUY' ? 'up' : call === 'SELL' ? 'd
 function chanDropped(ch) {
   return ch && Array.isArray(ch.droppedNoClose) ? ch.droppedNoClose : null;
 }
-/** The one wording, plain text; null when there is nothing to say (empty or absent). */
+/** The one wording, plain text; null when there is nothing to say (empty or absent).
+ *  Phase 23: each dropped date is followed by its `dropReasons` entry (parallel,
+ *  same index — trading_dash channelRead) when one is shipped. An absent
+ *  `dropReasons` (a Worker before BARFIX) adds nothing. */
 function chanDroppedTxt(ch) {
   const d = chanDropped(ch);
   if (!d || !d.length) return null;
-  return `no close in the feed for ${d.join(', ')} — reading built without ${d.length === 1 ? 'it' : 'them'}, bars through ${ch.asOf ?? 'n/p'}`;
+  const rs = Array.isArray(ch.dropReasons) ? ch.dropReasons : null;
+  const why = rs ? d.map((x, i) => typeof rs[i] === 'string' && rs[i] ? `${x}: ${rs[i]}` : null).filter(Boolean) : [];
+  return `no close in the feed for ${d.join(', ')} — reading built without ${d.length === 1 ? 'it' : 'them'}, bars through ${ch.asOf ?? 'n/p'}`
+    + (why.length ? ` · not rebuilt — ${why.join('; ')}` : '');
 }
 const CHAN_DROP_TIP = 'channel.droppedNoClose, as shipped: the feed gave these dates no closing price, so the Worker dropped them and built the reading from the sessions that remain. It changes no state, call, grade or plan.';
+
+/* ── Phase 23 · channel.repairedBars (trading_dash BARFIX, 4d47692) ──────────
+ * A session Yahoo published with no daily bar, REBUILT by the Worker from
+ * Yahoo's own hourly bars of that session and checked against nearby intact
+ * days. The reading is complete, so the note is calm (`.chrep`), not amber.
+ * Three states, as droppedNoClose: an array with entries → the note; `[]` →
+ * nothing; the key ABSENT (a Worker before BARFIX) → nothing as well, which is
+ * not "nothing rebuilt" — the legend says the note needs a Worker that reports
+ * rebuilt bars. Every value is printed as shipped; nothing is compared here. */
+function chanRepaired(ch) {
+  return ch && Array.isArray(ch.repairedBars) ? ch.repairedBars : null;
+}
+const CHAN_CLOSE_SRC = { previousClose: 'the official previous close', hourly: 'the last hourly bar' };
+const chanRepCloseTxt = r => CHAN_CLOSE_SRC[r?.closeSource] || `closeSource ${r?.closeSource == null ? 'n/p' : String(r.closeSource)}`;
+const chanRepPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${v}%` : 'n/p';
+/** One rebuilt bar, the short wording. */
+function chanRepairedOneTxt(r) {
+  return `${r?.date ?? 'date n/p'} rebuilt from hourly bars · close from ${chanRepCloseTxt(r)} · no volume for that day`;
+}
+/** One rebuilt bar's provenance, in full, as shipped. */
+function chanRepairedProvTxt(r) {
+  const ca = Array.isArray(r?.checkedAgainst) ? r.checkedAgainst : null;
+  const bars = isNum(r?.bars) ? r.bars : 'n/p';
+  const sess = r?.sessionRule === 'tradingPeriods'
+    ? `${bars} of the ${isNum(r.expectedBars) ? r.expectedBars : 'n/p'} hourly bars of the regular session Yahoo published`
+    : r?.sessionRule === 'fallback-min-bars'
+      ? `${bars} hourly bars (Yahoo published no session length for the date; the Worker's minimum applied)`
+      : `${bars} hourly bars (sessionRule ${r?.sessionRule ?? 'n/p'})`;
+  return `${r?.date ?? 'date n/p'} · ${sess} · checked against ${ca ? (ca.length ? ca.join(', ') : 'no dates') : 'checkedAgainst n/p'}`
+    + ` · largest differences there: high ${chanRepPct(r?.highDiffPct)}, low ${chanRepPct(r?.lowDiffPct)}, close ${chanRepPct(r?.closeDiffPct)}`
+    + ` · close from ${chanRepCloseTxt(r)}${r?.closeNote ? ` (${r.closeNote})` : ''}`;
+}
+/** The note, plain text; null when there is nothing to say (empty or absent). */
+function chanRepairedTxt(ch) {
+  const a = chanRepaired(ch);
+  return a && a.length ? a.map(chanRepairedOneTxt).join('; ') : null;
+}
+const CHAN_REP_TIP = 'channel.repairedBars, as shipped: Yahoo published no daily bar for this session, so the Worker rebuilt it from Yahoo\'s own hourly bars of that session, after checking that the same hourly data reproduces nearby intact days. The reading is complete. A rebuilt bar has no volume. It changes no state, call, grade or plan.';
+function chanRepairedHtml(ch) {
+  const a = chanRepaired(ch);
+  if (!a || !a.length) return '';
+  return `<span class="chrep" title="${esc(CHAN_REP_TIP + ' — ' + a.map(chanRepairedProvTxt).join(' | '))}">${esc(chanRepairedTxt(ch))}</span>`;
+}
+
 function chanAsOf(ch) {
-  const t = chanDroppedTxt(ch);
-  if (t) return `<span class="amb chdrop" title="${esc(CHAN_DROP_TIP)}">${esc(t)}</span>`;
-  return ch && ch.asOf ? `bars through ${esc(ch.asOf)}` : chanNp('asOf');
+  const t = chanDroppedTxt(ch), rep = chanRepairedHtml(ch);
+  const base = t ? `<span class="amb chdrop" title="${esc(CHAN_DROP_TIP)}">${esc(t)}</span>`
+    : ch && ch.asOf ? `bars through ${esc(ch.asOf)}` : chanNp('asOf');
+  return rep ? `${base} · ${rep}` : base;
 }
 
 /** The verdict line: conflict reported, never resolved. */
@@ -2166,8 +2220,17 @@ function chanStagesHtml(ch, sym, sRow) {
     ${line(2, 'Where is price', s2)}
     ${line(3, 'Stretched and turned', s3)}
     ${line(4, 'Reasons not to', s4lead + s4)}
-    ${line(5, 'Levels', chanPlanHtml(ch, true))}
+    ${line(5, 'Levels', chanPlanHtml(ch, true) + chanRepairedStageHtml(ch))}
   </div>`;
+}
+/** Stage 5's provenance block: every rebuilt bar in full, as shipped. Rendered
+ *  on every state, with or without a plan, because it describes the bars the
+ *  whole reading rests on. Nothing when the array is empty or the key absent. */
+function chanRepairedStageHtml(ch) {
+  const a = chanRepaired(ch);
+  if (!a || !a.length) return '';
+  return `<div class="m10 chrep chrepprov"><b>rebuilt from hourly bars</b> (<code>repairedBars</code>, as shipped):`
+    + a.map(r => `<div class="plan-h">${esc(chanRepairedProvTxt(r))}</div>`).join('') + '</div>';
 }
 
 /* ── The Channels tab ─────────────────────────────────────────────────────── */
@@ -2259,6 +2322,8 @@ function renderChannels() {
     <span class="m10">· ${reads.length} rows, groups sum to ${gsum}${gsum === reads.length ? '' : ' <b class="dn">— MISMATCH</b>'}</span>
     ${(() => { const k = reads.filter(x => x.r.kind === 'reading' && (chanDropped(x.r.ch) || []).length).length;
       return k ? `<span class="m10 amb" title="${esc(CHAN_DROP_TIP)}">· ${k} reading${k === 1 ? '' : 's'} built without a no-close bar</span>` : ''; })()}
+    ${(() => { const k = reads.filter(x => x.r.kind === 'reading' && (chanRepaired(x.r.ch) || []).length).length;
+      return k ? `<span class="m10 chrep" title="${esc(CHAN_REP_TIP)}">· ${k} reading${k === 1 ? '' : 's'} include${k === 1 ? 's' : ''} a rebuilt bar</span>` : ''; })()}
     <span class="m10">· batch fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}</span>${(() => { const n = chanScanShown();
       return n ? ` <span class="m10" title="rows from GET /api/channel/scan — counted here only, never in the watchlist groups above">· ${n} off-watchlist turn${n === 1 ? '' : 's'}</span>` : ''; })()}`;
 
@@ -2430,11 +2495,17 @@ function chanScanHeadHtml(rec) {
   const droTip = dro ? `below the chain OI floor ${dro.belowOi ?? 'n/p'} · no listed chain ${dro.noChain ?? 'n/p'} · chain fetch failed ${dro.fetchFailed ?? 'n/p'}` : 'stats.droppedOptions n/p';
   const qsFail = st.enrichFailures && isNum(st.enrichFailures.quoteSummary) && st.enrichFailures.quoteSummary > 0
     ? ` · <span title="quoteSummary failed for these rows: their chain passed, so they are kept, with no earnings date">${st.enrichFailures.quoteSummary} earnings read failed</span>` : '';
+  /* Phase 23: stats.repaired / stats.repairFailed count NAMES (a name with at least
+     one bar rebuilt / at least one empty bar not rebuilt), not bars; shown when non-zero. */
+  const rep = [
+    isNum(st.repaired) && st.repaired > 0 ? `<span class="chrep" title="${esc('stats.repaired: scanned names with at least one empty daily bar rebuilt from Yahoo\'s hourly bars')}">${st.repaired} name${st.repaired === 1 ? '' : 's'} read on a rebuilt bar</span>` : '',
+    isNum(st.repairFailed) && st.repairFailed > 0 ? `<span class="amb" title="${esc('stats.repairFailed: scanned names with at least one empty daily bar the Worker could not rebuild; those bars were dropped')}">${st.repairFailed} name${st.repairFailed === 1 ? '' : 's'} with a bar that could not be rebuilt</span>` : '',
+  ].filter(Boolean).map(x => ` · ${x}`).join('');
   return `<div class="cshead">${date}${age}
     <div>${chanScanInt(st, 'scanned', 'stats.scanned')} scanned of ${chanScanInt(st, 'universeSize', 'stats.universeSize')} in the universe
       <span class="m10">(off the watchlist; ${chanScanInt(st, 'onWatchlist', 'stats.onWatchlist')} watchlist names removed first)</span>${cap}</div>
     <div>${chanScanInt(st, 'turned', 'stats.turned')} turned · <span title="${esc(droTip)}">${dro ? chanScanInt(dro, 'total', 'stats.droppedOptions.total') : chanScanNp('stats.droppedOptions')} dropped for options</span>
-      · ${chanScanInt(st, 'unenriched', 'stats.unenriched')} unenriched${qsFail}</div>
+      · ${chanScanInt(st, 'unenriched', 'stats.unenriched')} unenriched${qsFail}${rep}</div>
     <div class="m10">universe: ${chanScanUniverseHtml(st)}</div>
     <div class="m10">Source: Worker channel scan (cron, 2:00pm PT), GET /api/channel/scan · fetched ${esc(fmtClock(S.fetchedAt) || 'n/p')} · no verdict on any row</div></div>`;
 }
@@ -2621,7 +2692,14 @@ function chanLegendHtml() {
     the Worker's daily feed gave those dates no closing price, so the Worker dropped them and built the reading from the sessions that
     remain; <i>bars through</i> is the last session it used. The Worker drops a bar only when the feed gave it no closing price; the note
     changes no state, colour, group or card, and it needs a Worker that reports dropped bars (<code>droppedNoClose</code>) — on an older
-    one nothing is shown, which is not the same as nothing dropped.</p>
+    one nothing is shown, which is not the same as nothing dropped. When the Worker tried to rebuild a dropped bar and could not, its
+    reason follows the date (<i>not rebuilt — …</i>).</p>
+    <p><b>Rebuilt from hourly bars.</b> A rebuilt bar is a session Yahoo published with no daily bar, which the Worker filled in
+    rather than dropped, so a reading with one is complete. Its prices come from Yahoo's own hourly bars of that session, accepted
+    only after the same hourly data reproduces nearby intact days within ${P('barfixTolPct')}% (the close is the official previous
+    close when that close is the session's and agrees, otherwise the last hourly bar's). It carries no volume, so it is left out of
+    the volume average and a break on it cannot be decided by volume. The note needs a Worker that reports rebuilt bars (<code>repairedBars</code>) — on an older one nothing is shown, which
+    is not the same as nothing rebuilt.</p>
     <p><b>Off-watchlist · confirmed turns.</b> Once a trading day, in the 2:00pm PT window, the Worker reads the same detector over
       a size-and-liquidity screen of US equities (the market-cap, price and dollar-volume floors in the section header are its own
       figures) with the watchlist removed, and keeps <b>confirmed turns only</b> — nothing else from that scan is published, so
@@ -2668,6 +2746,7 @@ function namesChannelCell(s) {
   const ch = r.ch;
   const z = chanZ(ch);
   const tip = `Worker channel detector · state ${ch.state} · z ${ch.z} (= swingZ) · ${chanDroppedTxt(ch) || (ch.asOf ? 'bars through ' + ch.asOf : 'asOf n/p')}`
+    + (chanRepairedTxt(ch) ? ` · ${chanRepairedTxt(ch)}` : '')
     + ` · rail ±${chanPTxt('railZ')}σ · decided by the Worker, never here`;
   const conflict = ch.conflict === true ? `<div class="amb">conflicts with ${esc(String(ch.verdictRating))}</div>` : '';
   let inner;
@@ -8990,6 +9069,7 @@ function tkChannelOverlay(sym) {
     + ` over ${win[0].iso} → ${edge.iso} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
     + (endNote ? ` · ${endNote}` : '')
     + (chanDroppedTxt(ch) ? ` · ${chanDroppedTxt(ch)}` : '')
+    + (chanRepairedTxt(ch) ? ` · ${chanRepairedTxt(ch)}` : '')
     + (check.delta ? ` · rebuilt rails at swingEvalX ${fmt(atEval.lower, 2)} / ${fmt(atEval.upper, 2)} vs shipped ${fmt(shipped.lower, 2)} / ${fmt(shipped.upper, 2)} (the Worker rounds after adding; a cent of difference is that)` : ' · rails.* not on this payload');
   return { ok: true, ext, lines: LINES, check, note };
 }

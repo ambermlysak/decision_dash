@@ -337,6 +337,18 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > verdict and market lines are context from other records and read that way.
 > On a wide screen the Channels tab alone widens to 2000px, Plan taking the
 > largest share of the extra room.
+>
+> **AS BUILT — rebuilt bars (phase 23, 2026-12-26).** On 2026-12-22 Yahoo published
+> an all-null daily bar for every name while its hourly bars were complete, and
+> the Worker (trading_dash BARFIX) now rebuilds such a session from those hourly
+> bars instead of dropping it, after checking the same hourly data reproduces
+> nearby intact days. Wherever the dropped-bar note shows, a rebuilt bar shows a
+> calmer note — the reading is complete, so it is grey, not amber — naming the
+> date, where its close came from and that it has no volume. Stage 5 lists each
+> rebuilt bar's provenance in full, the header counts readings that include one,
+> and the scan header counts the names rebuilt and the names that could not be. A
+> dropped bar now says why it was not rebuilt, when the Worker says. None of it
+> changes a state, a group, a count or a card.
 
 ### 3. OPTIONS (rebuilt Long)
 
