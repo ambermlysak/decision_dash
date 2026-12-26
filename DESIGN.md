@@ -349,6 +349,13 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > and the scan header counts the names rebuilt and the names that could not be. A
 > dropped bar now says why it was not rebuilt, when the Worker says. None of it
 > changes a state, a group, a count or a card.
+>
+> **The plan line (phase 23.2)** says the same things about stops: an unknown
+> plan names the last date its stop was tested; a stop tested clear on a rebuilt
+> session says so in grey; a stop-out decided on a rebuilt bar, or found past a
+> session nobody could test, says that in amber beside the stop-out. The hover
+> carries the rebuild's provenance. A stopped plan stays stopped and an unknown
+> plan stays unknown; nothing about the queue moves.
 
 ### 3. OPTIONS (rebuilt Long)
 

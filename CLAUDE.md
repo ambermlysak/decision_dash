@@ -1386,6 +1386,35 @@ from `worker.js` at `617c582`, not from a probe:**
   two headers and the queue's channel lines differ; counts, groups and the 8 queue cards are
   identical present and stripped.
 
+**Section 2 — the plan's BARFIX fields (trading_dash `b56dc53`, `planWire`).** On the batch
+wire `breachUntested` (dates), `breachRebuilt` (one provenance object) and `rebuiltTested`
+(an array of them) are **ABSENT unless set — never `[]`**, so an older Worker and "nothing
+happened" are the same state here and both render nothing. **`rebuildFailed` is on the full
+payloads only, not the batch**, and is not rendered. The two new unknown reasons — *"the <d>
+session has no bar in the feed, so the stop cannot be tested for it"* (with an optional
+*"(also untested: …)"*) and *"the rebuilt <d> low|high|close is within 2% of the stop; hourly
+bars are not precise enough to call it"* — are not parsed: `planCompact` already printed
+`reason` in full.
+
+- **Every plan surface goes through `planCompact` / `planFull`**: the Names verdict cell, the
+  Names expander, the queue card's invalidation line, the ticker hero, plus `planRung()` (the
+  ladder label, `stop · untested` on unknown, unchanged) and the queue chip tooltips
+  (`planAsOfText`, unchanged). So each change below is made once.
+- **unknown**: *"last recorded <side> stop X, not tested after <checkedThrough>"* — the date is
+  the shipped cursor, printed, never read out of the reason; amber reason first, as before.
+- **open + `rebuiltTested`**: *"<date> tested on hourly bars"* (`.chrep`), the provenance on
+  hover via `chanRepairedProvTxt()`. On any other state the same list goes on its own line in
+  `planFull` (*"stop tested on rebuilt bars: …"*).
+- **stopped + `breachRebuilt`**: *"extreme from hourly bars — no daily bar for <date>"*
+  (amber) after *"traded to"*, provenance on hover. **stopped + `breachUntested`**: *"earlier
+  session(s) <dates> never tested against the stop — no bar in the feed"* (amber) after
+  *"was hit"*. Both also follow a `priorStop` line when it carries them.
+- **No logic changed**: `planThrough` reads only `open`, `planFreshStopOut` only `stopped`, so an
+  unknown plan is never a through-stop or a fresh stop-out card and is never shown as cleared.
+  Verified on the fixture: Names order and group counts (5 / 1 / 34), Channels counts, the 8
+  queue cards, the 17 cut rows, the fresh-stop set (APP, RDDT, VST) and the through-stop set
+  (none) identical with the three fields present and stripped in memory, and restored.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -1914,6 +1943,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 22.1 | **Off-watchlist scan on Channels** — `GET /api/channel/scan` once on the Channels view; *Off-watchlist · confirmed turns* under Turn confirmed with its date, scanned-of-universe, cap, turned / dropped / unenriched counts and the universe gates; every state named; 6-column rows through the full-row renderers with a no-verdict line, Options and earnings, the five-stage expander; + watch through `wlAdd()` / `wlMutate()`; feeds nothing else | `git log --grep "Phase 22.1"` |
 | 22.2 | **Indicator settings named from `channelParams`** — legend stages 1 and 3 and one stage-3 settings line read `rsiPeriod`, the stochastic mode and lengths, `cciPeriod` and the MACD triple; the legend's CCI had read `bandBars` (20) against a live 14; a missing key prints n/p with its name | `git log --grep "Phase 22.2"` |
 | 23.1 | **Rebuilt bars on channel surfaces** — `channel.repairedBars` as one calm note beside the as-of on every surface the dropped note reaches (`.chrep`, grey), its full provenance in stage 5 and on hover; `dropReasons` after the dropped note; a Channels header count and the scan's `repaired` / `repairFailed`; a three-sentence legend paragraph; absent and empty both render nothing | `git log --grep "Phase 23.1"` |
+| 23.2 | **The plan's new states** — unknown says *not tested after <checkedThrough>*; `rebuiltTested` adds *<date> tested on hourly bars*; `breachRebuilt` says the extreme came from hourly bars; `breachUntested` names the earlier sessions never tested; provenance on hover; all inside `planCompact`/`planFull`, so every plan surface reads them; no tier, order or count changed | `git log --grep "Phase 23.2"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`

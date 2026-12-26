@@ -1098,7 +1098,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p23-1';
+const DD_BUILD = 'rebuilt-p23-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1359,7 +1359,9 @@ function planCompact(rec, sym, full) {
     const basis = p.stopBasis || 'stopBasis not published';
     if (kind === 'unknown') {
       bits.push(`<span class="amb">plan state unknown — ${esc(reason)}</span>`);
-      if (stop) bits.push(`<span title="${esc(basis)}">last recorded ${side}stop ${esc(stop)}, not tested</span>`);
+      /* Phase 23: the stop is untested PAST the shipped cursor — the date is the
+       * Worker's checkedThrough, printed, never parsed out of the reason. */
+      if (stop) bits.push(`<span title="${esc(basis)}">last recorded ${side}stop ${esc(stop)}, not tested${p.checkedThrough ? ` after ${esc(p.checkedThrough)}` : ''}</span>`);
     } else if (kind === 'none') {
       bits.push(`<span class="dim" title="analysed, and never rated BUY or SELL since plan tracking began">no directional plan</span>`);
     } else if (kind === 'closed') {
@@ -1368,8 +1370,10 @@ function planCompact(rec, sym, full) {
     } else if (kind === 'stopped') {
       bits.push(`<b class="dn">✕ STOPPED OUT ${esc(p.breachPt || '(date not published)')}</b>`);
       bits.push(isNum(p.breachExtreme) ? `traded to <b>${esc(fmt(p.breachExtreme))}</b>` : absent('breachExtreme is null', 'traded-to price not published'));
+      if (p.breachRebuilt) bits.push(planRebuiltBreachHtml(p.breachRebuilt));
       bits.push(`closed through: <b>${planClosedWord(p.closedThrough)}</b>`);
       bits.push(`<span title="${esc(basis)}">${side}stop <b>${stop ? esc(stop) : 'n/p'}</b> was hit</span>`);
+      if (Array.isArray(p.breachUntested) && p.breachUntested.length) bits.push(planUntestedHtml(p.breachUntested));
     } else {   // open
       const { px, at, src } = planPrice(sym);
       const pxAt = `${src} fetched ${fmtClockPt(at) || 'at an unknown time'}, 15-min delayed`;
@@ -1390,10 +1394,30 @@ function planCompact(rec, sym, full) {
         }
       }
       bits.push(`issued ${esc(p.issuedPt || 'n/p')}`);
+      if (Array.isArray(p.rebuiltTested) && p.rebuiltTested.length) bits.push(planRebuiltTestedHtml(p.rebuiltTested));
     }
     bits.push(`<span class="plan-asof" title="The state is as of the last analysis run. The Worker does not re-test the stop between analyses.">${esc(planAsOfText(p))}</span>`);
   }
   return planFixChip(rec) + bits.join(' · ') + thru;
+}
+
+/* ── Phase 23 · the plan's BARFIX fields (trading_dash b56dc53, planWire) ────
+ * All three are ABSENT unless set, so an older Worker and "nothing happened"
+ * read the same here, and both render nothing. Each provenance object is
+ * barfixRebuild's, printed through chanRepairedProvTxt(). Nothing here changes
+ * a state, a tier, a queue card or a count. */
+const planRebuiltTip = r => 'the Worker had no daily bar for this session and rebuilt it from Yahoo\'s hourly bars — ' + chanRepairedProvTxt(r);
+/** open: the sessions the stop was tested clear on rebuilt bars. */
+function planRebuiltTestedHtml(list) {
+  return list.map(r => `<span class="chrep" title="${esc(planRebuiltTip(r))}">${esc(r?.date ?? 'date n/p')} tested on hourly bars</span>`).join(' · ');
+}
+/** stopped on a rebuilt bar: the extreme came from hourly data. */
+function planRebuiltBreachHtml(r) {
+  return `<span class="amb" title="${esc(planRebuiltTip(r))}">extreme from hourly bars — no daily bar for ${esc(r?.date ?? 'date n/p')}</span>`;
+}
+/** a breach found past sessions the stop was never tested on. */
+function planUntestedHtml(ds) {
+  return `<span class="amb" title="breachUntested: sessions before the breach that had no bar in the feed, so the stop was never tested on them">earlier session${ds.length === 1 ? '' : 's'} ${esc(ds.join(', '))} never tested against the stop — no bar in the feed</span>`;
 }
 
 /** The full form: the compact line, then basis, history and how far it was checked. */
@@ -1407,7 +1431,12 @@ function planFull(rec, sym) {
     if (kind === 'closed' && p.closedReason) li.push(esc(p.closedReason));
     const ps = p.priorStop;
     if (ps) li.push(`prior ${esc(ps.side || '')} stop ${isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ps.breachPt || 'n/p')}`
-      + `${isNum(ps.breachExtreme) ? `, traded to ${esc(fmt(ps.breachExtreme))}` : ''}, closed through: ${planClosedWord(ps.closedThrough)}`);
+      + `${isNum(ps.breachExtreme) ? `, traded to ${esc(fmt(ps.breachExtreme))}` : ''}, closed through: ${planClosedWord(ps.closedThrough)}`
+      + (ps.breachRebuilt ? ` · ${planRebuiltBreachHtml(ps.breachRebuilt)}` : '')
+      + (Array.isArray(ps.breachUntested) && ps.breachUntested.length ? ` · ${planUntestedHtml(ps.breachUntested)}` : ''));
+    /* Phase 23: on a state the compact line does not annotate (unknown, stopped,
+     * closed), the rebuilt sessions the cursor did pass are still listed here. */
+    if (kind !== 'open' && Array.isArray(p.rebuiltTested) && p.rebuiltTested.length) li.push(`stop tested on rebuilt bars: ${planRebuiltTestedHtml(p.rebuiltTested)}`);
     const h = Array.isArray(p.stopHistory) ? p.stopHistory : null;
     if (h && h.length) li.push('stop history:' + h.map(x =>
       `<div class="plan-h">${esc(x.pt || 'n/p')} · <b>${isNum(x.stop) ? esc(fmt(x.stop)) : 'n/p'}</b> · ${esc(x.basis || 'basis n/p')}</div>`).join(''));
