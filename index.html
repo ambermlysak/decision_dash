@@ -1172,7 +1172,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-1';
+const DD_BUILD = 'rebuilt-p24-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2450,9 +2450,13 @@ function renderChannels() {
 
   let html = chanBoardStripHtml();
   for (const g of CHAN_GROUP_ORDER) {
-    /* Phase 22: the off-watchlist scan sits directly under Turn confirmed. */
-    if (g.key === 'at_rail') html += chanScanHtml();
-    const rows = G[g.key];
+    if (g.key === 'turn_confirmed') {
+      const edge = reads.filter(x => chanBoardGroup(x.r, x.s) === 'edge').map(x => ({ key: x.sym, sym: x.sym, s: x.s, ch: x.r.ch, scan: null, price: x.s.price }));
+      html += chanBoardEdgeHtml(edge) + chanBoardScanHtml();
+      continue;
+    }
+    if (g.key === 'at_rail') continue;
+    const rows = G[g.key].filter(x => !(x.r.ch && x.r.ch.near));
     html += `<h3 class="chgrp">${esc(g.label)} <span class="n">· ${rows.length}</span></h3>`
       + (g.caption ? `<div class="m10 chcap">${esc(g.caption)}</div>` : '');
     if (!rows.length) { html += `<div class="chempty">none on the watchlist in this batch</div>`; continue; }
@@ -2581,77 +2585,9 @@ function chanScanUniverseHtml(st) {
     <span class="dim">— ${esc(u.source || 'stats.universe.source n/p')}</span>`;
 }
 
-/** The header — always shown when there is a record (refused included). */
-function chanScanHeadHtml(rec) {
-  const st = rec.stats || {};
-  const S = state.chanScan;
-  const older = rec.ptDate && rec.requestedPt && rec.ptDate !== rec.requestedPt;
-  const ran = Date.parse(st.ranAt);
-  const date = older
-    ? `<b class="amb" title="${esc('the Worker served this record from its walk-back: no scan is stored for ' + rec.requestedPt)}">⚠ scan of ${esc(rec.ptDate)} — older than today (${esc(rec.requestedPt)})</b>`
-    : `scan of <b>${esc(rec.ptDate ?? 'ptDate n/p')}</b>`;
-  const age = isNum(ran) ? ` · <span class="csage${older ? ' amb' : ''}" data-ts="${ran}">${chanScanAgeTxt(ran)}</span>` : ` · ${chanScanNp('stats.ranAt')}`;
-  const cap = rec.capped === true
-    ? ` <b class="amb" title="${esc('capped: the Worker scans only the first stats.cap names in market-cap order after the watchlist is removed')}">· capped at ${chanScanInt(st, 'cap', 'stats.cap')} — ${chanScanInt(st, 'unscanned', 'stats.unscanned')} smaller names not scanned</b>`
-    : rec.capped === false ? '' : ` · ${chanScanNp('capped')}`;
-  const dro = st.droppedOptions || null;
-  const droTip = dro ? `below the chain OI floor ${dro.belowOi ?? 'n/p'} · no listed chain ${dro.noChain ?? 'n/p'} · chain fetch failed ${dro.fetchFailed ?? 'n/p'}` : 'stats.droppedOptions n/p';
-  const qsFail = st.enrichFailures && isNum(st.enrichFailures.quoteSummary) && st.enrichFailures.quoteSummary > 0
-    ? ` · <span title="quoteSummary failed for these rows: their chain passed, so they are kept, with no earnings date">${st.enrichFailures.quoteSummary} earnings read failed</span>` : '';
-  /* Phase 23: stats.repaired / stats.repairFailed count NAMES (a name with at least
-     one bar rebuilt / at least one empty bar not rebuilt), not bars; shown when non-zero. */
-  const rep = [
-    isNum(st.repaired) && st.repaired > 0 ? `<span class="chrep" title="${esc('stats.repaired: scanned names with at least one empty daily bar rebuilt from Yahoo\'s hourly bars')}">${st.repaired} name${st.repaired === 1 ? '' : 's'} read on a rebuilt bar</span>` : '',
-    isNum(st.repairFailed) && st.repairFailed > 0 ? `<span class="amb" title="${esc('stats.repairFailed: scanned names with at least one empty daily bar the Worker could not rebuild; those bars were dropped')}">${st.repairFailed} name${st.repairFailed === 1 ? '' : 's'} with a bar that could not be rebuilt</span>` : '',
-  ].filter(Boolean).map(x => ` · ${x}`).join('');
-  return `<div class="cshead">${date}${age}
-    <div>${chanScanInt(st, 'scanned', 'stats.scanned')} scanned of ${chanScanInt(st, 'universeSize', 'stats.universeSize')} in the universe
-      <span class="m10">(off the watchlist; ${chanScanInt(st, 'onWatchlist', 'stats.onWatchlist')} watchlist names removed first)</span>${cap}</div>
-    <div>${chanScanInt(st, 'turned', 'stats.turned')} turned · <span title="${esc(droTip)}">${dro ? chanScanInt(dro, 'total', 'stats.droppedOptions.total') : chanScanNp('stats.droppedOptions')} dropped for options</span>
-      · ${chanScanInt(st, 'unenriched', 'stats.unenriched')} unenriched${qsFail}${rep}</div>
-    <div class="m10">universe: ${chanScanUniverseHtml(st)}</div>
-    <div class="m10">Source: Worker channel scan (cron, 2:00pm PT), GET /api/channel/scan · fetched ${esc(fmtClock(S.fetchedAt) || 'n/p')} · no verdict on any row</div></div>`;
-}
 function chanScanAgeTxt(ts) {
   const age = Date.now() - ts;
   return age < 0 ? `ran ${fmtClock(ts)} (later than this browser's clock)` : `ran ${fmtClock(ts)} · ${ageString(age)} ago`;
-}
-
-/** Ticker cell for a scan row: no changePct ships, so none is shown. */
-function chanScanTickerCell(row) {
-  const sym = String(row.ticker || '');
-  return `<td><a class="tick" href="#ticker/${encodeURIComponent(sym)}" title="${esc(sym)} → its ticker page">${esc(sym)}</a>
-    <div class="m10">${esc(row.name || '')}</div>
-    <div class="m10">${isNum(row.price) ? esc(fmt(row.price)) : chanScanNp('price')}</div></td>`;
-}
-/** The ET date of a shipped earningsTs, for display; null when there is none. */
-function chanScanEarnIso(ts) {
-  const t = Date.parse(ts);
-  return isNum(t) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(t)) : null;
-}
-/** Options and earnings: the chain OI and the earnings date with its days-away,
- *  as shipped. Unenriched rows say so and show neither. */
-function chanScanOptEarnHtml(row) {
-  if (row.enriched !== true && row.chainOi == null) {
-    return `<span class="dim" title="${esc(row.unenrichedReason || 'unenrichedReason not published')}">not enriched — beyond the scan's enrichment limit</span>`;
-  }
-  const oi = isNum(row.chainOi) ? `chain OI <b>${esc(fmt(row.chainOi, 0))}</b>${row.chainExpiry ? ` <span class="m10">(${esc(String(row.chainExpiry))})</span>` : ''}` : chanScanNp('chainOi');
-  let earn;
-  if (row.enriched !== true) earn = `<span class="amb">earnings not read</span> <span class="m10">— ${esc(row.unenrichedReason || 'unenrichedReason not published')}</span>`;
-  else if (!row.earningsTs) earn = `<span class="dim">${esc(row.earningsReason || 'no earnings date shipped')}</span>`;
-  else {
-    const d = row.daysToEarnings;
-    earn = `earnings ${esc(chanScanEarnIso(row.earningsTs) || String(row.earningsTs))}${isNum(d) ? ` · ${d < 0 ? `passed ${Math.abs(d)}d ago` : `in ${d} days`}` : ''} ${
-      sessionTag({ session: row.earningsSession, ts: row.earningsTs })} ${estimateTag({ isEstimate: row.earningsIsEstimate })}`;
-  }
-  return `${oi}<div class="m10">${earn}</div>`;
-}
-/** The batch-row shape stage 4 reads, built from a scan row: its earnings fields,
- *  no rating, and a flag so the verdict line says off-watchlist. */
-function chanScanStageRow(row) {
-  return { _chanScan: true, symbol: row.ticker, rating: null,
-    earningsDate: row.earningsTs ? chanScanEarnIso(row.earningsTs) : null, daysToEarnings: row.daysToEarnings ?? null,
-    earningsTs: row.earningsTs ?? null, earningsSession: row.earningsSession, earningsIsEstimate: row.earningsIsEstimate ?? null };
 }
 
 /** + watch: a two-step confirm whose text is the Names add control's own
@@ -2682,67 +2618,6 @@ async function chanScanWatchGo(ev, sym) {
   } finally { chanScanUi.busy = null; renderChannels(); }
 }
 
-const CHAN_SCAN_HEAD = [
-  { label: 'Ticker',               cls: 'chc-tick' },
-  { label: 'Channel call',         cls: 'chc-call' },
-  { label: 'Position',             cls: 'chc-pos' },
-  { label: 'The channel',          cls: 'chc-shape' },
-  { label: 'Plan',                 cls: 'chc-plan' },
-  { label: 'Options and earnings', cls: 'chc-expr' },
-];
-const CHAN_SCAN_NO_VERDICT = 'off-watchlist — no verdict';
-
-/** The section, placed directly under the watchlist's Turn confirmed group. */
-function chanScanHtml() {
-  const s = chanScanStateOf();
-  const head = `<h3 class="chgrp">Off-watchlist · confirmed turns${s.st === 'record' ? ` <span class="n">· ${(s.rec.rows || []).filter(r => r?.channel?.state === 'turn_confirmed').length}</span>` : ''}</h3>`;
-  const box = (cls, t) => `${head}<div class="${cls}">${t}</div>`;
-  state.chanScanAssert = { asserted: 0, bad: 0 };
-  if (s.st === 'not-loaded') return box('chempty', state.chanScan.inflight ? 'loading the off-watchlist scan…' : 'the off-watchlist scan has not been fetched on this view yet');
-  if (s.st === 'route-absent') return box('chempty', esc(s.reason));
-  if (s.st === 'failed') return box('chempty', `<span class="dn">the off-watchlist scan could not be read</span> — ${esc(s.reason)}`);
-  if (s.st === 'no-record') return box('chempty', `no scan record — ${esc(s.reason)}${s.requestedPt ? ` <span class="m10">(requested ${esc(s.requestedPt)})</span>` : ''}`);
-  if (s.st === 'off-schema') return box('chempty', esc(s.reason));
-  const rec = s.rec;
-  let html = head + chanScanHeadHtml(rec);
-  if (s.st === 'refused') return html + `<div class="csban amb" title="rows is null on this record: a refusal or an unreadable universe, not a scan that found nothing">⚠ no rows — ${esc(s.reason)}</div>`;
-  if (rec.complete === false) {
-    const st = rec.stats || {};
-    const how = rec.stoppedAt
-      ? `stopped at name ${isNum(rec.stoppedAt.index) ? rec.stoppedAt.index + 1 : '?'} (${esc(String(rec.stoppedAt.ticker ?? '?'))}) — ${esc(rec.stoppedAt.reason || '')}`
-      : esc(rec.reason || 'reason not published');
-    html += `<div class="csban amb">⚠ scan incomplete — ${how} · ${chanScanInt(st, 'scanned', 'stats.scanned')} of ${chanScanInt(st, 'universeSize', 'stats.universeSize')} read.
-      The rows below are the ones it kept; names it did not reach are not shown.</div>`;
-  } else if (rec.complete !== true) html += `<div class="csban amb">${chanScanNp('complete')} — whether this scan finished is not stated</div>`;
-  const all = Array.isArray(rec.rows) ? rec.rows : [];
-  const rows = all.filter(r => r && r.channel && r.channel.state === 'turn_confirmed');
-  const other = all.length - rows.length;
-  if (!rows.length) {
-    html += `<div class="chempty">${rec.complete === true ? 'scan complete — no confirmed turns off the watchlist' : 'no confirmed turns among the names this scan read'}</div>`;
-  } else {
-    const NC = CHAN_SCAN_HEAD.length;
-    let asserted = 0, bad = 0;
-    const assertTr = (tr, key) => { asserted++; if (!tableAssertRow(tableCellsOf(tr), NC, 'CHAN_SCAN_ROW_CELL_MISMATCH', key)) bad++; return tr; };
-    html += `<table class="chtab"><thead><tr>${CHAN_SCAN_HEAD.map(h => `<th class="${h.cls}">${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`;
-    for (const row of rows) {
-      const ch = row.channel, sym = String(row.ticker || ''), key = 'scan:' + sym;
-      const open = (state.chanOpen || []).includes(key);
-      html += assertTr(`<tr class="row" onclick="chanToggle(event,'${esc(key)}')">`
-        + chanScanTickerCell(row)
-        + `<td class="chcell">${chanCallHtml(ch, CHAN_SCAN_NO_VERDICT)}</td>`
-        + `<td class="chcell">${chanPosBar(ch)}<div class="m10">${chanAsOf(ch)}</div></td>`
-        + `<td class="chcell">${chanShapeHtml(ch)}</td>`
-        + `<td class="chcell">${chanPlanHtml(ch, false)}</td>`
-        + `<td class="chcell">${chanScanOptEarnHtml(row)}${chanScanWatchHtml(sym)}</td>`
-        + `</tr>`, key);
-      if (open) html += assertTr(`<tr class="chexp"><td colspan="${NC}">${chanStagesHtml(ch, sym, chanScanStageRow(row))}</td></tr>`, key + ' expander');
-    }
-    html += `</tbody></table><div class="m10" style="margin-top:4px">click a row for the five stages · these rows feed nothing else on this page</div>`;
-    state.chanScanAssert = { asserted, bad };
-  }
-  if (other) html += `<div class="m10 amb">${other} row${other === 1 ? '' : 's'} on this record ${other === 1 ? 'is' : 'are'} not turn_confirmed — not rendered; the scan publishes confirmed turns only</div>`;
-  return html;
-}
 /** Shown rows, for the header's separate phrase. 0 in every non-record state. */
 function chanScanShown() {
   const s = chanScanStateOf();
@@ -2957,6 +2832,179 @@ function chanBoardGo(key) {
   if (!el) return;
   el.scrollIntoView({ block: 'center' });
   el.classList.add('chbflash'); setTimeout(() => el.classList.remove('chbflash'), 1500);
+}
+
+/* ── 2 · the chart, the cards and Details ── */
+/** The fitted window's closes in their channel. '' when no series shipped: no chart, no
+ *  placeholder (Details says so for a scan row). not_channel draws dashed and neutral. */
+function chanBoardChart(x, big) {
+  const ch = x.ch, se = ch.series;
+  if (!se || !Array.isArray(se.closes) || !Array.isArray(se.x)) return '';
+  const pts = se.closes.map((c, i) => ({ x: se.x[i], y: c, d: se.dates?.[i] })).filter(p => isNum(p.x) && isNum(p.y));
+  if (pts.length < 2) return '';
+  const W = big ? 640 : 268, H = big ? 200 : 120, L = 4, R = 9, T = 7, B = 7;
+  const neutral = ch.state === 'not_channel', side = chanBoardSide(ch);
+  const line = [ch.mid, ch.slopePerBar, ch.sigma, ch.evalX].every(isNum);
+  const rail = line ? chanP('railZ') : null, band = line ? chanP('bandZ') : null;
+  const at = (k, xv) => ch.mid + ch.slopePerBar * (xv - ch.evalX) + k * ch.sigma;
+  const x0 = pts[0].x, x1 = line ? ch.evalX : pts[pts.length - 1].x;
+  const zone = side && !neutral && rail != null && band != null ? (side === 'lower' ? -1 : 1) : 0;
+  const ys = pts.map(p => p.y);
+  if (isNum(x.price)) ys.push(x.price);
+  if (line) ys.push(at(0, x0), at(0, x1));
+  if (rail != null) ys.push(at(-rail, x0), at(-rail, x1), at(rail, x0), at(rail, x1));
+  if (zone) ys.push(at(zone * band, x0), at(zone * band, x1));
+  const lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
+  const X = v => (L + (v - x0) / ((Math.max(x1, pts[pts.length - 1].x) - x0) || 1) * (W - L - R)).toFixed(2);
+  const Y = v => (T + (hi - v) / span * (H - T - B)).toFixed(2);
+  const quad = (a, b, cls) => `<path class="${cls}" d="M${X(x0)},${Y(at(a, x0))}L${X(x1)},${Y(at(a, x1))}L${X(x1)},${Y(at(b, x1))}L${X(x0)},${Y(at(b, x0))}Z"/>`;
+  const dash = k => `<line class="fit" x1="${X(x0)}" y1="${Y(at(k, x0))}" x2="${X(x1)}" y2="${Y(at(k, x1))}"/>`;
+  const rep = new Set((chanRepaired(ch) || []).map(r => r.date));
+  return `<svg class="chbchart" viewBox="0 0 ${W} ${H}" data-lo="${lo}" data-hi="${hi}" role="img" aria-label="${esc(`${x.sym}, ${chanBoardWord(ch, x.s && x.s.swingSignal != null)}, last ${pts.length} sessions`)}">${
+    rail == null ? '' : neutral ? dash(-rail) + dash(rail) : quad(-rail, rail, 'band')}${
+    zone ? quad(zone * rail, zone * band, `zone ${chanBoardCls(side)}`) : ''}${line ? dash(0) : ''}
+    <polyline class="px${neutral ? ' neu' : ''}" points="${pts.map(p => X(p.x) + ',' + Y(p.y)).join(' ')}"/>${
+    pts.filter(p => rep.has(p.d)).map(p => `<circle class="rep" cx="${X(p.x)}" cy="${Y(p.y)}" r="3"/>`).join('')}${
+    line && isNum(x.price) ? `<circle class="end ${neutral ? 'mid' : chanBoardCls(side) || 'mid'}" cx="${X(ch.evalX)}" cy="${Y(x.price)}" r="5"/>` : ''}</svg>`;
+}
+
+/** A failed check in two or three words, by shipped key. */
+function chanBoardOpenWord(c, ch) {
+  switch (c.key) {
+    case 'at_edge': return 'not at the edge';
+    case 'tilt_ok': return ch.tilt === 'falling' ? 'slopes down' : ch.tilt === 'rising' ? 'slopes up' : 'slopes against';
+    case 'touched': return isNum(ch.touches?.lower) && isNum(ch.touches?.upper) ? `touched only ${ch.touches.lower + ch.touches.upper}×` : 'too few touches';
+    case 'earnings_ok': return (ch.vetoes || []).some(v => v.kind === 'earnings' && v.checked === false) ? 'earnings date unknown' : 'earnings soon';
+    case 'turned': return 'no turn yet';
+    default: return String(c.detail || c.key);
+  }
+}
+/** One confidenceMissing entry in plain words; an unknown kind prints as shipped. */
+function chanBoardMissing(m, ch) {
+  switch (m.kind) {
+    case 'earnings': return chanBoardOpenWord({ key: 'earnings_ok' }, ch);
+    case 'touches': return chanBoardOpenWord({ key: 'touched' }, ch);
+    case 'tilt': return `${chanBoardOpenWord({ key: 'tilt_ok' }, ch)}, against the trade`;
+    case 'void': return 'price past the wrong-if level';
+    case 'verdict': return ch.verdictRating == null ? 'no daily verdict' : `daily verdict is ${ch.verdictRating}`;
+    default: return String(m.detail || m.kind);
+  }
+}
+const chanBoardDate = ts => { const t = Date.parse(ts); return isNum(t) ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: '2-digit' }).format(new Date(t)).replace(/, (\d\d)$/, ", '$1") : null; };
+/** "2026-12-30" → "Dec 30"; anything else as shipped. */
+function chanBoardDay(iso) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
+  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }) : String(iso ?? 'date n/p');
+}
+function chanBoardEarnings(x) {
+  const e = x.scan || x.s || {};
+  const date = x.scan ? (e.earningsTs ? chanBoardDate(e.earningsTs) : null) : e.earningsDate;
+  if (date) return esc(date) + (e.earningsIsEstimate === true ? ' est.' : '') + (isNum(e.daysToEarnings) && e.daysToEarnings < 0 ? ' · passed' : '');
+  const why = x.scan ? (e.earningsReason || e.unenrichedReason || 'no earnings date on this scan row')
+    : e.quoteType === 'ETF' || e.quoteType === 'MUTUALFUND' ? 'a fund reports no earnings' : 'no earnings date on this row';
+  return absent(why);
+}
+function chanBoardLevels(x) {
+  const ch = x.ch, buy = chanBoardSide(ch) === 'lower', p = ch.plan;
+  if (!p) return `<div class="chbck">${'plan' in ch ? 'No levels published for this row' : chanNp('plan')}</div>`;
+  const n = k => chanNum(p, k, 'plan.' + k, 2);
+  const rr = isNum(p.rrMid) ? `${p.rrMid.toFixed(1)} to 1` : absent(p.rrReason || ('rrMid' in p ? 'plan.rrMid is null with no reason' : 'plan.rrMid is not on this payload'));
+  return `<dl class="chblv"><dt>${buy ? 'Buy' : 'Sell'} zone</dt><dd>${n('entryLow')} – ${n('entryHigh')}</dd>
+    <dt>Target (middle)</dt><dd>${n('targetMid')}</dd><dt>Wrong if close ${buy ? 'below' : 'above'}</dt><dd>${n('voidClose')}</dd>
+    <dt>Reward to risk</dt><dd>${rr}</dd><dt>Earnings</dt><dd>${chanBoardEarnings(x)}</dd></dl>`;
+}
+function chanBoardMeter(x) {
+  const ch = x.ch;
+  if (!Array.isArray(ch.checks)) return `<div class="chbck" title="channel.checks is ${'checks' in ch ? 'null' : 'not on this payload'}">checks ${x.scan && !('checks' in ch) ? 'after the next scan' : 'not published'}</div>`;
+  const open = ch.checks.filter(c => c.pass !== true);
+  return `<div class="chbck"><div class="chbseg" aria-hidden="true">${ch.checks.map(c => `<i class="${c.pass === true ? 'on' : ''}"></i>`).join('')}</div>
+    <div><b>${isNum(ch.checksPassed) ? ch.checksPassed : 'n/p'} of ${ch.checks.length}</b>${open.length ? ` · open: ${open.map(c => esc(chanBoardOpenWord(c, ch))).join('; ')}` : ''}</div></div>`;
+}
+const chanBoardNoted = ch => Boolean((chanDropped(ch) || []).length || (chanRepaired(ch) || []).length);
+
+/** Details: short label/value rows. Technical words live here and nowhere else on the tab. */
+function chanBoardDetails(x) {
+  const ch = x.ch, g = ch.gate || {}, t = ch.touches, st = ch.stretch, rows = [];
+  const add = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
+  const why = ch.state === 'not_channel' && Array.isArray(g.reasons) ? g.reasons.map(r => esc(r.detail || r.kind)).join(' · ') : '';
+  add('Channel', `ADX ${chanNum(g, 'adx', 'gate.adx', 1)} · ${chanNum(ch, 'widthAtr', 'widthAtr', 1)} ATR wide · touched ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)}× low, ${chanNum(t, 'upper', 'touches.upper', 0)}× high` : chanNp('touches')} · ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}${why ? `<br />${why}` : ''}`);
+  const read = st != null && st.barsAgo != null, lb = chanP('turnLookback');
+  add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} · read ${esc(chanBoardDay(st.asOf))}`
+    : `not read: no close at an edge in the last ${lb == null ? 'few' : lb + 1} sessions`);
+  const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
+  add('Turn', !sig ? chanNp('turn.signals') : !read ? 'nothing to turn from yet'
+    : [['stoch-cross', 'Stoch cross'], ['macd-hist', 'MACD'], ['back-inside', 'back inside']].map(([k, w]) => `${w} ${sig.includes(k) ? '✓' : '✗'}`).join(' · '));
+  const v = Array.isArray(ch.vetoes) ? ch.vetoes : null, ok = (ch.checks || []).find(c => c.key === 'earnings_ok' && c.pass === true);
+  const warn = [];
+  if (ch.state === 'breaking') warn.push(`<b class="dn">${esc(chanBoardWord(ch))}</b>: ${chanBreakingHtml(ch.breaking || null)}`);
+  if (!v) warn.push(chanNp('vetoes'));
+  else {
+    if (ok) warn.push(esc(ok.detail) + ' ✓');
+    for (const w of v) warn.push(w.kind === 'news' && w.checked === false ? `<span title="${esc(w.detail || '')}">news not checked</span>` : `<span class="amb">${esc(w.detail || w.kind)}</span>`);
+  }
+  add('Watch-outs', warn.join(' · '));
+  const miss = Array.isArray(ch.confidenceMissing) ? ch.confidenceMissing : [];
+  add('Confidence', ch.confidence == null ? (!('confidence' in ch) ? chanNp('confidence') : 'graded only after a turn')
+    : `${esc(chanConfWord(ch.confidence))}${miss.length ? ` · ${miss.map(m => `<span title="${esc(m.detail || '')}">${esc(chanBoardMissing(m, ch))}</span>`).join(', ')}` : ''}`);
+  /* `conflict` is computed only at an edge (at_rail, turn_confirmed). On every other row a
+   * false means "not compared", so it never reads as agreement there. */
+  const vr = ch.verdictRating, edge = ch.state === 'at_rail' || ch.state === 'turn_confirmed';
+  add('Daily verdict', x.scan ? 'not on your list' : !('verdictRating' in ch) ? chanNp('verdictRating') : vr == null ? 'none under 48 hours old · no view'
+    : ch.conflict === true ? `<span class="amb">${esc(vr)} · disagrees</span>` : vr !== 'BUY' && vr !== 'SELL' ? `${esc(vr)} · no view` : edge ? `${esc(vr)} · agrees` : `${esc(vr)} · compared only at an edge`);
+  add('Option', x.scan ? (isNum(x.scan.chainOi) ? `${esc(fmt(x.scan.chainOi, 0))} contracts open, nearest expiry ${esc(chanBoardDay(x.scan.chainExpiry))}` : absent(x.scan.unenrichedReason || 'chainOi is not on this row', 'chain not checked'))
+    : `${chanExpressHtml(x.sym, ch)} <a href="#options/${encodeURIComponent(x.sym)}">Options →</a>`);
+  const notes = [];
+  if (chanDroppedTxt(ch)) notes.push(`<span class="amb" title="${esc(CHAN_DROP_TIP)}">${esc(chanDroppedTxt(ch))}</span>`);
+  if (chanRepairedHtml(ch)) notes.push(chanRepairedHtml(ch) + (chanRepaired(ch) || []).map(r => `<br />${esc(chanRepairedProvTxt(r))}`).join(''));
+  if (!ch.series) notes.push(x.scan ? 'chart after the next scan' : 'no chart: this Worker sent no price series');
+  if (x.scan && x.scan.enriched !== true) notes.push(esc(x.scan.unenrichedReason || 'earnings and options not checked'));
+  if (notes.length) add('Data notes', notes.join('<br />'));
+  const S = state.chanScan, stt = S.env?.stats || {}, ran = Date.parse(stt.ranAt);
+  add('As of', `bars through ${ch.asOf ? esc(ch.asOf) : chanNp('asOf')} · ${x.scan ? `scan ${esc(String(S.env?.ptDate))}${isNum(ran) ? `, <span class="csage" data-ts="${ran}">${chanScanAgeTxt(ran)}</span>` : ''} · ${chanScanUniverseHtml(stt)}` : `prices fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}`}
+    <span class="badges ${x.scan ? '' : 'chbbadges'}">${x.scan ? renderBadges(S.env?._meta, S.fetchedAt, 'scan') : renderBadges(state.meta, state.fetchedAt, 'watchlist')}</span>${chanSettingsLine()}`);
+  return `<dl class="chbdt">${rows.join('')}</dl>${x.scan ? chanScanWatchHtml(x.sym) : ''}`;
+}
+/** Native <details>: its state is mirrored into state.chanOpen so a re-render keeps it. */
+function chanBoardKeep(key, open) {
+  const o = (state.chanOpen || []).filter(k => k !== key);
+  state.chanOpen = open ? [...o, key] : o;
+}
+function chanBoardCard(x) {
+  const ch = x.ch, side = chanBoardSide(ch), row = x.scan || x.s, chg = row.changePct;
+  const past = Array.isArray(ch.confidenceMissing) && ch.confidenceMissing.some(m => m.kind === 'void');
+  return `<article class="chbcard ${chanBoardCls(side)}" id="chb-${esc(x.key)}">
+    <div class="chbhd"><div><a class="tk" href="#ticker/${encodeURIComponent(x.sym)}"${row.name ? '' : ' title="company name is not on the watchlist batch row"'}>${esc(x.sym)}</a>${
+      chanBoardNoted(ch) ? '<span class="chbdot" role="img" aria-label="data note" title="data note — see Details"></span>' : ''}${row.name ? `<div class="nm">${esc(row.name)}</div>` : ''}</div>
+      <div class="px">${isNum(x.price) ? esc(fmt(x.price)) : absent('no price on this row')}<small class="${!isNum(chg) ? 'dim' : chg > 0 ? 'up' : chg < 0 ? 'dn' : 'flat'}">${isNum(chg) ? esc(fmtPct(chg, 1)) : absent(x.scan ? 'the scan publishes no day change' : 'no day change on this row')}</small></div></div>
+    <div class="chbpill${ch.near ? ' near' : ''}">${side ? (side === 'lower' ? '▲ ' : '▼ ') : ''}${esc(chanBoardWord(ch))}</div>
+    ${past ? '<div class="chbvoid">Price is past the wrong-if level</div>' : ''}${chanBoardChart(x, false)}${chanBoardLevels(x)}${chanBoardMeter(x)}
+    <details class="chbdet" ${(state.chanOpen || []).includes(x.key) ? 'open' : ''} ontoggle="chanBoardKeep('${esc(x.key)}',this.open)"><summary>Details</summary>${chanBoardDetails(x)}</details></article>`;
+}
+/** checksPassed descending (none published last), then distance from the middle. */
+const chanBoardSort = (a, b) => (b.ch.checksPassed ?? -1) - (a.ch.checksPassed ?? -1) || Math.abs(b.ch.z ?? 0) - Math.abs(a.ch.z ?? 0) || a.sym.localeCompare(b.sym);
+function chanBoardEdgeHtml(items) {
+  return chanBoardHead('Your list · at an edge', items.length, chanBoardAsOfSpan())
+    + (items.length ? `<div class="chbgrid">${[...items].sort(chanBoardSort).map(chanBoardCard).join('')}</div>` : '<div class="chbempty">None right now</div>');
+}
+/** The scan section. Every scan state keeps its own words; none renders as an empty grid. */
+function chanBoardScanHtml() {
+  const s = chanScanStateOf(), T = 'Off your list · turned';
+  if (s.st !== 'record' && s.st !== 'refused') {
+    const say = s.st === 'not-loaded' ? (state.chanScan.inflight ? 'Loading the scan…' : 'The scan has not been fetched yet')
+      : s.st === 'no-record' ? `No scan record: ${s.reason}` : s.st === 'failed' ? `The scan could not be read: ${s.reason}` : s.reason;
+    return chanBoardHead(T, '') + `<div class="chbempty">${esc(say)}</div>`;
+  }
+  const rec = s.rec, st = rec.stats || {}, items = chanBoardScanRows();
+  const older = rec.ptDate && rec.requestedPt && rec.ptDate !== rec.requestedPt;
+  const n = `${s.st === 'refused' ? '—' : items.length} of ${chanScanInt(st, 'scanned', 'stats.scanned')} scanned${
+    rec.capped === true ? ` · <span class="amb" title="only the largest names were read">${chanScanInt(st, 'unscanned', 'stats.unscanned')} not reached</span>` : ''}`;
+  let html = chanBoardHead(T, n, `<span class="chbscan${older ? ' amb' : ''}"${older ? ` title="${esc('no scan is stored for ' + rec.requestedPt)}"` : ''}>${older ? '⚠ older ' : ''}scan ${esc(chanBoardDay(rec.ptDate))}</span>`);
+  if (s.st === 'refused') return html + `<div class="chbwarn">No rows: ${esc(s.reason)}</div>`;
+  if (rec.complete !== true) html += `<div class="chbwarn">${rec.complete === false ? `Scan incomplete: ${esc(rec.stoppedAt?.reason || rec.reason || 'no reason given')}` : 'This record does not say whether the scan finished'}</div>`;
+  const other = rec.rows.length - items.length;
+  if (other) html += `<div class="chbwarn">${other} row${other === 1 ? '' : 's'} not shown: not a confirmed turn</div>`;
+  return html + (items.length ? `<div class="chbgrid">${items.sort(chanBoardSort).map(chanBoardCard).join('')}</div>`
+    : `<div class="chbempty">${rec.complete === true ? 'None turned' : 'None turned among the names read'}</div>`);
 }
 
 /* ── Names: the Channel column (phase 21; replaces Swing, still 7 columns) ── */
