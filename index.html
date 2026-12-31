@@ -1124,7 +1124,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-4';
+const DD_BUILD = 'rebuilt-p24-5';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2760,25 +2760,20 @@ function namesChannelCell(s) {
     + (chanRepairedTxt(ch) ? ` · ${chanRepairedTxt(ch)}` : '')
     + ` · rail ±${chanPTxt('railZ')}σ · decided by the Worker, never here`;
   const conflict = ch.conflict === true ? `<div class="amb">conflicts with ${esc(String(ch.verdictRating))}</div>` : '';
+  const word = esc(chanBoardWord(ch, chanExtended(s, r)));
   let inner;
   if (ch.state === 'turn_confirmed') {
     const conf = chanConfWord(ch.confidence);
-    inner = `<b class="${chanCallCls(ch.call)}">${esc(String(ch.call))}</b> ${conf ? esc(conf) : chanNp('confidence')} ${z}`;
-  } else if (ch.state === 'at_rail') {
-    inner = `${esc(String(ch.side))} · waiting ${z}`;
-  } else if (ch.state === 'breaking') {
-    inner = `breaking ${esc(String(ch.breaking?.side ?? ch.side))} ${z}`;
-  } else if (ch.state === 'mid') {
-    inner = `mid ${z}`;
+    inner = `<b class="${chanCallCls(ch.call)}">${word}</b> ${conf ? esc(conf) : chanNp('confidence')} ${z}`;
   } else if (ch.state === 'not_channel') {
     const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
     const ttl = tip + ' · gate.reasons: ' + (rs.map(x => x.detail || x.kind).join(' · ') || 'none published');
     if (chanExtended(s, r)) {
-      return `<td class="chnm" title="${esc(ttl + ' · swingSignal ' + s.swingSignal + ' (the Worker\'s ±swingThreshold test): extended in a trend, ' + chanExtSide(s) + ' — unscored, no call')}">extended · not a channel ${z}<div class="dim">${esc(chanFirstReason(ch))}</div></td>`;
+      return `<td class="chnm" title="${esc(ttl + ' · swingSignal ' + s.swingSignal + ' (the Worker\'s ±swingThreshold test): stretched in a trend, ' + chanExtSide(s) + ' — unscored, no call')}">${word} ${z}<div class="dim">${esc(chanBoardReason(ch))}</div></td>`;
     }
-    return `<td class="chnm" title="${esc(ttl)}"><span class="dim">not a channel: ${esc(chanFirstReason(ch))}</span> ${z}</td>`;
+    return `<td class="chnm" title="${esc(ttl)}"><span class="dim">${word}: ${esc(chanBoardReason(ch))}</span> ${z}</td>`;
   } else {
-    inner = `${esc(chanStateWord(ch.state))} ${z}`;
+    inner = `${word} ${z}`;
   }
   return `<td class="chnm" title="${esc(tip)}">${inner}${conflict}</td>`;
 }
