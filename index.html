@@ -214,8 +214,9 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
 .chbsec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 28px 0 12px; }
 .chbsec h2 { font-family: var(--sans); font-size: 17px; font-weight: 600; color: var(--ink-0); }
 .chbsec .n { color: var(--ink-2); font-size: 13px; }
-.chbsec .chbasof, .chbsec .chbscan { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
-.chbsec .chbasof .amb, .chbsec .chbscan.amb { color: var(--amber); }
+.chbasof { margin-top: 20px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); }
+.chbsec .chbscan { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--amber); }
+.chbdt [hidden] { display: none; }
 .chbempty { color: var(--ink-3); font-size: 13px; }
 .chbwarn { color: var(--amber); font-size: 13px; margin: 0 0 10px; }
 .chbstrip { display: block; width: 100%; }
@@ -1124,7 +1125,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-5';
+const DD_BUILD = 'rebuilt-p24-6';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1255,14 +1256,42 @@ function fmtPct(v, d = 1) {
   return (v > 0 ? '+' : '') + v.toFixed(d) + '%';
 }
 
-function fmtClock(ms) {
-  if (!isNum(ms)) return null;
-  const dt = new Date(ms);
-  if (Number.isNaN(dt.getTime())) return null;
-  return dt.toLocaleString('en-US', {
-    month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
-  });
+/* ── THE DATE PAIR (Amber, 2026-12-31). Every date a reader sees goes through
+ * ddDay ("Dec 31") or ddStamp ("Dec 31, 15:36"): PT, 24-hour, and the year only
+ * when it is not the current PT year ("Dec 31, 2025"). DISPLAY ONLY — never sort,
+ * compare, key or request on what these return. ── */
+const DD_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let ddYr = null;
+function ddYear() {   // the current PT year, re-read at most once a minute
+  const now = queueNow(), k = Math.floor(now / 60000);
+  if (!ddYr || ddYr.k !== k) ddYr = { k, y: ptPartsOf(now).iso.slice(0, 4) };
+  return ddYr.y;
 }
+const ddDmy = (y, m, d) => DD_MON[m - 1] && d >= 1 && d <= 31
+  ? `${DD_MON[m - 1]} ${d}${String(y) === ddYear() ? '' : ', ' + y}` : null;
+/** A calendar date ("2026-12-31", or the Worker's "Dec 31, '26") prints as the day it
+ *  names, with no time-zone shift; epoch ms print as their PT day. Anything else comes
+ *  back as shipped, and nothing at all comes back null. */
+function ddDay(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return isNum(v) && !Number.isNaN(new Date(v).getTime()) ? ddDay(ptPartsOf(v).iso) : null;
+  const t = String(v), a = /^(\d{4})-(\d\d)-(\d\d)$/.exec(t), b = /^([A-Z][a-z]{2}) (\d{1,2}), (?:'(\d\d)|(\d{4}))$/.exec(t);
+  return (a ? ddDmy(+a[1], +a[2], +a[3]) : b ? ddDmy(b[4] ? +b[4] : 2000 + +b[3], DD_MON.indexOf(b[1]) + 1, +b[2]) : null) ?? t;
+}
+/** An instant, epoch ms or an ISO string with a zone. null when it is not one. */
+function ddStamp(v) {
+  const ms = typeof v === 'string' ? Date.parse(v) : v;
+  if (!isNum(ms) || ms <= 0 || Number.isNaN(new Date(ms).getTime())) return null;
+  const p = ptPartsOf(ms), two = n => String(n).padStart(2, '0');
+  return `${ddDay(p.iso)}, ${two(Math.floor(p.minutes / 60))}:${two(p.minutes % 60)}`;
+}
+/** ISO dates inside shipped sentences, reprinted in the same format. The words are untouched. */
+const ddText = t => String(t ?? '').replace(/\b\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d))?(?![\w-])/g,
+  m => (m.length > 10 ? ddStamp(m) : ddDay(m)) ?? m);
+const escD = t => esc(ddText(t));
+
+/* The two older names, kept for their callers: both are ddStamp. */
+const fmtClock = ddStamp;
 function ageString(ms) {
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;
@@ -1859,12 +1888,13 @@ function chanPTxt(key) {
  * to be unpublished rather than assumed. ── */
 function chanMacdTxt() { return `${chanPTxt('macdFast')}/${chanPTxt('macdSlow')}/${chanPTxt('macdSignal')}`; }
 /** Stage 3's one compact settings line. */
-function chanSettingsLine() {
+const chanSettingsLine = () => `<div class="m10">${chanSettingsTxt()}</div>`;
+function chanSettingsTxt() {
   const m = chanPTxt('stochMode');
   const st = m === 'slow' ? `slow ${chanPTxt('period')}/${chanPTxt('stochSmooth')}/${chanPTxt('stochD')}`
     : m === 'fast' ? `fast ${chanPTxt('period')}/${chanPTxt('stochD')}` : `${m} ${chanPTxt('period')}/${chanPTxt('stochSmooth')}/${chanPTxt('stochD')}`;
   const tip = 'read from channelParams on the batch envelope: rsiPeriod · stochMode, period (%K length), stochSmooth, stochD · cciPeriod · macdFast/macdSlow/macdSignal';
-  return `<div class="m10" title="${esc(tip)}">settings: RSI ${esc(chanPTxt('rsiPeriod'))} · stochastic ${esc(st)} · CCI ${esc(chanPTxt('cciPeriod'))} · MACD ${esc(chanMacdTxt())}</div>`;
+  return `<span title="${esc(tip)}">settings: RSI ${esc(chanPTxt('rsiPeriod'))} · stochastic ${esc(st)} · CCI ${esc(chanPTxt('cciPeriod'))} · MACD ${esc(chanMacdTxt())}</span>`;
 }
 
 /* An absent field renders n/p WITH THE FIELD NAMED; null renders as null (a
@@ -1917,8 +1947,8 @@ function chanDroppedTxt(ch) {
   const d = chanDropped(ch);
   if (!d || !d.length) return null;
   const rs = Array.isArray(ch.dropReasons) ? ch.dropReasons : null;
-  const why = rs ? d.map((x, i) => typeof rs[i] === 'string' && rs[i] ? `${x}: ${rs[i]}` : null).filter(Boolean) : [];
-  return `no close in the feed for ${d.join(', ')} — reading built without ${d.length === 1 ? 'it' : 'them'}, bars through ${ch.asOf ?? 'n/p'}`
+  const why = rs ? d.map((x, i) => typeof rs[i] === 'string' && rs[i] ? `${ddDay(x)}: ${ddText(rs[i])}` : null).filter(Boolean) : [];
+  return `no close in the feed for ${d.map(ddDay).join(', ')} — reading built without ${d.length === 1 ? 'it' : 'them'}, bars through ${ddDay(ch.asOf) ?? 'n/p'}`
     + (why.length ? ` · not rebuilt — ${why.join('; ')}` : '');
 }
 const CHAN_DROP_TIP = 'channel.droppedNoClose, as shipped: the feed gave these dates no closing price, so the Worker dropped them and built the reading from the sessions that remain. It changes no state, call, grade or plan.';
@@ -1939,7 +1969,7 @@ const chanRepCloseTxt = r => CHAN_CLOSE_SRC[r?.closeSource] || `closeSource ${r?
 const chanRepPct = v => isNum(v) ? `${v > 0 ? '+' : ''}${v}%` : 'n/p';
 /** One rebuilt bar, the short wording. */
 function chanRepairedOneTxt(r) {
-  return `${r?.date ?? 'date n/p'} rebuilt from hourly bars · close from ${chanRepCloseTxt(r)} · no volume for that day`;
+  return `${ddDay(r?.date) ?? 'date n/p'} rebuilt from hourly bars · close from ${chanRepCloseTxt(r)} · no volume for that day`;
 }
 /** One rebuilt bar's provenance, in full, as shipped. */
 function chanRepairedProvTxt(r) {
@@ -1950,9 +1980,9 @@ function chanRepairedProvTxt(r) {
     : r?.sessionRule === 'fallback-min-bars'
       ? `${bars} hourly bars (Yahoo published no session length for the date; the Worker's minimum applied)`
       : `${bars} hourly bars (sessionRule ${r?.sessionRule ?? 'n/p'})`;
-  return `${r?.date ?? 'date n/p'} · ${sess} · checked against ${ca ? (ca.length ? ca.join(', ') : 'no dates') : 'checkedAgainst n/p'}`
+  return `${ddDay(r?.date) ?? 'date n/p'} · ${sess} · checked against ${ca ? (ca.length ? ca.map(ddDay).join(', ') : 'no dates') : 'checkedAgainst n/p'}`
     + ` · largest differences there: high ${chanRepPct(r?.highDiffPct)}, low ${chanRepPct(r?.lowDiffPct)}, close ${chanRepPct(r?.closeDiffPct)}`
-    + ` · close from ${chanRepCloseTxt(r)}${r?.closeNote ? ` (${r.closeNote})` : ''}`;
+    + ` · close from ${chanRepCloseTxt(r)}${r?.closeNote ? ` (${ddText(r.closeNote)})` : ''}`;
 }
 /** The note, plain text; null when there is nothing to say (empty or absent). */
 function chanRepairedTxt(ch) {
@@ -1969,7 +1999,7 @@ function chanRepairedHtml(ch) {
 function chanAsOf(ch) {
   const t = chanDroppedTxt(ch), rep = chanRepairedHtml(ch);
   const base = t ? `<span class="amb chdrop" title="${esc(CHAN_DROP_TIP)}">${esc(t)}</span>`
-    : ch && ch.asOf ? `bars through ${esc(ch.asOf)}` : chanNp('asOf');
+    : ch && ch.asOf ? `bars through ${esc(ddDay(ch.asOf))}` : chanNp('asOf');
   return rep ? `${base} · ${rep}` : base;
 }
 
@@ -2282,11 +2312,6 @@ function chanScanUniverseHtml(st) {
     <span class="dim">— ${esc(u.source || 'stats.universe.source n/p')}</span>`;
 }
 
-function chanScanAgeTxt(ts) {
-  const age = Date.now() - ts;
-  return age < 0 ? `ran ${fmtClock(ts)} (later than this browser's clock)` : `ran ${fmtClock(ts)} · ${ageString(age)} ago`;
-}
-
 /** + watch: a two-step confirm whose text is the Names add control's own
  *  (WL_ADD_CONSENT); the confirm calls wlAdd(), the one add path, which runs
  *  the quote check and wlMutate(). Nothing is requested before the confirm. */
@@ -2370,15 +2395,55 @@ function chanBoardScanRows() {
     .map(row => ({ key: 'scan:' + row.ticker, sym: String(row.ticker || ''), ch: row.channel, s: null, scan: row, price: row.price })) : [];
 }
 
-/** One as-of per section, built from the batch's _meta and re-aged by the 30s timer. */
-function chanBoardAsOf() {
-  const m = state.meta, at = fmtClock(state.fetchedAt) || 'as-of n/p';
-  const old = m && isNum(m.ttlSeconds) && Date.now() - state.fetchedAt > m.ttlSeconds * 1000;
-  return esc(at) + (m && m.delayed === true ? ' · delayed' : '') + (old ? ' · <span class="amb">stale</span>' : '')
-    + (m && m.ok === false ? ' · <span class="amb">degraded</span>' : '') + (m ? '' : ' · <span class="amb">no source given</span>');
-}
+/* ONE date and one set of source tags for the tab (Amber, 2026-12-31), re-aged by the
+ * 30s timer. Anything below prints its own only when it DIFFERS, and then always. */
+const chanBoardAsOf = () => `<span title="when this page fetched the watchlist batch, Pacific time">${esc(ddStamp(state.fetchedAt) || 'as-of n/p')}</span>
+  <span class="badges">${renderBadges(state.meta, state.fetchedAt, 'watchlist')}</span>`;
+const chanBoardPageDay = () => isNum(state.fetchedAt) ? ptPartsOf(state.fetchedAt).iso : null;
 const chanBoardHead = (title, n, right) => `<div class="chbsec"><h2>${esc(title)}</h2>${n === '' ? '' : `<span class="n">${n}</span>`}${right || ''}</div>`;
-const chanBoardAsOfSpan = () => `<span class="chbasof">${chanBoardAsOf()}</span>`;
+
+/** The tags renderBadges() would print, by kind, without the ages. */
+function chanBoardTags(meta, at) {
+  if (!meta) return { source: ['absent', 'no _meta'] };
+  const t = { source: meta.source ? ['source', meta.source] : ['absent', 'source not published'],
+    delayed: meta.delayed === true ? ['delayed', 'delayed'] : meta.delayed == null ? ['absent', 'delay unknown'] : ['', 'not delayed'],
+    age: meta.ttlSeconds == null ? ['absent', 'TTL not declared'] : Date.now() - at > meta.ttlSeconds * 1000 ? ['stale', 'stale'] : ['fresh', 'fresh'] };
+  t.ok = meta.ok === false ? ['err', '_meta.ok false'] : ['', '_meta.ok true'];
+  return t;
+}
+/** What this row's own copy says that the tab's header does not. '' when nothing differs. */
+function chanBoardDiffs(x) {
+  const ch = x.ch, day = chanBoardPageDay(), out = [];
+  if (!ch.asOf) out.push(chanNp('asOf'));
+  else if (ch.asOf !== day && !chanDroppedTxt(ch))   // the dropped-bar wording names it itself
+    out.push(`bars through ${esc(ddDay(ch.asOf))}`);
+  const st = ch.stretch;
+  if (st && st.barsAgo != null && st.asOf && st.asOf !== day) out.push(`stretch read ${esc(ddDay(st.asOf))}`);
+  if (chanDroppedTxt(ch)) out.push(`<span class="amb" title="${esc(CHAN_DROP_TIP)}">${esc(chanDroppedTxt(ch))}</span>`);
+  if (chanRepairedHtml(ch)) out.push(chanRepairedHtml(ch));
+  const S = state.chanScan, rm = x.scan ? { meta: S.env?._meta, at: S.fetchedAt } : (state.rowMeta || {})[x.sym];
+  if (rm) {
+    if (!x.scan && isNum(rm.at) && ddStamp(rm.at) !== ddStamp(state.fetchedAt)) out.push(`fetched ${esc(ddStamp(rm.at))}`);
+    const mine = chanBoardTags(rm.meta, rm.at), tab = chanBoardTags(state.meta, state.fetchedAt);
+    const d = Object.keys(mine).filter(k => mine[k][1] !== tab[k]?.[1]);
+    if (d.length) out.push(`<span class="badges">${d.map(k => `<span class="badge ${mine[k][0]}">${esc(mine[k][1])}</span>`).join('')}</span>`);
+  }
+  return out.join(' · ');
+}
+/** The row for a Details panel's key, so the 30s timer can re-check its freshness tag. */
+function chanBoardFind(key) {
+  if (key.startsWith('scan:')) return chanBoardScanRows().find(x => x.key === key) || null;
+  const s = state.stocks?.[key], ch = s && chanRead(s).ch;
+  return ch ? { key, sym: key, ch, s, scan: null, price: s.price } : null;
+}
+function chanBoardReage() {
+  document.querySelectorAll('.chbasof').forEach(el => { el.innerHTML = chanBoardAsOf(); });
+  document.querySelectorAll('dd[data-chbdiff]').forEach(el => {
+    const x = chanBoardFind(el.dataset.chbdiff); if (!x) return;
+    const h = chanBoardDiffs(x);
+    el.innerHTML = h; el.hidden = el.previousElementSibling.hidden = !h;
+  });
+}
 
 /* ── 1 · the strip ── */
 const CHAN_BOARD_ZMAX = 2.6;   // the strip's drawn range, not a threshold: past it a chip is held at the end with an arrow
@@ -2426,7 +2491,7 @@ function chanBoardStripWidth() {
 }
 function chanBoardStripHtml() {
   chanBoardStripW = chanBoardStripWidth();
-  return chanBoardHead('Where every stock sits', '', chanBoardAsOfSpan()) + `<div id="chb-strip">${chanBoardStripSvg(chanBoardStripW)}</div>`;
+  return chanBoardHead('Where every stock sits', '') + `<div id="chb-strip">${chanBoardStripSvg(chanBoardStripW)}</div>`;
 }
 function chanBoardFit() {
   const el = document.getElementById('chb-strip');
@@ -2499,15 +2564,9 @@ function chanBoardMissing(m, ch) {
     default: return String(m.detail || m.kind);
   }
 }
-const chanBoardDate = ts => { const t = Date.parse(ts); return isNum(t) ? new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: '2-digit' }).format(new Date(t)).replace(/, (\d\d)$/, ", '$1") : null; };
-/** "2026-12-30" → "Dec 30"; anything else as shipped. */
-function chanBoardDay(iso) {
-  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
-  return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }) : String(iso ?? 'date n/p');
-}
 function chanBoardEarnings(x) {
   const e = x.scan || x.s || {};
-  const date = x.scan ? (e.earningsTs ? chanBoardDate(e.earningsTs) : null) : e.earningsDate;
+  const date = ddDay(x.scan ? (e.earningsTs ? etDateOf(e.earningsTs) : null) : e.earningsDate);
   if (date) return esc(date) + (e.earningsIsEstimate === true ? ' est.' : '') + (isNum(e.daysToEarnings) && e.daysToEarnings < 0 ? ' · passed' : '');
   const why = x.scan ? (e.earningsReason || e.unenrichedReason || 'no earnings date on this scan row')
     : e.quoteType === 'ETF' || e.quoteType === 'MUTUALFUND' ? 'a fund reports no earnings' : 'no earnings date on this row';
@@ -2538,7 +2597,7 @@ function chanBoardDetails(x) {
   const why = ch.state === 'not_channel' && Array.isArray(g.reasons) ? g.reasons.map(r => esc(r.detail || r.kind)).join(' · ') : '';
   add('Channel', `ADX ${chanNum(g, 'adx', 'gate.adx', 1)} · ${chanNum(ch, 'widthAtr', 'widthAtr', 1)} ATR wide · touched ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)}× low, ${chanNum(t, 'upper', 'touches.upper', 0)}× high` : chanNp('touches')} · ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}${why ? `<br />${why}` : ''}`);
   const read = st != null && st.barsAgo != null, lb = chanP('turnLookback');
-  add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} · read ${esc(chanBoardDay(st.asOf))}`
+  add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} ${st.asOf && st.asOf !== chanBoardPageDay() ? ` · read ${esc(ddDay(st.asOf))}` : ''}`
     : `not read: no close at an edge in the last ${lb == null ? 'few' : lb + 1} sessions`);
   const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
   add('Turn', !sig ? chanNp('turn.signals') : !read ? 'nothing to turn from yet'
@@ -2560,17 +2619,15 @@ function chanBoardDetails(x) {
   const vr = ch.verdictRating, edge = ch.state === 'at_rail' || ch.state === 'turn_confirmed';
   add('Daily verdict', x.scan ? 'not on your list' : !('verdictRating' in ch) ? chanNp('verdictRating') : vr == null ? 'none under 48 hours old · no view'
     : ch.conflict === true ? `<span class="amb">${esc(vr)} · disagrees</span>` : vr !== 'BUY' && vr !== 'SELL' ? `${esc(vr)} · no view` : edge ? `${esc(vr)} · agrees` : `${esc(vr)} · compared only at an edge`);
-  add('Option', x.scan ? (isNum(x.scan.chainOi) ? `${esc(fmt(x.scan.chainOi, 0))} contracts open, nearest expiry ${esc(chanBoardDay(x.scan.chainExpiry))}` : absent(x.scan.unenrichedReason || 'chainOi is not on this row', 'chain not checked'))
+  add('Option', x.scan ? (isNum(x.scan.chainOi) ? `${esc(fmt(x.scan.chainOi, 0))} contracts open, nearest expiry ${esc(ddDay(x.scan.chainExpiry) ?? 'n/p')}` : absent(x.scan.unenrichedReason || 'chainOi is not on this row', 'chain not checked'))
     : `${chanExpressHtml(x.sym, ch)} <a href="#options/${encodeURIComponent(x.sym)}">Options →</a>`);
-  const notes = [];
-  if (chanDroppedTxt(ch)) notes.push(`<span class="amb" title="${esc(CHAN_DROP_TIP)}">${esc(chanDroppedTxt(ch))}</span>`);
-  if (chanRepairedHtml(ch)) notes.push(chanRepairedHtml(ch) + (chanRepaired(ch) || []).map(r => `<br />${esc(chanRepairedProvTxt(r))}`).join(''));
+  const notes = [];   // a dropped or rebuilt bar is named in "As of"; its provenance is here
+  for (const b of chanRepaired(ch) || []) notes.push(esc(chanRepairedProvTxt(b)));
   if (!ch.series) notes.push(x.scan ? 'chart after the next scan' : 'no chart: this Worker sent no price series');
   if (x.scan && x.scan.enriched !== true) notes.push(esc(x.scan.unenrichedReason || 'earnings and options not checked'));
   if (notes.length) add('Data notes', notes.join('<br />'));
-  const S = state.chanScan, stt = S.env?.stats || {}, ran = Date.parse(stt.ranAt);
-  add('As of', `bars through ${ch.asOf ? esc(ch.asOf) : chanNp('asOf')} · ${x.scan ? `scan ${esc(String(S.env?.ptDate))}${isNum(ran) ? `, <span class="csage" data-ts="${ran}">${chanScanAgeTxt(ran)}</span>` : ''} · ${chanScanUniverseHtml(stt)}` : `prices fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}`}
-    <span class="badges ${x.scan ? '' : 'chbbadges'}">${x.scan ? renderBadges(S.env?._meta, S.fetchedAt, 'scan') : renderBadges(state.meta, state.fetchedAt, 'watchlist')}</span>${chanSettingsLine()}`);
+  const diff = chanBoardDiffs(x);
+  rows.push(`<dt${diff ? '' : ' hidden'}>As of</dt><dd data-chbdiff="${esc(x.key)}"${diff ? '' : ' hidden'}>${diff}</dd>`);
   return `<dl class="chbdt">${rows.join('')}</dl>${x.scan ? chanScanWatchHtml(x.sym) : ''}`;
 }
 /** Native <details>: its state is mirrored into state.chanOpen so a re-render keeps it. */
@@ -2592,7 +2649,7 @@ function chanBoardCard(x) {
 /** checksPassed descending (none published last), then distance from the middle. */
 const chanBoardSort = (a, b) => (b.ch.checksPassed ?? -1) - (a.ch.checksPassed ?? -1) || Math.abs(b.ch.z ?? 0) - Math.abs(a.ch.z ?? 0) || a.sym.localeCompare(b.sym);
 function chanBoardEdgeHtml(items) {
-  return chanBoardHead('Your list · at an edge', items.length, chanBoardAsOfSpan())
+  return chanBoardHead('Your list · at an edge', items.length)
     + (items.length ? `<div class="chbgrid">${[...items].sort(chanBoardSort).map(chanBoardCard).join('')}</div>` : '<div class="chbempty">None right now</div>');
 }
 /** The scan section. Every scan state keeps its own words; none renders as an empty grid. */
@@ -2607,7 +2664,7 @@ function chanBoardScanHtml() {
   const older = rec.ptDate && rec.requestedPt && rec.ptDate !== rec.requestedPt;
   const n = `${s.st === 'refused' ? '—' : items.length} of ${chanScanInt(st, 'scanned', 'stats.scanned')} scanned${
     rec.capped === true ? ` · <span class="amb" title="only the largest names were read">${chanScanInt(st, 'unscanned', 'stats.unscanned')} not reached</span>` : ''}`;
-  let html = chanBoardHead(T, n, `<span class="chbscan${older ? ' amb' : ''}"${older ? ` title="${esc('no scan is stored for ' + rec.requestedPt)}"` : ''}>${older ? '⚠ older ' : ''}scan ${esc(chanBoardDay(rec.ptDate))}</span>`);
+  let html = chanBoardHead(T, n, rec.ptDate === chanBoardPageDay() ? '' : `<span class="chbscan"${older ? ` title="${esc('no scan is stored for ' + rec.requestedPt)}"` : ''}>${older ? '⚠ older ' : ''}scan ${esc(ddDay(rec.ptDate) ?? 'date n/p')}</span>`);
   if (s.st === 'refused') return html + `<div class="chbwarn">No rows: ${esc(s.reason)}</div>`;
   if (rec.complete !== true) html += `<div class="chbwarn">${rec.complete === false ? `Scan incomplete: ${esc(rec.stoppedAt?.reason || rec.reason || 'no reason given')}` : 'This record does not say whether the scan finished'}</div>`;
   const other = rec.rows.length - items.length;
@@ -2635,7 +2692,7 @@ function chanBoardTable(title, heads, items, cells, opt = {}) {
     return tr + (open ? `<tr class="chbexp"><td colspan="${heads.length}">${chanBoardChart(x, true)}${chanBoardDetails(x)}</td></tr>` : '');
   };
   const cut = opt.max && !state.chanMore && items.length > opt.max ? opt.max : items.length;
-  const html = `<div>${chanBoardHead(title, items.length, opt.right)}${items.length ? `<table class="chbtab"><thead><tr>${heads.map(h => `<th${h[1] ? ` class="${h[1]}"` : ''}>${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${
+  const html = `<div>${chanBoardHead(title, items.length)}${items.length ? `<table class="chbtab"><thead><tr>${heads.map(h => `<th${h[1] ? ` class="${h[1]}"` : ''}>${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${
     items.slice(0, cut).map(row).join('')}</tbody></table>` : '<div class="chbempty">None right now</div>'}${
     cut < items.length ? `<button class="chbmore" onclick="state.chanMore=true;renderChannels()">${items.length - cut} more ▸</button>` : ''}${opt.after || ''}</div>`;
   state.chanAssert.asserted += cut; state.chanAssert.bad += bad;
@@ -2656,7 +2713,7 @@ function chanBoardTablesHtml(G) {
     chanBoardTable('No channel', [['Stock'], ['Why']], [...G.nochan].sort((a, b) => (b.ch.state === 'breaking') - (a.ch.state === 'breaking') || a.sym.localeCompare(b.sym)),
       x => `<td>${x.ch.state === 'breaking' ? `<b class="${x.ch.breaking?.side === 'upper' ? 'up' : 'dn'}">${esc(chanBoardWord(x.ch))}</b> · ${
         x.ch.breaking?.via === 'two-closes' ? 'two closes' : x.ch.breaking?.via === 'volume' ? 'heavy volume' : esc(String(x.ch.breaking?.via ?? 'n/p'))}` : esc(chanBoardReason(x.ch))}</td>`,
-      { max: CHAN_BOARD_ROWS, right: chanBoardAsOfSpan(), after: chanBoardNoneHtml(G.none) }),
+      { max: CHAN_BOARD_ROWS, after: chanBoardNoneHtml(G.none) }),
   ];
   const open = [G.middle, G.stretched, G.nochan].map(g => g.some(x => (state.chanOpen || []).includes(x.key)));
   return `<div class="chbcols" style="--cols:${open.map(o => `minmax(0,${o ? 2.4 : 1}fr)`).join(' ')}">${lists.join('')}</div>`;
@@ -2683,15 +2740,15 @@ function chanBoardFold(key, title, body) {
 function chanBoardFoldsHtml() {
   const B = CHAN_BOARD_TEST, P = k => esc(chanPTxt(k)), lb = chanP('turnLookback');
   return `<div class="chbfolds">${chanBoardFold('trust', 'How far to trust this', [
-    `Not proven. In a test on two years of daily prices, run ${B.run}, a turn reached the middle before the wrong-if level <b>${B.hit}%</b> of the time, against a base rate of <b>${B.base}%</b> for buying or selling on any day with the same distances. That is an edge of <b>${B.edge} points</b>, give or take ${B.se}, over ${B.n} cases in ${B.tickers} stocks, so it cannot be told apart from chance.`,
+    `Not proven. In a test on two years of daily prices, run ${ddDay(B.run)}, a turn reached the middle before the wrong-if level <b>${B.hit}%</b> of the time, against a base rate of <b>${B.base}%</b> for buying or selling on any day with the same distances. That is an edge of <b>${B.edge} points</b>, give or take ${B.se}, over ${B.n} cases in ${B.tickers} stocks, so it cannot be told apart from chance.`,
     `The average result per trade was ${B.mean}%, against ${B.baseMean}% for the base rate. The typical planned reward to risk of ${B.planned} to 1 came out at ${B.got} to 1, because losses ran past the wrong-if level.`,
     'The test left out earnings dates, the daily verdict and trading costs, and used a watchlist picked with hindsight. It covers confirmed turns only: “nearing” and “no turn yet” are not covered by these figures.',
   ])}${chanBoardFold('how', "How it's worked out", [
     `<b>The channel.</b> A line is fitted through the last ${P('regBars')} daily closes. The floor and ceiling sit ${P('railZ')} typical swings either side of it. The buy and sell zones run from there out to ${P('bandZ')}, and a close past ${P('voidZ')} means the idea was wrong.`,
     `<b>No channel.</b> Refused when trend strength is ${P('adxMax')} or more, the line moved over ${P('trendDrift')} channel widths, the channel is under ${P('minWidthAtr')} average daily ranges wide, or price touched its edges fewer than ${P('minTouches')} times.`,
-    `<b>Nearing and turned.</b> Nearing starts ${P('nearZ')} typical swings from the middle. A turn needs a close at the edge in the last ${lb == null ? P('turnLookback') : lb + 1} sessions, ${P('minVotes')} of 3 stretch readings and ${P('minVotes')} of 3 turn signals.`,
+    `<b>Nearing and turned.</b> Nearing starts ${P('nearZ')} typical swings from the middle. A turn needs a close at the edge in the last ${lb == null ? P('turnLookback') : lb + 1} sessions, ${P('minVotes')} of 3 stretch readings and ${P('minVotes')} of 3 turn signals (${chanSettingsTxt()}).`,
     `<b>The five checks.</b> At the edge, not sloping against the trade, touched ${P('highMinTouches')} times, no earnings within ${P('earningsVetoDays')} days, turned. Five of five is not High confidence by itself: price must also be inside the wrong-if level and the daily verdict must agree. News is never checked.`,
-    `<b>The rest.</b> Breaking is two closes past the wrong-if level, or one on ${P('breakVolMult')} times usual volume. Stretched in a trend is far from its line but not in a channel, so it has no levels. A hollow point on a chart is a day rebuilt from hourly prices. The off-list scan runs once a trading day and keeps confirmed turns only.`,
+    `<b>The rest.</b> Breaking is two closes past the wrong-if level, or one on ${P('breakVolMult')} times usual volume. Stretched in a trend is far from its line but not in a channel, so it has no levels. A hollow point on a chart is a day rebuilt from hourly prices. The off-list scan runs once a trading day and keeps confirmed turns only${state.chanScan.env?.stats ? `, from ${chanScanUniverseHtml(state.chanScan.env.stats)}` : ''}.`,
   ])}</div>`;
 }
 
@@ -2735,7 +2792,7 @@ function renderChannels() {
   }
   const G = { edge: [], middle: [], stretched: [], nochan: [], none: [] };
   for (const x of reads) G[chanBoardGroup(x.r, x.s)].push(x);
-  body.innerHTML = chanBoardStripHtml() + chanBoardEdgeHtml(G.edge) + chanBoardScanHtml() + chanBoardTablesHtml(G) + chanBoardFoldsHtml();
+  body.innerHTML = `<div class="chbasof">${chanBoardAsOf()}</div>` + chanBoardStripHtml() + chanBoardEdgeHtml(G.edge) + chanBoardScanHtml() + chanBoardTablesHtml(G) + chanBoardFoldsHtml();
 }
 
 
@@ -3357,18 +3414,7 @@ const briefBankable = r => ({
   } : null,
 });
 
-/** Wall-clock in US Pacific — the timezone the cron slots are NAMED in. Printing
- *  the browser's local time beside a slot labelled "11:30" would read as the job
- *  running hours late for any reader outside PT. */
-function fmtClockPt(ms) {
-  if (!isNum(ms) || ms <= 0) return null;
-  const dt = new Date(ms);
-  if (Number.isNaN(dt.getTime())) return null;
-  return dt.toLocaleString('en-US', {
-    timeZone: 'America/Los_Angeles', month: 'short', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hour12: false,
-  }) + ' PT';
-}
+const fmtClockPt = ddStamp;
 
 /* One state machine, consumed by BOTH the stack and the timeline — the card and
  * its tick cannot disagree about a slot because they read the same record.
@@ -4282,6 +4328,7 @@ async function wlPullIntoStore(sym) {
     if (d.stocks && d.stocks[sym]) {
       state.stocks = state.stocks || {};
       state.stocks[sym] = planFixApply(d.stocks[sym], sym, d.stocks[sym].price, false);
+      (state.rowMeta ||= {})[sym] = { meta: d._meta || null, at: Date.now() };
       state.notReturned = (state.notReturned || []).filter(t => t !== sym);
     } else if (!(state.notReturned || []).includes(sym)) {
       state.notReturned = [...(state.notReturned || []), sym];
@@ -10011,12 +10058,14 @@ function loadShared(reason) {
       }
       state.asked = tickers;
 
-      const stocks = {};
+      const stocks = {}, rowMeta = {};
       let meta = null, analysisLoading = false;
       for (let i = 0; i < tickers.length; i += WL_CHUNK) {
         const chunk = tickers.slice(i, i + WL_CHUNK);
         const d = await apiFetch('/watchlist/batch?symbols=' + chunk.join(','));
         Object.assign(stocks, d.stocks || {});
+        /* Each chunk answers with its own _meta; the envelope below keeps only the last. */
+        for (const t of Object.keys(d.stocks || {})) rowMeta[t] = { meta: d._meta || null };
         if (d.analysisLoading) analysisLoading = true;
         meta = d._meta || meta;
         /* The Swing gate rides on the ENVELOPE, not on each row. A Worker
@@ -10031,6 +10080,8 @@ function loadShared(reason) {
       state.meta = meta;
       state.analysisLoading = analysisLoading;
       state.fetchedAt = Date.now();
+      for (const t in rowMeta) rowMeta[t].at = state.fetchedAt;
+      state.rowMeta = rowMeta;
       state.notReturned = tickers.filter(t => !(t in stocks));
       delete state.errors.shared;
 
@@ -10325,12 +10376,7 @@ setInterval(() => {
   const cb = document.getElementById('cal-badges');
   if (state.econMeta && cb) cb.innerHTML = renderBadges(state.econMeta, state.snapFetchedAt || Date.now(), 'econ');
 
-  document.querySelectorAll('.chbasof').forEach(el => { el.innerHTML = chanBoardAsOf(); });
-  document.querySelectorAll('.chbbadges').forEach(el => { el.innerHTML = renderBadges(state.meta, state.fetchedAt, 'watchlist'); });
-  document.querySelectorAll('.csage[data-ts]').forEach(el => {
-    const ts = Number(el.dataset.ts);
-    if (Number.isFinite(ts)) el.textContent = chanScanAgeTxt(ts);
-  });
+  chanBoardReage();
   if (!state.stocks) return;
   document.querySelectorAll('.rasof[data-ts]').forEach(el => {
     const ts = Number(el.dataset.ts);
