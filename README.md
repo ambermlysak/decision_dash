@@ -11,10 +11,12 @@ Verdict first, with the trigger and invalidation levels; evidence on demand.
     sector heat · session brief (every brief published so far today — 06:00
     open, 11:30 pulse, 13:15 close — stacked, each with its own as-of) · calendar
   - `#names` — the 6-column watchlist table, attention-sorted
+  - `#channels` — where every stock sits between its floor and ceiling, a card for
+    each name at an edge, off-list turns, and three compact tables for the rest
   - `#options` — lanes A–F over the long screen; `#options/NVDA` deep-links a row
   - `#income` — **Diversify**: categorized sleeves (income / cyclical / value /
     defensive), no AI verdicts
-  - `#ticker/NVDA` — the per-ticker page: hero decision block + 4 evidence groups
+  - `#ticker/NVDA` — the per-ticker page: hero decision block + 5 evidence groups
 - `probe.html` — the CORS canary. One live `/market/snapshot` round-trip with its
   provenance. When the app goes dark, this separates "the Worker or CORS broke"
   from "our rendering broke" in a single page load. Keep it working.
@@ -22,6 +24,7 @@ Verdict first, with the trigger and invalidation levels; evidence on demand.
   interface facts, and the known-gaps list. **Read this first.**
 - `DESIGN.md` — why the rebuild looks like this: the diagnosis, the cut list and
   the round-2 decisions, annotated where as-built diverged.
+- `mockup-cards.html` — the layout reference for the Channels tab (made-up numbers).
 - `mockup.html` — the **historical** visual reference (dummy data). It predates
   the build and disagrees with it in places; `CLAUDE.md` lists where and why.
 

@@ -61,6 +61,11 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 22.2 | **Indicator settings named from `channelParams`** — legend stages 1 and 3 and one stage-3 settings line read `rsiPeriod`, the stochastic mode and lengths, `cciPeriod` and the MACD triple; the legend's CCI had read `bandBars` (20) against a live 14; a missing key prints n/p with its name | `git log --grep "Phase 22.2"` |
 | 23.1 | **Rebuilt bars on channel surfaces** — `channel.repairedBars` as one calm note beside the as-of on every surface the dropped note reaches (`.chrep`, grey), its full provenance in stage 5 and on hover; `dropReasons` after the dropped note; a Channels header count and the scan's `repaired` / `repairFailed`; a three-sentence legend paragraph; absent and empty both render nothing | `git log --grep "Phase 23.1"` |
 | 23.2 | **The plan's new states** — unknown says *not tested after <checkedThrough>*; `rebuiltTested` adds *<date> tested on hourly bars*; `breachRebuilt` says the extreme came from hourly bars; `breachUntested` names the earlier sessions never tested; provenance on hover; all inside `planCompact`/`planFull`, so every plan surface reads them; no tier, order or count changed | `git log --grep "Phase 23.2"` |
+| 24.1 | **The strip** — every gate-passed name and scan row placed between floor and ceiling; `mockup-cards.html` committed | `git log --grep "Phase 24.1"` |
+| 24.2 | **Cards** — chart, five level rows, checks meter and Details for names at or near an edge and for off-list turns | `git log --grep "Phase 24.2"` |
+| 24.3 | **Three compact tables** — Middle, Stretched in a trend, No channel; the old groups, counts line and footnote removed | `git log --grep "Phase 24.3"` |
+| 24.4 | **Two folds** — the backtest beside its base rate, and how it works; the legend modal removed | `git log --grep "Phase 24.4"` |
+| 24.5 | **Plain words in the Names Channel column** | `git log --grep "Phase 24.5"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -261,6 +266,32 @@ Gap numbers are the permanent ones; open gaps are in `docs/reference.md`.
    pre-classified. Not re-measured from this repo under EST.
 
 16. **~~trading_dash's CLAUDE.md said the stretch block is null~~ — CLOSED 2026-12-18** (trading_dash `81bd8fc`): its doc now says the block is an object whose fields are all null, which is what its code ships. This page still tests both shapes.
+
+## Phase 24 — the Channels card board (2026-12-31)
+
+Amber asked for the tab to read in plain words with far less text: the old one was a table plus five
+lists, with a counts line, captions, a footnote and a long legend. The board follows
+`mockup-cards.html` (made-up numbers, layout only).
+
+**Decisions reversed or amended by Amber on 2026-12-31:**
+
+| earlier rule | date | now |
+|---|---|---|
+| reward:risk is not rendered | 2026-12-18 | on the cards, one decimal, for now |
+| no base rates on the tab | phase 21 | the backtest shows in a collapsed section, beside its base rate |
+| no tab-level chart, none in the expander | phase 21 | a 30-session chart on every card and in every expander |
+| an as-of on everything | phase 21 | one per section, the rest in Details |
+| legends live in a `?` modal (contract 8) | 2026-08-18 | on Channels, two collapsed sections below the data |
+
+**Checks that day.** Fixtures: 40 batch rows and 7 scan rows. Live data: 32 rows and 1 scan row, spend blocked.
+- Printed levels and check counts against shipped fields: 97 compared on fixtures and 34 on a saved live
+  batch, 0 different.
+- Drawn right-edge floor, middle and ceiling against `rails` and `mid`: worst 0.006 over 32 fixture
+  charts and 0.018 over 18 live ones, inside the two-cent limit.
+- Cold Channels load: the same 9 requests before and after; opening Details or a row adds none; no
+  `/api/ai/*` or `/api/earnings*` request.
+- Queue cards, Names cells other than Channel, and the ticker page's channel blocks: unchanged.
+- Visible words with everything collapsed: 786 before and 481 after on live data; 2,196 and 1,018 on fixtures.
 
 ## Specified, never built
 

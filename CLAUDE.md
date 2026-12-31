@@ -18,7 +18,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status:** phases 0–23 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
+**Status:** phases 0–24 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
 
 **`mockup.html` is the HISTORICAL design reference, not a spec.** It was the
 visual argument for the rebuild and it diverges from as-built wherever reality
@@ -66,7 +66,7 @@ silently; flag if a task conflicts.
 5. **Radar:** market cap > $10B, price > $20, listed options with real OI, a dollar-volume floor; at most 5 a day (3 mover + 2 sector), each with a mechanical one-line why and one-click add. (git 2026-08-19) → docs/reference.md, Design contract
 6. **Diversify is quiet:** categories are assigned by the user, never inferred. It reaches Today only on events (ex-div ≤ 7d, a cut, payout > 90%, price in an add zone) and never feeds the queue. No AI verdicts. Coverage is counts, never percentages. (git 2026-08-19) → docs/reference.md, Design contract
 7. **Click-through is universal and internal,** by hash links. Exactly one old-terminal link survives, on the ticker page; add no others and do not remove it. (git 2026-08-19) → docs/reference.md, Design contract
-8. **Methodology prose never sits above data;** legends live in a `?` modal. (git 2026-08-18) → docs/reference.md, Design contract
+8. **Methodology prose never sits above data;** legends live in a `?` modal, except on Channels, where two collapsed sections below the data replace it. (amended 2026-12-31) → docs/reference.md, Design contract
 9. **Names edits the shared watchlist:** Radar adopt, add and remove all go through `wlMutate()`. Add confirms the symbol on `/api/quote` and says it spends one verdict; remove is a two-step confirm. (amended 2026-11-27) → docs/reference.md, Design contract
 10. **Names is 7 columns:** Ticker · Verdict · Key level · Trend · Channel · Earnings · Options. Attention order is the default; verdict filters and column sorting exist, and a filter always states how many rows it hides. (amended 2026-12-17) → docs/reference.md, Design contract
 
@@ -234,15 +234,19 @@ least once:
 - Three "no data" states, never merged: key absent, `channel: null` with `channelReason`, and `not_channel`, which is a finding. → docs/reference.md, Channel facts
 - `stretch` can be an object of nulls; test `stretch == null || stretch.barsAgo == null`. → docs/reference.md, Channel facts
 - Express direction comes from the structure, never from `type`. → docs/reference.md, Channel facts
-- `chanStagesHtml()` is the one renderer for the five stages, on the tab and the ticker page. → docs/reference.md, Channel facts
-- Deliberately absent: base rates, VWAP, seasonality, open interest, channels on Radar, a tab-level chart. → docs/reference.md, Channel facts
-- Reward:risk is shipped but not rendered (Amber, 2026-12-18); do not restore it unless Amber asks. → docs/reference.md, Channel facts
+- `chanStagesHtml()` renders the five stages on the ticker page only; the Channels tab uses `chanBoardDetails()`. → docs/reference.md, Channels board facts
+- Deliberately absent: VWAP, seasonality, open interest on watchlist rows, channels on Radar. → docs/reference.md, Channel facts
+- Reward to risk (`plan.rrMid`, one decimal) shows on the Channels cards only, "for now" (Amber, 2026-12-31; reverses 2026-12-18). → docs/reference.md, Channels board facts
 - The Names Channel column sorts on `swingZ` and falls back to the Swing cell when the key is absent. → docs/reference.md, Channel facts
 - The ticker page renders the same batch-row `channel`; off-watchlist, batch loading and batch failed are their own states. → docs/reference.md, Channel facts
 - The chart overlay draws shipped numbers anchored at the row's `swingEvalX`, and says why when it draws nothing. → docs/reference.md, Channel facts
-- The dot colour is the shipped state and call, chosen only in `chanDotCls()`; clamping is an end cap, not a colour. → docs/reference.md, Channel facts
-- Breaking and Mid-channel lines expand into the five stages; a null plan has one wording, `CHAN_NO_PLAN`. → docs/reference.md, Channel facts
-- *Extended in a trend* is `not_channel` plus a shipped `swingSignal`: unscored, with no call, plan or card. → docs/reference.md, Channel facts
+- Channels is a card board (Amber, 2026-12-31): strip, cards, three compact tables, two folds, details on a click. → docs/reference.md, Channels board facts
+- A null plan has one wording on the ticker page, `CHAN_NO_PLAN`. → docs/reference.md, Channel facts
+- Every card carries the 30-session chart, drawn from `series` (Amber, 2026-12-31; reverses "no tab-level chart"). No series: no chart. → docs/reference.md, Channels board facts
+- One as-of per Channels section, full provenance in Details (Amber, 2026-12-31). → docs/reference.md, Channels board facts
+- The backtest figures show in a collapsed section beside their base rate (Amber, 2026-12-31). They are typed from a record: `CHAN_BOARD_TEST`. → docs/reference.md, Channels board facts
+- A near row's side comes from `channel.near`, never `side`; its `conflict: false` means not compared. → docs/reference.md, Channels board facts
+- *Stretched in a trend* is `not_channel` plus a shipped `swingSignal`: unscored, with no call, plan or Today card. → docs/reference.md, Channel facts
 - Only the Channels view may exceed the 1280px width cap (up to 2000px). → docs/reference.md, Channel facts
 - In stage 4 only the earnings line is a channel veto; news, the verdict and the market are context. → docs/reference.md, Channel facts
 - `droppedNoClose` is a note, never a gate. Absent means an older Worker, not "nothing dropped". → docs/reference.md, Channel facts
@@ -256,7 +260,7 @@ least once:
 - Indicator settings are named from `channelParams`, never typed; a missing key prints n/p. → docs/reference.md, Off-watchlist scan facts
 - `channel.repairedBars` is `[]` when none and absent on an older Worker; both render nothing. → docs/reference.md, Rebuilt-bar facts
 - `channel.dropReasons` pairs by index with `droppedNoClose`. → docs/reference.md, Rebuilt-bar facts
-- Rebuilt bars have one wording, `chanRepairedTxt()`, beside the as-of; it decides nothing. → docs/reference.md, Rebuilt-bar facts
+- Rebuilt bars have one wording, `chanRepairedTxt()`; on Channels it sits in Details behind an amber dot. It decides nothing. → docs/reference.md, Rebuilt-bar facts
 - When a rebuilt last bar has no volume, `breaking.volumeReason` says the volume test did not run. → docs/reference.md, Rebuilt-bar facts
 - An unknown plan shows its last recorded stop as *not tested after* `checkedThrough`. → docs/reference.md, Rebuilt-bar facts
 - Plan fields `breachUntested`, `breachRebuilt` and `rebuiltTested` are absent unless set, and change no tier, order or count. → docs/reference.md, Rebuilt-bar facts
@@ -360,7 +364,11 @@ Numbers are permanent. Closed: 1, 2 and 16 (→ docs/history.md, Known gaps: clo
 - **17.** The chart overlay's window is located by date, not checked bar for bar against the Worker's. → docs/reference.md, Known gaps
 - **18.** The Channels phone layout was measured only in a headless 390px emulation. → docs/reference.md, Known gaps
 - **19.** Stage 4 had rendered on the fixture only when this was written; its fund branch is still fixture-only. → docs/reference.md, Known gaps
-- **20.** Rebuilt bars have rendered on the fixture only; the Worker change was not deployed on 2026-12-26. → docs/reference.md, Known gaps
+- **20.** The rebuilt-bar Worker change was deployed on 2026-12-26 (Amber); no rebuilt bar has yet been seen rendered from live data. → docs/reference.md, Known gaps
+- **21.** Watchlist batch rows carry no company name, and scan rows no day change, so those spots on the cards are empty or a dash. → docs/reference.md, Known gaps
+- **22.** No live scan row with a chart or checks had rendered when phase 24 shipped. → docs/reference.md, Known gaps
+- **23.** The site header is wider than a phone (819px at 390). → docs/reference.md, Known gaps
+- **24.** Small leftovers noticed in phase 24: two stale README lines and a dead branch in `chanStage4Html()`. → docs/reference.md, Known gaps
 
 ## Never built, and next
 

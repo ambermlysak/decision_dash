@@ -69,6 +69,8 @@ Field-by-field detail moved out of `CLAUDE.md` on 2026-12-31, word for word. `CL
    patterns, the V/OI table, the projection overlay). Do not reintroduce others;
    do not remove that one.
 8. **Methodology prose never sits above data.** Legends live in a `?` modal.
+   *(Amended by Amber, 2026-12-31: on Channels two collapsed sections below the data
+   replace the modal. Prose still never sits above data.)*
 9. **Names edits the shared watchlist** (amendment approved by Amber
    2026-11-27, phase 19). A manual **add** in the Names header and a
    **remove** inside each row's expander join the Radar adopt as write paths to
@@ -896,6 +898,10 @@ trading_dash `docs/decision-dash-plan-note.md`.
 
 ## Channel facts (phase 21)
 
+*Phase 24 (2026-12-31) replaced the Channels tab's table, groups, position bar, legend modal and
+header counts. Where a line below describes those, "Channels board facts (phase 24)" is as-built. The
+field semantics, the ticker page, the Names column and the queue below still stand.*
+
 The Worker's channel detector (`channelRead()` in trading_dash `worker.js`; its
 CLAUDE.md "The channel detector" is authoritative for every field) ships a
 `channel` block on every `/api/watchlist/batch` row and `channelParams` on the
@@ -1286,6 +1292,59 @@ bars are not precise enough to call it"* — are not parsed: `planCompact` alrea
   Verified on the fixture: Names order and group counts (5 / 1 / 34), Channels counts, the 8
   queue cards, the 17 cut rows, the fresh-stop set (APP, RDDT, VST) and the through-stop set
   (none) identical with the three fields present and stripped in memory, and restored.
+
+## Channels board facts (phase 24)
+
+`renderChannels()` writes `#chan-body`: strip, cards, scan cards, three tables, two folds. New
+helpers use the `chanBoard` prefix. Every word, colour and count is keyed off a shipped field.
+
+**Worker fields read** (trading_dash, 2026-12-31; live on 32 of 32 batch rows that day):
+
+| field | shape | used for |
+|---|---|---|
+| `series` | `{dates[], closes[], x[]}`, the 30 fitted bars, oldest first; rebuilt bars in it, dropped ones not | the chart |
+| `evalX` | the x the line is read at: 29 when the window ends on the quote's session, 30 when it ends before | the chart's right edge |
+| `near` | `lower`, `upper` or null; only on `mid` rows past `channelParams.nearZ` | card group, side, pill |
+| `checks` | null, or five `{key, pass, detail}` in order `at_edge`, `tilt_ok`, `touched`, `earnings_ok`, `turned` | the meter |
+| `checksPassed` | count, or null | the meter, the sort |
+| `pctToFloor`, `pctToCeiling` | signed percent to 1 decimal, or null with `distanceReason` | the Middle table |
+| `plan` on near rows | the at_rail plan; `extended` is always true there and is not shown | the level rows |
+
+- **Side** (`chanBoardSide()`): `near` first, then `side` on `at_rail` and `turn_confirmed` only.
+- **Words** (`chanBoardWord()`): Turned up / down · Buy or Sell zone · no turn yet · Nearing buy or
+  sell zone · Middle · Breaking down / up · Stretched in a trend · No channel. The Names cell uses the
+  same function; the ticker page and the queue keep `CHAN_STATE_WORDS`.
+- **Strip:** batch rows with `gate.pass` true, and the scan's rows. x is z over ±2.6; past that the chip
+  is held at the end with an arrow. Drawn at one unit per pixel and redrawn on resize.
+- **Cards:** `at_rail`, `turn_confirmed` and near rows, then scan rows. Sorted by `checksPassed`
+  descending, then distance from the middle. Levels print `plan` as shipped; `rrMid` prints to one
+  decimal; a null one is a dash with `rrReason` on hover.
+- **Chart:** the line is `mid + slopePerBar * (x - evalX)`, the edges that ± `railZ` × `sigma`, the zone
+  out to `bandZ` on the card's side. Drawn lines sat within 0.018 of the shipped rails on 18 live charts.
+  A date in `repairedBars` is a hollow point. `not_channel` rows draw dashed and neutral.
+- **Failed-check words** (`chanBoardOpenWord()`): not at the edge · slopes up / down · touched only N× ·
+  earnings soon, or earnings date unknown when the veto is `checked: false` · no turn yet.
+- **No-channel words** (`chanBoardReason()`), from the first gate reason's kind: `adx` → Trending up /
+  down, or Trending when the tilt is flat; `drift` → Slopes too steeply; `width` → Too narrow;
+  `touches` → Too few touches. An unknown kind prints its shipped detail. All reasons are in Details.
+- **`conflict` is computed only at an edge.** On near, middle and refused rows it is false because
+  nothing was compared, so Daily verdict reads *compared only at an edge*, never *agrees* (QUBT was near
+  the floor under a SELL with `conflict: false` on 2026-12-31).
+- **Details rows:** Channel · Stretch · Turn · Watch-outs · Confidence · Daily verdict · Option · Data
+  notes (only when there is one) · As of (bars through, fetch time, `_meta` badges, settings; on a scan
+  row also the scan's time and universe). Scan rows add + watch and its two-step confirm.
+- **State:** `state.chanOpen` (keys `SYM` and `scan:SYM`) holds open cards and rows, `state.chanMore` the
+  No channel table past six rows, `state.chanFolds` the two folds. All survive a re-render.
+- **No-data states** sit in a No reading list under No channel, each with its own reason, with names
+  the batch did not return. It is absent when empty. A batch with no `channel` key anywhere still
+  renders the one older-Worker box.
+- **Scan states** (`chanBoardScanHtml()`): each of the seven still has its own wording; refused,
+  incomplete, capped and older-than-today are named beside or under the header.
+- **As-of:** `chanBoardAsOf()` reads the batch `_meta` and is re-aged by the 30-second timer.
+- **Backtest figures** (`CHAN_BOARD_TEST`): trading_dash `docs/history.md`, "The channel detector
+  backtest, phase 2A — 2026-12-18", 64-bar input, SNDK excluded, variant V2, whose settings are today's.
+  54.9% against a base rate of 54.3%, edge +0.7, SE 4.2, n 142. A new run or a settings change makes
+  them stale. They cover confirmed turns only, not near or waiting rows.
 
 ## Queue clock facts (phase 3)
 
@@ -1752,3 +1811,8 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 18. **The phase-21 follow-up's phone layout was measured in a headless 390px emulation only**, not on a phone; the 819px layout viewport there comes from the page header, which predates this work and is not fixed. **The Extended overlay was checked live only after the close** (swingEvalX 29, CRCL and NVDA); its `swingEvalX = regBars` path is the Task 5 code and shares gap 17. **A breaking row with a null `volumeRatio`** (the `volumeReason` form of the stage-4 lead) is fixture-only (PANW); the one live break, ARM, carried a ratio.
 19. **No live stage 4 has rendered.** From about 16:50 PT on 2026-12-17 every one of the 39 live rows came back `channel: null` with the Worker's reason "no close for 2026-12-17, inside the 36-bar window", so the Channels tab read 39 No reading and no expander existed; stage 4 is fixture-verified (11 cases plus macro not loaded) on the real page. The batch row now carries `quoteType` (21.11), but every live row read `EQUITY` on 2026-12-18, so the fund branch has still rendered only on the fixture. The wide layout (21.9) was measured in headless Chrome only.
 20. **Rebuilt bars have rendered on the fixture only** (phase 23, 2026-12-26). The live Worker carries none of BARFIX: on a spend-blocked live load that day 33 of 33 rows had a `channel` with `droppedNoClose` (all `[]`), **0 carried `dropReasons` or `repairedBars`**, `channelParams` had 29 keys and no `barfix*`, the scan's `stats` had no `repaired` / `repairFailed`, and **no plan carried `breachUntested`, `breachRebuilt` or `rebuiltTested`**. trading_dash `617c582` is committed and NOT deployed; nothing on the page changes until it is. **The ticker chart overlay is the page's own `/api/chart` fetch, which BARFIX does not repair**, so on a day with an empty daily entry the overlay can still refuse for a gap the channel reading itself no longer has (shares gap 17). **CLOSES nothing in 19**; narrows gap 18's null-`volumeRatio` case by adding the rebuilt-bar `volumeReason` wording, still fixture-only.
+    **Update, 2026-12-31:** Amber deployed the Worker change on 2026-12-26. That day's live rows carry `repairedBars`, `dropReasons` and the `barfix*` parameters, all with empty arrays, so a live rebuilt bar is still unseen.
+21. **No company name on batch rows, no day change on scan rows** (phase 24). Neither field ships. A watchlist card shows no name and says so on the ticker's hover; a scan card shows a dash. Closing either is a trading_dash change.
+22. **No live scan row with a chart or checks has rendered** (phase 24). The 2026-12-31 record held one row (OKTA) and carried neither `series` nor `checks`; it shows *checks after the next scan* and *chart after the next scan*. Verified on fixtures only. The same holds for a live `turn_confirmed` watchlist card and for live ceiling-side cards.
+23. **The site header is wider than a phone.** At a 390px viewport it needs 819px, so phones lay the whole page out at 819px and scale it down. It predates phase 21; the Channels board itself fits 390px.
+24. **Noticed in phase 24, not changed:** README says Names has 6 columns (it has 7) and lists three session briefs (there are four); `chanStage4Html()` keeps a scan-row branch (`_chanScan`) that nothing reaches now.

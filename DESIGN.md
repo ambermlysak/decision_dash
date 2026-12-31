@@ -13,7 +13,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > as-built design contract and the known-gaps list — read that for what the app
 > does, and this for why.
 >
-> Phases 0–21 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
+> Phases 0–24 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
 > Phases 0–7 (to 2026-08-19) built what this document argued for; 8–20 (to
 > 2026-12-17) extended it. The build plan in `docs/history.md` lists every commit.
 > Five tabs — **Today · Names · Channels · Options · Diversify** — plus the per-ticker page.
@@ -43,6 +43,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 > | four tabs (contract #1) | **five** — **Channels** between Names and Options renders the Worker's channel detector — phase 21 (AS BUILT note after §2) | the Worker began shipping a range reading with a gate that can say "not a channel"; amended by Amber 2026-12-17 |
 > | Names column 5 is Swing (phase 19, §2) | **Channel** — the detector's state, call and confidence word over the same z; Swing output when the Worker does not publish channel — phase 21 (AS BUILT note in §2) | one column, one line: channel.z IS swingZ; amended by Amber 2026-12-17 |
 > | channels on the watchlist only (§2b) | an **off-watchlist · confirmed turns** section on Channels from the Worker's daily scan, rows with no verdict, never in the queue or Names — phase 22 (AS BUILT note in §2b) | the Worker began scanning a size-and-liquidity universe once a day |
+> | Channels is a table with lists, a `?` legend, no chart and no reward to risk (§2b) | a **card board** in plain words: strip, cards with a 30-session chart and reward to risk, three compact tables, two collapsed sections — phase 24 (AS BUILT note in §2b) | too many words for a glance; amended by Amber 2026-12-31 |
 > | the queue's verdict-driven cards are level cards and capped fills (§1) | a **high-confidence channel turn** with no tier 1–4 is promoted to tier 4, ranked last in it, so it always cards — phase 21 | a confirmed turn at a rail with every grade condition met is an action with a level; amended by Amber 2026-12-17 |
 >
 > `mockup.html` remains the historical visual reference. Where it disagrees with
@@ -278,6 +279,15 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > names.
 
 ### 2b. CHANNELS (phase 21)
+
+> **AS BUILT — phase 24, the card board (Amber, 2026-12-31).** This replaces the layout described
+> below. The tab answers three questions in order: where does every stock sit (the strip), which ones are
+> at an edge and what are the levels (the cards), and what about the rest (three compact tables). Words
+> are plain: floor, ceiling, middle, *wrong if close below*. Indicator names and provenance wait behind
+> Details. Reward to risk is back for now, and the backtest shows beside its base rate in a collapsed
+> section, because a planned ratio without the measured result would flatter the setup. The Worker still
+> decides everything. Layout reference: `mockup-cards.html`; as-built: docs/reference.md, "Channels
+> board facts (phase 24)".
 
 > **AS BUILT — the fifth tab (contract #1 amended by Amber, 2026-12-17).** The
 > Worker began shipping a channel detector on every watchlist row: is this name
