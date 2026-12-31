@@ -195,50 +195,11 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
 .qcut { margin-top: 8px; }
 .chq { flex-basis: 100%; }
 
-/* ── channels tab (phase 21) ── */
-h3.chgrp { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 18px 0 6px; font-weight: 500; }
-h3.chgrp .n { color: var(--ink-3); text-transform: none; }
-.chempty { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3); font-style: italic; }
-.cshead { font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; margin: 0 0 6px; }
-.csban { font-family: var(--mono); font-size: 11px; margin: 4px 0 6px; }
+/* ── channels tab ── */
 .csask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-table.chtab td.chcell { font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.55; }
-table.chtab th.chc-tick { width: 108px; } table.chtab th.chc-call { width: 230px; } table.chtab th.chc-pos { width: 200px; }
-table.chtab th.chc-shape { width: 190px; } table.chtab th.chc-plan { width: 270px; }
-/* Channels only: the content cap rises to 2000px (same 24px side padding);
-   every other view keeps .wrap's 1280px. route() sets .chwide. */
+/* The Channels view alone may use a wide screen, up to 2000px; route() sets .chwide. */
 .wrap.chwide { max-width: 2000px; }
-@media (min-width: 1440px) {
-  .wrap.chwide table.chtab { table-layout: fixed; }
-  .wrap.chwide table.chtab th.chc-tick { width: 108px; }
-  .wrap.chwide table.chtab th.chc-pos { width: 200px; }
-  .wrap.chwide table.chtab th.chc-expr { width: 280px; }
-  .wrap.chwide table.chtab th.chc-call { width: 19.5%; }
-  .wrap.chwide table.chtab th.chc-shape { width: 16.5%; }
-  .wrap.chwide table.chtab th.chc-plan { width: auto; }     /* the rest: the largest share */
-  .wrap.chwide table.chtab td.chcell { overflow-wrap: anywhere; }
-}
-.chmiss { font-size: 10px; color: var(--ink-2); margin: 2px 0; }
-.chbar { position: relative; display: inline-block; width: 110px; height: 8px; background: var(--bg-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
-.chbar .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--ink-3); }
-.chbar .dot { position: absolute; top: -1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--cyan); }
-.chbar .dot.bull { background: var(--bull); }
-.chbar .dot.bear { background: var(--bear); }
-.chbar .dot.amb { background: var(--amber); }
-.chbar .dot.brk { background: transparent; border: 2px solid var(--bear); box-sizing: border-box; }
-.chbar .cap { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink-0); }
-.chbar .cap.lo { left: -3px; }
-.chbar .cap.hi { right: -3px; }
-ul.chlist { list-style: none; font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.8; }
-ul.chlist.cols { display: flex; flex-wrap: wrap; gap: 0 22px; }
-ul.chlist.cols li { min-width: 120px; }
-td.chcell a, .chstages a, ul.chlist a:not(.tick), .chq a { color: var(--cyan); }
-ul.chlist .tick { margin-right: 6px; }
-ul.chlist li.chx { cursor: pointer; }
-.chcap { margin: -2px 0 6px; color: var(--ink-3); }
-ul.chlist li.chx .car { color: var(--ink-2); font-size: 10px; }
-ul.chlist li.chlexp { flex-basis: 100%; width: 100%; min-width: 0; background: var(--bg-1); padding: 2px 10px 8px; margin: 2px 0 8px; line-height: 1.5; }
-tr.chexp > td { background: var(--bg-1); }
+.chstages a, .chq a { color: var(--cyan); }
 .chstages .chstage { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
 .chstages .chstage .k { color: var(--ink-2); flex: 0 0 190px; }
 .chstages .chs4 { margin-bottom: 3px; }
@@ -1041,7 +1002,6 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
 
   <!-- ═══ CHANNELS (phase 21) ═══ -->
   <section class="view" id="v-channels">
-    <h2 class="sec">Channels <span class="qm" onclick="chanLegendOpen()" title="methodology">?</span></h2>
     <div id="chan-body"><div class="statusbox"><div class="loading">waiting for the shared watchlist batch…</div></div></div>
   </section>
 
@@ -1072,11 +1032,6 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
     <div class="footnote" id="div-notes"></div>
   </section>
 
-</div>
-
-<!-- Channels legend modal — ALL channel methodology prose lives here (design contract #8); rendered from channelParams on open -->
-<div class="modal-bg" id="chan-modal" onclick="if(event.target===this)this.classList.remove('show')">
-  <div class="modal" id="chan-modal-body"></div>
 </div>
 
 <!-- Options legend modal — ALL methodology prose lives here (design contract #8) -->
@@ -1169,7 +1124,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-3';
+const DD_BUILD = 'rebuilt-p24-4';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1902,12 +1857,6 @@ function chanPTxt(key) {
  * a Worker predating the 2026-12-18 settings change produces. The ATR length is
  * NOT on the envelope (atrPeriod is research-only in the Worker), so it is said
  * to be unpublished rather than assumed. ── */
-function chanStochWords() {
-  const m = chanPTxt('stochMode'), k = chanPTxt('period'), sm = chanPTxt('stochSmooth'), d = chanPTxt('stochD');
-  if (m === 'slow') return `slow stochastic (%K over ${k} bars smoothed over ${sm}, %D a further ${d})`;
-  if (m === 'fast') return `fast stochastic (%K over ${k} bars, %D over ${d})`;
-  return `stochastic (mode ${m}; %K over ${k} bars, smoothing ${sm}, %D ${d})`;
-}
 function chanMacdTxt() { return `${chanPTxt('macdFast')}/${chanPTxt('macdSlow')}/${chanPTxt('macdSignal')}`; }
 /** Stage 3's one compact settings line. */
 function chanSettingsLine() {
@@ -2051,8 +2000,8 @@ function chanPlanHtml(ch, full) {
   const p = ch.plan;
   if (p == null) return `<span class="dim" title="channel.plan is null on this state, by design">${CHAN_NO_PLAN}</span>`;
   const n = (k, d = 2) => chanNum(p, k, 'plan.' + k, d);
-  /* plan.rrMid / rrFar / rrReason still ship; this page deliberately does not
-   * render them (Amber, 2026-12-18) — not as a number, not as n/p. */
+  /* plan.rrMid renders on the Channels cards only (Amber, 2026-12-31). This stage-5
+   * line, on the ticker page, still leaves reward to risk out (Amber, 2026-12-18). */
   const out = [
     `entry <b>${n('entryLow')}–${n('entryHigh')}</b>`,
     `target mid <b>${n('targetMid')}</b>`,
@@ -2125,8 +2074,8 @@ function chanExpressHtml(sym, ch) {
   return parts.join('');
 }
 
-/* ── The five stages — ONE renderer, used by the tab's expander and (phase 21
- * task 4) the ticker page's Technicals group. ── */
+/* ── The five stages — the ticker page's Technicals group. The Channels tab shows
+ * chanBoardDetails() instead (phase 24). ── */
 /** The breaking block in words: side · via · volume ratio or its reason. Shared by
  *  the Breaking list line and stage 4 of its expander. */
 function chanBreakingHtml(b) {
@@ -2269,8 +2218,8 @@ function chanRepairedStageHtml(ch) {
  *
  * THE PAGE DECIDES NOTHING HERE EITHER. It renders the record's states as
  * shipped. These rows feed NOTHING else: not the queue, not Names, not any
- * watchlist count, not the per-state counts — `state.chanScan` is read by this
- * block and by the header's one separate phrase, and by no other code.
+ * watchlist count. `state.chanScan` is read by this block and by the Channels
+ * board (strip, cards), and by no other code.
  *
  * States, each its own render, never an empty table (chanScanState()):
  *   not-loaded · failed (network / 5xx) · route-absent (HTTP 404 — a Worker
@@ -2364,88 +2313,6 @@ async function chanScanWatchGo(ev, sym) {
     if (state.stocks && state.stocks[sym] || (m && m.ok && /^added /.test(m.text))) { chanScanUi.added[sym] = true; chanScanUi.ask = null; }
     else chanScanUi.msg[sym] = m ? m.text : 'the add did not complete';
   } finally { chanScanUi.busy = null; renderChannels(); }
-}
-
-/** The ? legend — ALL methodology text for the tab, figures named from channelParams. */
-function chanLegendHtml() {
-  const P = k => `<code>${esc(chanPTxt(k))}</code>`;
-  return `<h3>How the channel detector works</h3>
-    <p>Everything on this tab is decided by the Worker's channel detector and rendered as shipped. This page compares no shipped
-      number to a threshold of its own; the figures below are named from <code>channelParams</code> on the batch envelope${
-      state.channelParams ? '' : ' — <b>which this Worker did not send</b>, so they read n/p'}.</p>
-    <p><b>The line.</b> An ordinary least-squares line through the last ${P('regBars')} completed daily closes; σ is the spread of
-      the closes about that line. <code>z</code> is the live price's distance from the line in σ — the same number as the Swing
-      column's <code>swingZ</code>. Structure is decided on completed bars; only z and "extended" use the live price.</p>
-    <p><b>1 · Is it a channel.</b> Refused if ADX(${P('period')}) is at or above ${P('adxMax')}; if the line drifted more than
-      ${P('trendDrift')} channel widths over the window; if the channel is narrower than ${P('minWidthAtr')} ATRs (the ATR length is
-      not on <code>channelParams</code>); or with fewer
-      than ${P('minTouches')} distinct rail touches. The tilt is flat under ${P('flatDrift')} widths of drift. A refusal is
-      <b>Not a channel</b>, with its reasons.</p>
-    <p><b>2 · Where is price.</b> The rail is ±${P('railZ')}σ, the far edge of the entry zone ±${P('bandZ')}σ (the position bar
-      spans this), and a completed close past ±${P('voidZ')}σ voids the range. A name is on a rail's side when the live price is at the
-      rail, or is past ±${P('turnZoneZ')}σ toward it with a rail close among the latest completed close and the ${P('turnLookback')}
-      before it. In that zone without a confirmed turn it reads Mid-channel, with its side still set.</p>
-    <p><b>3 · Stretched and turned.</b> On the rail-close bar, RSI(${P('rsiPeriod')}) ≤ ${P('rsiLow')}, the
-      ${esc(chanStochWords())} %K ≤ ${P('stochLow')} and CCI(${P('cciPeriod')}) ≤ −${P('cciAbs')} (mirrored at the upper rail);
-      ${P('minVotes')} of 3 must agree. The turn needs ${P('minVotes')} of three signals: a %K/%D cross, two bars of
-      MACD(${esc(chanMacdTxt())})-histogram turn, and a close back inside.</p>
-    <p><b>4 · Reasons not to.</b> Earnings within ${P('earningsVetoDays')} days; an absent earnings date is an untested veto, except
-      for a fund. <b>News is never checked</b> — whether a move has a company-specific cause is not something the Worker can decide,
-      and every reading says so.</p>
-    <p><b>5 · Levels.</b> Entry zone between the rail and the band edge, targets at the midline and the far band edge, the void close
-      as the invalidation. A trade against the tilt cannot grade High, and its midline
-      target moves by <code>targetMidDriftPerBar</code> every bar.</p>
-    <p><b>The position bar</b> spans −${P('bandZ')}σ to +${P('bandZ')}σ with the line at the centre tick. Its dot is coloured by the
-      Worker's state and call, never by a number this page compares: <span class="up">● green</span> turn confirmed, BUY ·
-      <span class="dn">● red</span> turn confirmed, SELL · <span class="amb">● amber</span> at a rail, waiting ·
-      <span class="dn">○ hollow red</span> breaking · <span style="color:var(--cyan)">● cyan</span> everything else. The state is
-      always written beside it too. A z past the bar's end holds the dot at the end, adds a light end-cap mark there and the word
-      <i>clamped</i>; the shipped z is printed beside it either way.</p>
-    <p><b>Extended in a trend</b> holds a name the Worker refused as a channel (stage 1 failed) whose <code>swingSignal</code> is
-      still set — the Worker's own ±${state.swingThreshold != null ? `<code>${esc(String(state.swingThreshold))}</code>` : '<code>swingThreshold</code> (n/p)'}σ
-      test on the same z. It is shown so a name stretched far from its line in a strong trend is not hidden behind a refusal. It is
-      <b>not a channel trade</b>: fading a trend is a different setup from fading a range, and nothing here has been scored against
-      forward returns for it, so these rows carry no call, no confidence word, no plan and no Today card, and their dot stays neutral.
-      They leave <i>Not a channel</i>, so no name is counted twice. On the ticker chart only the regression line and the
-      ±${P('railZ')}σ lines are drawn for them, dashed and neutral.</p>
-    <p><b>No close in the feed.</b> A note reading <i>no close in the feed for &lt;dates&gt; — reading built without it</i> means
-    the Worker's daily feed gave those dates no closing price, so the Worker dropped them and built the reading from the sessions that
-    remain; <i>bars through</i> is the last session it used. The Worker drops a bar only when the feed gave it no closing price; the note
-    changes no state, colour, group or card, and it needs a Worker that reports dropped bars (<code>droppedNoClose</code>) — on an older
-    one nothing is shown, which is not the same as nothing dropped. When the Worker tried to rebuild a dropped bar and could not, its
-    reason follows the date (<i>not rebuilt — …</i>).</p>
-    <p><b>Rebuilt from hourly bars.</b> A rebuilt bar is a session Yahoo published with no daily bar, which the Worker filled in
-    rather than dropped, so a reading with one is complete. Its prices come from Yahoo's own hourly bars of that session, accepted
-    only after the same hourly data reproduces nearby intact days within ${P('barfixTolPct')}% (the close is the official previous
-    close when that close is the session's and agrees, otherwise the last hourly bar's). It carries no volume, so it is left out of
-    the volume average and a break on it cannot be decided by volume. The note needs a Worker that reports rebuilt bars (<code>repairedBars</code>) — on an older one nothing is shown, which
-    is not the same as nothing rebuilt.</p>
-    <p><b>Off-watchlist · confirmed turns.</b> Once a trading day, in the 2:00pm PT window, the Worker reads the same detector over
-      a size-and-liquidity screen of US equities (the market-cap, price and dollar-volume floors in the section header are its own
-      figures) with the watchlist removed, and keeps <b>confirmed turns only</b> — nothing else from that scan is published, so
-      nothing else shows. Its rows carry <b>no verdict</b>, so none can grade High: High needs a stored rating that agrees with the
-      call. A <b>capped</b> scan read only the largest names, in market-cap order, and says how many it left unscanned. The rows feed
-      nothing else on the page — not the Today queue, not Names, not any count above. <i>+ watch</i> runs the Names add, with its
-      statement that the new row spends one verdict.</p>
-    <p><b>Stage 4 lines.</b> <i>Earnings</i> is the Worker's earnings veto, or, when none fired, the row's shipped date restated
-      — it is the only stage-4 line that can affect the grade. <i>News</i> is never checked; <i>From today's verdict</i> is the
-      analysis record's drivers and summary and <i>Market</i> is the macro chip — both are context from other records, not the
-      detector's findings, and neither is a veto.</p>
-    <p><b>Breaking</b> is two completed closes beyond the void level, or one on ${P('breakVolMult')}× the average volume of the
-      ${P('bandBars')} bars before it. A reading needs ${P('minBars')} completed bars.</p>
-    <p><b>Confidence</b> is the Worker's ordinal word — High or Moderate — and each condition that kept a turn from High is listed
-      under it in the order the Worker ships. A turn grades High only with none of: an earnings veto (tested or untested), fewer than ${P('highMinTouches')} touches,
-      a trade against the tilt, the live price beyond the void level, or a stored rating (under 48h) that is not the call.</p>
-    <p>No hit rate or base rate ships, so none renders here.</p>
-    <p><b>Known weakness: the turn test is mostly one fact.</b> A close back inside fires the back-inside signal by definition and
-      usually drags %K across %D with it (15 of 21 such bars in the Worker's measurement, taken under its earlier fast stochastic), so two of three signals is close to one.
-      The Worker's planned backtest scores stricter variants.</p>
-    <p class="m10" style="color:var(--ink-3)">esc or click outside to close</p>`;
-}
-function chanLegendOpen() {
-  const m = document.getElementById('chan-modal');
-  document.getElementById('chan-modal-body').innerHTML = chanLegendHtml();
-  m.classList.add('show');
 }
 
 /* ══ PHASE 24 · THE CHANNELS BOARD ═══════════════════════════════════════════
@@ -2803,6 +2670,31 @@ function chanBoardNoneHtml(none) {
     nr.map(t => `<tr><td><a class="tk" href="#ticker/${encodeURIComponent(t)}">${esc(t)}</a></td><td>asked for, not returned by the batch</td></tr>`).join('')}</tbody></table>`;
 }
 
+/* ── 4 · the two folds. They replace the tab's ? modal ── */
+/** The backtest figures are a RECORD, not a payload: typed from trading_dash
+ *  docs/history.md, "The channel detector backtest, phase 2A — 2026-12-18" (64-bar
+ *  input, SNDK excluded), variant V2, whose settings are the ones in production. A new
+ *  run or a settings change makes them stale: re-read that file, never edit by hand. */
+const CHAN_BOARD_TEST = { run: '2026-12-18', n: 142, tickers: 36, hit: 54.9, base: 54.3, edge: '+0.7', se: 4.2, mean: '0.00', baseMean: '+0.08', planned: 0.99, got: 0.73 };
+function chanBoardFold(key, title, body) {
+  const o = state.chanFolds || (state.chanFolds = {});
+  return `<details class="chbfold" ${o[key] ? 'open' : ''} ontoggle="state.chanFolds['${key}']=this.open"><summary>${esc(title)}</summary>${body.map(p => `<p>${p}</p>`).join('')}</details>`;
+}
+function chanBoardFoldsHtml() {
+  const B = CHAN_BOARD_TEST, P = k => esc(chanPTxt(k)), lb = chanP('turnLookback');
+  return `<div class="chbfolds">${chanBoardFold('trust', 'How far to trust this', [
+    `Not proven. In a test on two years of daily prices, run ${B.run}, a turn reached the middle before the wrong-if level <b>${B.hit}%</b> of the time, against a base rate of <b>${B.base}%</b> for buying or selling on any day with the same distances. That is an edge of <b>${B.edge} points</b>, give or take ${B.se}, over ${B.n} cases in ${B.tickers} stocks, so it cannot be told apart from chance.`,
+    `The average result per trade was ${B.mean}%, against ${B.baseMean}% for the base rate. The typical planned reward to risk of ${B.planned} to 1 came out at ${B.got} to 1, because losses ran past the wrong-if level.`,
+    'The test left out earnings dates, the daily verdict and trading costs, and used a watchlist picked with hindsight. It covers confirmed turns only: “nearing” and “no turn yet” are not covered by these figures.',
+  ])}${chanBoardFold('how', "How it's worked out", [
+    `<b>The channel.</b> A line is fitted through the last ${P('regBars')} daily closes. The floor and ceiling sit ${P('railZ')} typical swings either side of it. The buy and sell zones run from there out to ${P('bandZ')}, and a close past ${P('voidZ')} means the idea was wrong.`,
+    `<b>No channel.</b> Refused when trend strength is ${P('adxMax')} or more, the line moved over ${P('trendDrift')} channel widths, the channel is under ${P('minWidthAtr')} average daily ranges wide, or price touched its edges fewer than ${P('minTouches')} times.`,
+    `<b>Nearing and turned.</b> Nearing starts ${P('nearZ')} typical swings from the middle. A turn needs a close at the edge in the last ${lb == null ? P('turnLookback') : lb + 1} sessions, ${P('minVotes')} of 3 stretch readings and ${P('minVotes')} of 3 turn signals.`,
+    `<b>The five checks.</b> At the edge, not sloping against the trade, touched ${P('highMinTouches')} times, no earnings within ${P('earningsVetoDays')} days, turned. Five of five is not High confidence by itself: price must also be inside the wrong-if level and the daily verdict must agree. News is never checked.`,
+    `<b>The rest.</b> Breaking is two closes past the wrong-if level, or one on ${P('breakVolMult')} times usual volume. Stretched in a trend is far from its line but not in a channel, so it has no levels. A hollow point on a chart is a day rebuilt from hourly prices. The off-list scan runs once a trading day and keeps confirmed turns only.`,
+  ])}</div>`;
+}
+
 function chanNoReadingReason(r) {
   if (r.kind === 'field-absent') return CHAN_OLD_WORKER + ' on this row';
   if (r.kind === 'null') return r.reason;
@@ -2843,7 +2735,7 @@ function renderChannels() {
   }
   const G = { edge: [], middle: [], stretched: [], nochan: [], none: [] };
   for (const x of reads) G[chanBoardGroup(x.r, x.s)].push(x);
-  body.innerHTML = chanBoardStripHtml() + chanBoardEdgeHtml(G.edge) + chanBoardScanHtml() + chanBoardTablesHtml(G);
+  body.innerHTML = chanBoardStripHtml() + chanBoardEdgeHtml(G.edge) + chanBoardScanHtml() + chanBoardTablesHtml(G) + chanBoardFoldsHtml();
 }
 
 
@@ -10136,7 +10028,7 @@ function loadShared(reason) {
          * predating it sends neither key — recorded as absent, never assumed. */
         if ('swingThreshold' in d) state.swingThreshold = d.swingThreshold;
         if ('swingBars' in d) state.swingBars = d.swingBars;
-        /* The channel detector's figures, for tooltips and the legend ONLY. */
+        /* The channel detector's figures, for naming and drawing ONLY. */
         if ('channelParams' in d) state.channelParams = d.channelParams;
       }
       planFixStore(stocks);
@@ -10417,7 +10309,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { document.getElementById('opt-modal')?.classList.remove('show'); document.getElementById('chan-modal')?.classList.remove('show'); }
+  if (e.key === 'Escape') { document.getElementById('opt-modal')?.classList.remove('show'); }
 });
 
 setInterval(() => {
