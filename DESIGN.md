@@ -15,7 +15,7 @@ Scope per your answers: both pages, aggressive cuts, time-of-day aware, interact
 >
 > Phases 0–21 shipped, live at <https://ambermlysak.github.io/decision_dash/>.
 > Phases 0–7 (to 2026-08-19) built what this document argued for; 8–20 (to
-> 2026-12-17) extended it. `CLAUDE.md`'s build plan lists every commit.
+> 2026-12-17) extended it. The build plan in `docs/history.md` lists every commit.
 > Five tabs — **Today · Names · Channels · Options · Diversify** — plus the per-ticker page.
 >
 > **Where as-built diverges from this document:**
@@ -289,7 +289,7 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > turn test is mostly one fact and that news is never checked. *(Its sentence
 > calling the thresholds initial values not scored against forward returns was
 > removed by Amber on 2026-12-18, and the page no longer renders reward:risk;
-> see CLAUDE.md, phase 21.12.)*
+> see docs/reference.md, "Channel facts (phase 21)".)*
 >
 > The groups follow the question's order of urgency — turn confirmed, at a rail
 > and waiting, breaking, mid-channel, not a channel, no reading — and only the
@@ -436,7 +436,7 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
   > the payload carries neither at top level, and every response fell through to
   > `JSON.stringify(e).slice(0, 240)` — 240 characters of raw JSON under the
   > Earnings line. The block that replaced it has four parts, and the whole
-  > payload shape is recorded in CLAUDE.md so it never has to be rediscovered by
+  > payload shape is recorded in docs/reference.md so it never has to be rediscovered by
   > spending a Claude call.
   >
   > 1. **Header** — the report date with `facts.dateSource` beside it. Yahoo's
