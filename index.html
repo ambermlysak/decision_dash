@@ -249,6 +249,80 @@ tr.chexp > td { background: var(--bg-1); }
    box itself is narrower than label + 260px: keyed to the container, not to
    the viewport, so it holds at phone width even when the page overflows */
 .chstages .chstage .v { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+/* ── channels board (phase 24) ── */
+.chbsec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 28px 0 12px; }
+.chbsec h2 { font-family: var(--sans); font-size: 17px; font-weight: 600; color: var(--ink-0); }
+.chbsec .n { color: var(--ink-2); font-size: 13px; }
+.chbsec .chbasof, .chbsec .chbscan { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+.chbsec .chbasof .amb, .chbsec .chbscan.amb { color: var(--amber); }
+.chbempty { color: var(--ink-3); font-size: 13px; }
+.chbwarn { color: var(--amber); font-size: 13px; margin: 0 0 10px; }
+.chbstrip { display: block; width: 100%; }
+.chbstrip text { font-family: var(--sans); font-size: 12px; fill: var(--ink-2); }
+.chbstrip .hd { font-size: 13px; font-weight: 600; fill: var(--ink-0); }
+.chbstrip .floor { fill: var(--bull); opacity: .18; } .chbstrip .ceil { fill: var(--bear); opacity: .18; }
+.chbstrip .field { fill: var(--bg-1); }
+.chbstrip .midl { stroke: var(--ink-3); stroke-dasharray: 4 4; }
+.chbchip { cursor: pointer; }
+.chbchip rect { fill: var(--bg-1); stroke: var(--ink-3); stroke-width: 1; }
+.chbchip text { font-weight: 600; fill: var(--ink-0); text-anchor: middle; }
+.chbchip.buy rect { stroke: var(--bull); stroke-width: 2; } .chbchip.sell rect { stroke: var(--bear); stroke-width: 2; }
+.chbchip.near rect { stroke-width: 1.5; stroke-dasharray: 4 3; }
+.chbchip:focus { outline: none; } .chbchip:focus-visible rect { stroke: var(--cyan); stroke-width: 3; }
+.chbgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr)); gap: 12px; align-items: start; }
+.chbcard { background: var(--bg-1); border: 1px solid var(--line); border-top: 2px solid var(--ink-3); border-radius: 10px; padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; font-variant-numeric: tabular-nums; scroll-margin-top: 70px; }
+.chbcard.buy { --c: var(--bull); --cs: var(--bull-soft); border-top-color: var(--bull); }
+.chbcard.sell { --c: var(--bear); --cs: var(--bear-soft); border-top-color: var(--bear); }
+.chbflash { box-shadow: 0 0 0 2px var(--cyan); }
+.chbhd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.chbhd .tk { font-size: 19px; font-weight: 700; color: var(--ink-0); text-decoration: none; }
+.chbhd .tk:hover { color: var(--cyan); }
+.chbhd .nm { color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.chbhd .px { font-family: var(--sans); font-size: 16px; color: var(--ink-0); font-weight: 600; text-align: right; white-space: nowrap; }
+.chbhd .px small { display: block; font-size: 12px; }
+.chbtab td.up { color: var(--bull); } .chbtab td.dn { color: var(--bear); }
+.chbdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--amber); margin-left: 6px; vertical-align: middle; }
+.chbpill { justify-self: start; border-radius: 99px; padding: 3px 11px; font-size: 12.5px; font-weight: 600; color: var(--ink-0); border: 1.5px solid var(--c, var(--ink-3)); background: var(--cs, none); white-space: nowrap; }
+.chbpill.near { border-style: dashed; background: none; }
+.chbvoid { color: var(--bear); font-size: 12.5px; font-weight: 600; }
+.chbchart { display: block; width: 100%; height: auto; }
+.chbchart .band { fill: var(--ink-2); opacity: .13; }
+.chbchart .zone { opacity: .42; } .chbchart .buy { fill: var(--bull); } .chbchart .sell { fill: var(--bear); } .chbchart .mid { fill: var(--ink-0); }
+.chbchart .fit { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 3; }
+.chbchart .px { fill: none; stroke: var(--ink-0); stroke-width: 2; stroke-linejoin: round; }
+.chbchart .px.neu { stroke: var(--ink-1); }
+.chbchart .rep { fill: var(--bg-1); stroke: var(--ink-0); stroke-width: 1.5; }
+.chbchart .end { stroke: var(--bg-1); stroke-width: 2; }
+.chblv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; }
+.chblv dt { color: var(--ink-2); } .chblv dd { text-align: right; font-weight: 600; color: var(--ink-0); }
+.chbseg { display: flex; gap: 3px; } .chbseg i { height: 6px; flex: 1; border-radius: 2px; background: var(--line); } .chbseg i.on { background: var(--c, var(--ink-2)); }
+.chbck { font-size: 12px; color: var(--ink-2); display: grid; gap: 5px; } .chbck b { color: var(--ink-0); }
+.chbdet { border-top: 1px solid var(--line); padding-top: 9px; min-width: 0; }
+.chbdet summary, .chbfold summary { cursor: pointer; list-style: none; font-size: 12.5px; font-weight: 600; color: var(--cyan); }
+.chbdet summary::-webkit-details-marker, .chbfold summary::-webkit-details-marker { display: none; }
+.chbdet summary::after, .chbfold summary::after { content: ' ▸'; } .chbdet[open] summary::after, .chbfold[open] summary::after { content: ' ▾'; }
+.chbdt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; font-size: 12.5px; margin-top: 10px; }
+.chbdt dt { color: var(--ink-2); } .chbdt dd { color: var(--ink-1); overflow-wrap: anywhere; } .chbdt a { color: var(--cyan); }
+.chbdt .badges { display: flex; flex-wrap: wrap; margin: 4px 0; } .chbdt .badge { white-space: normal; overflow-wrap: anywhere; }
+.chbcols { display: grid; gap: 0 28px; align-items: start; }
+@media (min-width: 1100px) { .chbcols { grid-template-columns: var(--cols); } }
+.chbcols > div { min-width: 0; }
+table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.chbtab th { position: static; background: none; font-family: var(--sans); font-weight: 500; font-size: 11.5px; letter-spacing: 0; text-transform: none; color: var(--ink-2); text-align: left; padding: 6px 10px 6px 0; border: 0; }
+.chbtab td { border: 0; border-top: 1px solid var(--line-soft); padding: 9px 10px 9px 0; color: var(--ink-1); vertical-align: middle; }
+.chbtab tr.row { cursor: pointer; scroll-margin-top: 70px; } .chbtab tr.row:focus-visible { outline: 2px solid var(--cyan); }
+.chbtab .r { text-align: right; white-space: nowrap; padding-right: 0; } .chbtab td.r + td.r, .chbtab th.r + th.r { padding-left: 12px; }
+.chbtab a.tk { font-weight: 700; color: var(--ink-0); text-decoration: none; } .chbtab a.tk:hover { color: var(--cyan); }
+.chbtab .chbchart { max-width: 680px; }
+.chbtab tr.chbexp td { padding: 6px 0 14px; border-top: 0; }
+.chbpos { position: relative; height: 8px; border-radius: 4px; min-width: 60px; overflow: visible; background: var(--line); }
+.chbpos .f, .chbpos .c { position: absolute; top: 0; height: 8px; opacity: .45; } .chbpos .f { left: 0; background: var(--bull); border-radius: 4px 0 0 4px; } .chbpos .c { right: 0; background: var(--bear); border-radius: 0 4px 4px 0; }
+.chbpos b { position: absolute; top: -3px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--ink-0); border: 2px solid var(--bg-0); }
+.chbmore { background: none; border: 0; border-top: 1px solid var(--line-soft); width: 100%; text-align: left; padding: 9px 0; font: 600 13.5px var(--sans); color: var(--ink-0); cursor: pointer; }
+.chbfold { border-top: 1px solid var(--line); padding: 12px 0; } .chbfold:last-child { border-bottom: 1px solid var(--line); }
+.chbfold summary { font-size: 14px; color: var(--ink-1); }
+.chbfold p { max-width: 78ch; margin: 8px 0 0; font-size: 13.5px; color: var(--ink-1); }
+.chbfolds { margin-top: 34px; }
 td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: normal; line-height: 1.45; }
 .qcut .toggle { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); cursor: pointer; }
 .qcut .list { display: none; margin-top: 7px; }
@@ -1098,7 +1172,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p23-2';
+const DD_BUILD = 'rebuilt-p24-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2374,7 +2448,7 @@ function renderChannels() {
     return tr;
   };
 
-  let html = '';
+  let html = chanBoardStripHtml();
   for (const g of CHAN_GROUP_ORDER) {
     /* Phase 22: the off-watchlist scan sits directly under Turn confirmed. */
     if (g.key === 'at_rail') html += chanScanHtml();
@@ -2755,6 +2829,134 @@ function chanLegendOpen() {
   const m = document.getElementById('chan-modal');
   document.getElementById('chan-modal-body').innerHTML = chanLegendHtml();
   m.classList.add('show');
+}
+
+/* ══ PHASE 24 · THE CHANNELS BOARD ═══════════════════════════════════════════
+ * Strip, cards, three compact tables, two folds. THE PAGE STILL DECIDES NOTHING:
+ * every word, colour and line below is keyed off a shipped field. Printed levels
+ * are plan / rails / mid as shipped; only the DRAWN lines are computed (mid +
+ * slopePerBar * (x - evalX), and that ± k * sigma), so they can sit a cent or so
+ * off the printed ones. Names use the chanBoard prefix. */
+
+/** Which side the row is on: 'lower' (buy) | 'upper' (sell) | null. On a near row
+ *  channel.side can be 'mid', so `near` answers first; `side` is read only on the
+ *  two edge states. */
+function chanBoardSide(ch) {
+  if (ch.near === 'lower' || ch.near === 'upper') return ch.near;
+  return (ch.state === 'at_rail' || ch.state === 'turn_confirmed') && (ch.side === 'lower' || ch.side === 'upper') ? ch.side : null;
+}
+const chanBoardCls = side => side === 'lower' ? 'buy' : side === 'upper' ? 'sell' : '';
+/** The plain word for a reading. `stretched` is the row's not_channel + swingSignal fact. */
+function chanBoardWord(ch, stretched) {
+  const side = chanBoardSide(ch), up = side === 'lower';
+  if (ch.near) return up ? 'Nearing buy zone' : 'Nearing sell zone';
+  if (ch.state === 'turn_confirmed') return ch.call === 'BUY' ? 'Turned up' : ch.call === 'SELL' ? 'Turned down' : 'Turned';
+  if (ch.state === 'at_rail') return side ? `${up ? 'Buy' : 'Sell'} zone · no turn yet` : 'At an edge · no turn yet';
+  if (ch.state === 'mid') return 'Middle';
+  if (ch.state === 'breaking') { const b = ch.breaking?.side; return b === 'lower' ? 'Breaking down' : b === 'upper' ? 'Breaking up' : 'Breaking'; }
+  if (ch.state === 'not_channel') return stretched ? 'Stretched in a trend' : 'No channel';
+  return chanStateWord(ch.state);
+}
+/** The first gate reason's kind in two or three words. An unknown kind prints as shipped. */
+function chanBoardReason(ch) {
+  const r = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons[0] : null;
+  if (!r) return chanFirstReason(ch);
+  switch (r.kind) {
+    case 'adx': return ch.tilt === 'rising' ? 'Trending up' : ch.tilt === 'falling' ? 'Trending down' : 'Trending';
+    case 'drift': return 'Slopes too steeply';
+    case 'width': return 'Too narrow';
+    case 'touches': return 'Too few touches';
+    default: return String(r.detail || r.kind);
+  }
+}
+/** Which part of the board a batch row belongs to, from shipped fields only. */
+function chanBoardGroup(r, s) {
+  if (r.kind !== 'reading') return 'none';
+  const ch = r.ch;
+  if (ch.state === 'at_rail' || ch.state === 'turn_confirmed' || ch.near) return 'edge';
+  if (ch.state === 'mid') return 'middle';
+  if (ch.state === 'breaking') return 'nochan';
+  if (ch.state === 'not_channel') return chanExtended(s, r) ? 'stretched' : 'nochan';
+  return 'none';
+}
+/** The off-watchlist scan's rows this page shows: confirmed turns on a readable record. */
+function chanBoardScanRows() {
+  const s = chanScanStateOf();
+  return s.st === 'record' ? s.rec.rows.filter(r => r?.channel?.state === 'turn_confirmed')
+    .map(row => ({ key: 'scan:' + row.ticker, sym: String(row.ticker || ''), ch: row.channel, s: null, scan: row, price: row.price })) : [];
+}
+
+/** One as-of per section, built from the batch's _meta and re-aged by the 30s timer. */
+function chanBoardAsOf() {
+  const m = state.meta, at = fmtClock(state.fetchedAt) || 'as-of n/p';
+  const old = m && isNum(m.ttlSeconds) && Date.now() - state.fetchedAt > m.ttlSeconds * 1000;
+  return esc(at) + (m && m.delayed === true ? ' · delayed' : '') + (old ? ' · <span class="amb">stale</span>' : '')
+    + (m && m.ok === false ? ' · <span class="amb">degraded</span>' : '') + (m ? '' : ' · <span class="amb">no source given</span>');
+}
+const chanBoardHead = (title, n, right) => `<div class="chbsec"><h2>${esc(title)}</h2>${n === '' ? '' : `<span class="n">${n}</span>`}${right || ''}</div>`;
+const chanBoardAsOfSpan = () => `<span class="chbasof">${chanBoardAsOf()}</span>`;
+
+/* ── 1 · the strip ── */
+const CHAN_BOARD_ZMAX = 2.6;   // the strip's drawn range, not a threshold: past it a chip is held at the end with an arrow
+let chanBoardStripW = 0;
+function chanBoardStripItems() {
+  const mine = Object.keys(state.stocks || {}).sort().map(sym => ({ key: sym, sym, s: state.stocks[sym], ch: chanRead(state.stocks[sym]).ch }))
+    .filter(x => x.ch && x.ch.gate && x.ch.gate.pass === true && isNum(x.ch.z));
+  return [{ label: 'Your list', items: mine }, { label: 'Off your list', items: chanBoardScanRows().filter(x => isNum(x.ch.z)) }];
+}
+function chanBoardStripSvg(W) {
+  const Z = CHAN_BOARD_ZMAX, X = z => (Math.max(-Z, Math.min(Z, z)) + Z) / (2 * Z) * W;
+  const rail = chanP('railZ');
+  let y = 26, lanes = '';
+  for (const lane of chanBoardStripItems()) {
+    const rows = [];
+    let chips = '';
+    for (const x of [...lane.items].sort((a, b) => a.ch.z - b.ch.z)) {
+      const clamp = x.ch.z < -Z ? 'lo' : x.ch.z > Z ? 'hi' : null;
+      const label = clamp === 'lo' ? '◂ ' + x.sym : clamp === 'hi' ? x.sym + ' ▸' : x.sym;
+      const w = Math.round(label.length * 8.6 + 16), left = Math.max(2, Math.min(W - w - 2, X(x.ch.z) - w / 2));
+      let r = rows.findIndex(end => left >= end + 5);
+      if (r < 0) { r = rows.length; rows.push(0); }
+      rows[r] = left + w;
+      const side = chanBoardSide(x.ch), top = y + 25 + r * 30;
+      const word = chanBoardWord(x.ch) + (clamp ? ' · past the end of this strip' : '');
+      chips += `<g class="chbchip ${chanBoardCls(side)}${x.ch.near ? ' near' : ''}" role="button" tabindex="0" data-key="${esc(x.key)}" aria-label="${esc(x.sym + ', ' + word)}"
+        onclick="chanBoardGo('${esc(x.key)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chanBoardGo('${esc(x.key)}')}"><title>${esc(x.sym + ' · ' + word)}</title>
+        <rect x="${left.toFixed(1)}" y="${top}" width="${w}" height="25" rx="6"/><text x="${(left + w / 2).toFixed(1)}" y="${top + 17}">${esc(label)}</text></g>`;
+    }
+    const h = 25 + Math.max(1, rows.length) * 30 + 6;
+    lanes += `<rect class="field" x="0" y="${y}" width="${W}" height="${h}"/>`
+      + (rail == null ? '' : `<rect class="floor" x="0" y="${y}" width="${X(-rail).toFixed(1)}" height="${h}"/><rect class="ceil" x="${X(rail).toFixed(1)}" y="${y}" width="${(W - X(rail)).toFixed(1)}" height="${h}"/>`)
+      + `<line class="midl" x1="${W / 2}" y1="${y}" x2="${W / 2}" y2="${y + h}"/><text x="${W / 2 + 8}" y="${y + 17}">${esc(lane.label)}</text>${chips}`;
+    y += h + 4;
+  }
+  const small = W < 520;
+  return `<svg class="chbstrip" viewBox="0 0 ${W} ${y}" role="group" aria-label="Each stock placed between the floor and the ceiling of its channel">
+    <text class="hd" x="0" y="15">${small ? 'Floor' : 'Buy zone (floor)'}</text><text class="hd" x="${W / 2}" y="15" text-anchor="middle">Middle</text>
+    <text class="hd" x="${W}" y="15" text-anchor="end">${small ? 'Ceiling' : 'Sell zone (ceiling)'}</text>${lanes}</svg>`;
+}
+/** The strip is drawn at 1 unit per pixel so its labels keep their size; redrawn when the width changes. */
+function chanBoardStripWidth() {
+  const w = document.getElementById('chan-body')?.clientWidth || 0;
+  return w > 0 ? Math.round(w) : Math.max(300, Math.min(1952, window.innerWidth - 48));
+}
+function chanBoardStripHtml() {
+  chanBoardStripW = chanBoardStripWidth();
+  return chanBoardHead('Where every stock sits', '', chanBoardAsOfSpan()) + `<div id="chb-strip">${chanBoardStripSvg(chanBoardStripW)}</div>`;
+}
+function chanBoardFit() {
+  const el = document.getElementById('chb-strip');
+  if (!el || currentView() !== 'channels') return;
+  const w = chanBoardStripWidth();
+  if (w !== chanBoardStripW) { chanBoardStripW = w; el.innerHTML = chanBoardStripSvg(w); }
+}
+window.addEventListener('resize', chanBoardFit);
+function chanBoardGo(key) {
+  let el = document.getElementById('chb-' + key);
+  if (!el && !state.chanMore) { state.chanMore = true; renderChannels(); el = document.getElementById('chb-' + key); }   // it is past the first six
+  if (!el) return;
+  el.scrollIntoView({ block: 'center' });
+  el.classList.add('chbflash'); setTimeout(() => el.classList.remove('chbflash'), 1500);
 }
 
 /* ── Names: the Channel column (phase 21; replaces Swing, still 7 columns) ── */
@@ -9602,7 +9804,9 @@ const state = {
   top3ExclOpen: false,   // the exclusions list
   asked: [], notReturned: [],
   channelParams: null,   // the channel detector's figures, from the batch envelope (tooltips only)
-  chanOpen: [],          // Channels rows showing their five stages
+  chanOpen: [],          // Channels cards and rows showing their Details
+  chanMore: false,       // the "No channel" table showing past its first six
+  chanFolds: {},         // which of the tab's two bottom sections are open
   // Today-only payloads
   snapshot: null, snapMeta: null, snapFetchedAt: null,
   econ: null, econMeta: null,
@@ -10264,6 +10468,7 @@ function route() {
     const a = document.querySelector(`nav a[data-v="${x}"]`);
     if (a) a.classList.toggle('on', x === v);
   });
+  chanBoardFit();   // the strip is drawn to the width it is shown at
   /* Switching tabs does not refetch — all data tabs read the store that is
    * already loading or loaded. Only the first arrival starts it. */
   /* The ticker page reads the shared store too — a watchlist name's batch row
@@ -10345,6 +10550,8 @@ setInterval(() => {
   const cb = document.getElementById('cal-badges');
   if (state.econMeta && cb) cb.innerHTML = renderBadges(state.econMeta, state.snapFetchedAt || Date.now(), 'econ');
 
+  document.querySelectorAll('.chbasof').forEach(el => { el.innerHTML = chanBoardAsOf(); });
+  document.querySelectorAll('.chbbadges').forEach(el => { el.innerHTML = renderBadges(state.meta, state.fetchedAt, 'watchlist'); });
   document.querySelectorAll('.csage[data-ts]').forEach(el => {
     const ts = Number(el.dataset.ts);
     if (Number.isFinite(ts)) el.textContent = chanScanAgeTxt(ts);
