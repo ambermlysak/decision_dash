@@ -1041,11 +1041,8 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
 
   <!-- ═══ CHANNELS (phase 21) ═══ -->
   <section class="view" id="v-channels">
-    <h2 class="sec">Channels <span class="n" id="chan-count">· loading</span>
-      <span class="qm" onclick="chanLegendOpen()" title="methodology — every word of legend lives here, none above the data">?</span>
-      <span class="right badges" id="chan-badges"></span></h2>
+    <h2 class="sec">Channels <span class="qm" onclick="chanLegendOpen()" title="methodology">?</span></h2>
     <div id="chan-body"><div class="statusbox"><div class="loading">waiting for the shared watchlist batch…</div></div></div>
-    <div class="footnote" id="chan-notes"></div>
   </section>
 
   <!-- ═══ OPTIONS ═══ -->
@@ -1172,7 +1169,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-2';
+const DD_BUILD = 'rebuilt-p24-3';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2027,70 +2024,6 @@ function chanAsOf(ch) {
   return rep ? `${base} · ${rep}` : base;
 }
 
-/** The verdict line: conflict reported, never resolved. */
-function chanVerdictLine(ch) {
-  if (ch.conflict === true) {
-    return `<span class="amb" title="${esc('channel.conflict is true: the Worker reports the stored rating opposes this rail. Both are shown; neither is preferred.')}">conflicts with verdict ${esc(String(ch.verdictRating))} — both shown</span>`;
-  }
-  if (!('verdictRating' in ch)) return chanNp('verdictRating');
-  return ch.verdictRating == null
-    ? `<span class="dim" title="channel.verdictRating is null: no rating under 48 hours old was passed to the detector">no rating under 48h</span>`
-    : `<span class="m10">verdict ${esc(ch.verdictRating)}</span>`;
-}
-
-/** Channel call column: the call with its rail and confidence word, each
- *  confidenceMissing detail in the shipped order, then the verdict line. */
-function chanCallHtml(ch, noVerdict) {
-  const lines = [];
-  if (ch.state === 'turn_confirmed') {
-    const conf = chanConfWord(ch.confidence);
-    lines.push(`<b class="${chanCallCls(ch.call)}">${esc(String(ch.call ?? 'call null'))}</b> · ${esc(String(ch.side))} rail · ${
-      conf ? `<b>${esc(conf)}</b>` : chanNp('confidence')}`);
-    const miss = Array.isArray(ch.confidenceMissing) ? ch.confidenceMissing : null;
-    if (miss && miss.length) {
-      lines.push(`<div class="chmiss">${miss.map(m => `<div title="${esc('confidenceMissing · ' + m.kind)}">· ${esc(m.detail || m.kind)}</div>`).join('')}</div>`);
-    } else if (!miss && ch.confidence !== 'high') {
-      lines.push(chanNp('confidenceMissing'));
-    }
-  } else if (ch.state === 'at_rail') {
-    lines.push(`watch · ${esc(String(ch.side))} rail`);
-  } else {
-    lines.push(esc(chanStateWord(ch.state)));
-  }
-  /* A scan row (phase 22) has no verdict at all: say that, not "no rating under 48h". */
-  lines.push(`<div>${noVerdict ? `<span class="dim" title="off-watchlist scan rows carry no rating, so channel.verdictRating is null by construction">${esc(noVerdict)}</span>` : chanVerdictLine(ch)}</div>`);
-  return lines.join('');
-}
-
-/** Position bar −bandZ … +bandZ, midline tick, dot at z clamped at the ends with
- *  the clamp shown. A bar is a rendered number: with no z or no bandZ, no bar. */
-/** The position dot's colour, keyed ONLY off the shipped state and call. The
- *  page decides nothing here: a turn's colour is the Worker's call, at_rail is
- *  amber, breaking is a hollow red ring, everything else is neutral cyan —
- *  not_channel included, extended in a trend or not. Clamping is drawn by an end
- *  cap, never by a colour. The state word always sits beside it in text. */
-function chanDotCls(ch) {
-  if (ch.state === 'turn_confirmed' && ch.call === 'BUY') return { cls: 'bull', word: 'green — turn confirmed, BUY' };
-  if (ch.state === 'turn_confirmed' && ch.call === 'SELL') return { cls: 'bear', word: 'red — turn confirmed, SELL' };
-  if (ch.state === 'at_rail') return { cls: 'amb', word: 'amber — at a rail' };
-  if (ch.state === 'breaking') return { cls: 'brk', word: 'hollow red — breaking' };
-  return { cls: '', word: 'neutral cyan' };
-}
-function chanPosBar(ch) {
-  const b = chanP('bandZ');
-  const zt = chanZ(ch);
-  if (!isNum(ch.z)) return zt;
-  if (b == null || !(b > 0)) return `${zt} <span class="dim" title="the bar spans ±channelParams.bandZ, which this envelope does not carry">no bar — bandZ n/p</span>`;
-  const clamped = ch.z < -b ? 'lo' : ch.z > b ? 'hi' : null;
-  const zc = Math.max(-b, Math.min(b, ch.z));
-  const pct = ((zc + b) / (2 * b)) * 100;
-  const dc = chanDotCls(ch);
-  const tip = `state ${chanStateWord(ch.state)}${ch.call ? ' · call ' + ch.call : ''} (dot: ${dc.word}) · z ${ch.z} (shipped) on a bar from −${b}σ to +${b}σ (channelParams.bandZ)`
-    + (clamped ? ` — z is past the ${clamped === 'lo' ? 'lower' : 'upper'} end, so the dot is held at the end (the bar mark there says so)` : '');
-  return `<span class="chbar" title="${esc(tip)}"><i class="mid"></i>${clamped ? `<i class="cap ${clamped}"></i>` : ''}<i class="dot${dc.cls ? ' ' + dc.cls : ''}" style="left:${pct.toFixed(1)}%"></i></span>${
-    clamped === 'lo' ? '<span class="m10">◀ clamped</span> ' : ''}${zt}${clamped === 'hi' ? ' <span class="m10">clamped ▶</span>' : ''}`;
-}
-
 /** EXTENDED IN A TREND — membership read off two SHIPPED fields only: the
  *  Worker's channel state is not_channel AND its swingSignal is non-null (the
  *  Worker decided that at ±swingThreshold). The page compares no z to anything.
@@ -2108,15 +2041,6 @@ const CHAN_EXT_CAPTION = 'stretched from its regression line, but not in a chann
 function chanFirstReason(ch) {
   const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : null;
   return rs ? (rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons is empty') : 'gate.reasons n/p';
-}
-
-/** The channel column: tilt · width · touches · ADX. */
-function chanShapeHtml(ch) {
-  const t = ch.touches || null;
-  return `${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}
-    · width ${chanNum(ch, 'widthPct', 'widthPct', 1, '%')} / ${chanNum(ch, 'widthAtr', 'widthAtr', 2, ' ATR')}
-    <div class="m10">touches ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)} lower / ${chanNum(t, 'upper', 'touches.upper', 0)} upper` : chanNp('touches')}
-    · ADX ${ch.gate ? chanNum(ch.gate, 'adx', 'gate.adx', 1) : chanNp('gate')}</div>`;
 }
 
 /** The channel's plan. `full` adds labels for the expander's stage 5. */
@@ -2336,182 +2260,6 @@ function chanRepairedStageHtml(ch) {
     + a.map(r => `<div class="plan-h">${esc(chanRepairedProvTxt(r))}</div>`).join('') + '</div>';
 }
 
-/* ── The Channels tab ─────────────────────────────────────────────────────── */
-
-/* ONE array: the header, the expander's colspan and the row assertion all read it. */
-/* Widths live in CSS (`th.chc-*`), not inline, so the wide-screen rule can
- * override them: up to a 1440px viewport they are exactly the old inline
- * widths (Express takes the rest); from 1440px the table is fixed-layout with
- * Ticker / Position / Express fixed and Channel call, The channel and Plan
- * sharing the rest, Plan the largest. */
-const CHAN_HEAD = [
-  { label: 'Ticker',       cls: 'chc-tick' },
-  { label: 'Channel call', cls: 'chc-call' },
-  { label: 'Position',     cls: 'chc-pos' },
-  { label: 'The channel',  cls: 'chc-shape' },
-  { label: 'Plan',         cls: 'chc-plan' },
-  { label: 'Express',      cls: 'chc-expr' },
-];
-const CHAN_GROUP_ORDER = [
-  { key: 'turn_confirmed', label: 'Turn confirmed',       full: true },
-  { key: 'at_rail',        label: 'At a rail, waiting',   full: true },
-  { key: 'breaking',       label: 'Breaking' },
-  { key: 'extended',       label: 'Extended in a trend', caption: CHAN_EXT_CAPTION },
-  { key: 'mid',            label: 'Mid-channel' },
-  { key: 'not_channel',    label: 'Not a channel' },
-  { key: 'none',           label: 'No reading' },
-];
-
-/** Group a row by the SHIPPED state. Everything that is not a known state —
- *  null, field-absent on a mixed batch, a state this page does not know — goes
- *  to No reading WITH its own reason. */
-function chanGroupKey(r, s) {
-  if (r.kind !== 'reading') return 'none';
-  if (chanExtended(s, r)) return 'extended';     // leaves Not a channel, so no name counts twice
-  return CHAN_STATE_WORDS[r.ch.state] ? r.ch.state : 'none';
-}
-function chanNoReadingReason(r) {
-  if (r.kind === 'field-absent') return CHAN_OLD_WORKER + ' on this row';
-  if (r.kind === 'null') return r.reason;
-  return `${chanStateWord(r.ch.state)}`;
-}
-
-function chanToggle(ev, sym) {
-  if (ev && ev.target && ev.target.closest && ev.target.closest('a')) return;   // a link navigates, it does not toggle
-  const o = state.chanOpen || (state.chanOpen = []);
-  state.chanOpen = o.includes(sym) ? o.filter(t => t !== sym) : [...o, sym];
-  renderChannels();
-}
-
-/** Per-state counts read off the rows, for the header and for verification. */
-function chanCounts() {
-  const c = { turn_confirmed: 0, at_rail: 0, breaking: 0, extended: 0, mid: 0, not_channel: 0, none: 0 };
-  for (const t of Object.keys(state.stocks || {})) c[chanGroupKey(chanRead(state.stocks[t]), state.stocks[t])]++;
-  return c;
-}
-
-function renderChannels() {
-  const body = document.getElementById('chan-body');
-  if (!body) return;
-  const cnt = document.getElementById('chan-count');
-  const badges = document.getElementById('chan-badges');
-  const notes = document.getElementById('chan-notes');
-  if (!state.stocks) {
-    if (state.errors.shared) body.innerHTML = moduleFail(state.errors.shared, 'Channels');
-    return;
-  }
-  if (badges) badges.innerHTML = state.meta ? renderBadges(state.meta, state.fetchedAt, 'watchlist') : '';
-  const syms = Object.keys(state.stocks).sort();
-  const reads = syms.map(sym => ({ sym, s: state.stocks[sym], r: chanRead(state.stocks[sym]) }));
-
-  /* Every row lacks the key: ONE older-Worker state, not six empty groups. */
-  if (reads.length && reads.every(x => x.r.kind === 'field-absent')) {
-    cnt.textContent = `· ${reads.length} names · channel not published`;
-    body.innerHTML = `<div class="statusbox"><div class="fail-title">${esc(CHAN_OLD_WORKER)}</div>
-      <div class="fail-body">None of the ${reads.length} rows in /api/watchlist/batch carries a <code>channel</code> key, so this
-      Worker predates the channel detector. Nothing is derived here in its place — the Names column falls back to the Swing reading,
-      which is a different, older field.</div></div>`;
-    if (notes) notes.innerHTML = '';
-    return;
-  }
-
-  const G = {};
-  for (const g of CHAN_GROUP_ORDER) G[g.key] = [];
-  for (const x of reads) G[chanGroupKey(x.r, x.s)].push(x);
-
-  const WORDS = { turn_confirmed: 'turn confirmed', at_rail: 'at a rail', breaking: 'breaking', extended: 'extended in a trend', mid: 'mid-channel', not_channel: 'not a channel', none: 'no reading' };
-  const gsum = CHAN_GROUP_ORDER.reduce((a, g) => a + G[g.key].length, 0);
-  cnt.innerHTML = `· ${CHAN_GROUP_ORDER.map(g => `${G[g.key].length} ${WORDS[g.key]}`).join(' · ')}
-    <span class="m10">· ${reads.length} rows, groups sum to ${gsum}${gsum === reads.length ? '' : ' <b class="dn">— MISMATCH</b>'}</span>
-    ${(() => { const k = reads.filter(x => x.r.kind === 'reading' && (chanDropped(x.r.ch) || []).length).length;
-      return k ? `<span class="m10 amb" title="${esc(CHAN_DROP_TIP)}">· ${k} reading${k === 1 ? '' : 's'} built without a no-close bar</span>` : ''; })()}
-    ${(() => { const k = reads.filter(x => x.r.kind === 'reading' && (chanRepaired(x.r.ch) || []).length).length;
-      return k ? `<span class="m10 chrep" title="${esc(CHAN_REP_TIP)}">· ${k} reading${k === 1 ? '' : 's'} include${k === 1 ? 's' : ''} a rebuilt bar</span>` : ''; })()}
-    <span class="m10">· batch fetched ${esc(fmtClock(state.fetchedAt) || 'n/p')}</span>${(() => { const n = chanScanShown();
-      return n ? ` <span class="m10" title="rows from GET /api/channel/scan — counted here only, never in the watchlist groups above">· ${n} off-watchlist turn${n === 1 ? '' : 's'}</span>` : ''; })()}`;
-
-  const NC = CHAN_HEAD.length;
-  let bad = 0, asserted = 0;
-  const assertTr = (tr, key) => { asserted++; if (!tableAssertRow(tableCellsOf(tr), NC, 'CHAN_ROW_CELL_MISMATCH', key)) bad++; return tr; };
-  const fullRow = x => {
-    const ch = x.r.ch, sym = x.sym;
-    const open = (state.chanOpen || []).includes(sym);
-    let tr = assertTr(`<tr class="row" onclick="chanToggle(event,'${esc(sym)}')">`
-      + tickerCell(x.s)
-      + `<td class="chcell">${chanCallHtml(ch)}</td>`
-      + `<td class="chcell">${chanPosBar(ch)}<div class="m10">${chanAsOf(ch)}</div></td>`
-      + `<td class="chcell">${chanShapeHtml(ch)}</td>`
-      + `<td class="chcell">${chanPlanHtml(ch, false)}</td>`
-      + `<td class="chcell">${chanExpressHtml(sym, ch)}</td>`
-      + `</tr>`, sym);
-    if (open) tr += assertTr(`<tr class="chexp"><td colspan="${NC}">${chanStagesHtml(ch, sym)}</td></tr>`, sym + ' expander');
-    return tr;
-  };
-
-  let html = chanBoardStripHtml();
-  for (const g of CHAN_GROUP_ORDER) {
-    if (g.key === 'turn_confirmed') {
-      const edge = reads.filter(x => chanBoardGroup(x.r, x.s) === 'edge').map(x => ({ key: x.sym, sym: x.sym, s: x.s, ch: x.r.ch, scan: null, price: x.s.price }));
-      html += chanBoardEdgeHtml(edge) + chanBoardScanHtml();
-      continue;
-    }
-    if (g.key === 'at_rail') continue;
-    const rows = G[g.key].filter(x => !(x.r.ch && x.r.ch.near));
-    html += `<h3 class="chgrp">${esc(g.label)} <span class="n">· ${rows.length}</span></h3>`
-      + (g.caption ? `<div class="m10 chcap">${esc(g.caption)}</div>` : '');
-    if (!rows.length) { html += `<div class="chempty">none on the watchlist in this batch</div>`; continue; }
-    if (g.full) {
-      html += `<table class="chtab"><thead><tr>${CHAN_HEAD.map(h => `<th class="${h.cls}">${esc(h.label)}</th>`).join('')}</tr></thead><tbody>`
-        + rows.map(fullRow).join('') + `</tbody></table>`
-        + `<div class="m10" style="margin-top:4px">click a row for the five stages</div>`;
-      continue;
-    }
-    const tick = sym => `<a class="tick" href="#ticker/${encodeURIComponent(sym)}">${esc(sym)}</a>`;
-    let items;
-    /* An expandable list line: the whole <li> toggles through chanToggle (a
-     * click on the ticker link still navigates), and when open a SECOND <li>
-     * follows it carrying the five stages. In the flex-wrapped Mid list that
-     * <li> has flex-basis 100%, so it takes its own full-width line under the
-     * name and never squeezes into a column. */
-    const xItem = (x, inner) => {
-      const open = (state.chanOpen || []).includes(x.sym);
-      return `<li class="chx" role="button" tabindex="0" aria-expanded="${open}" onclick="chanToggle(event,'${esc(x.sym)}')"
-        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();chanToggle(event,'${esc(x.sym)}')}"
-        title="click for the five stages"><span class="car">${open ? '▾' : '▸'}</span> ${inner}</li>`
-        + (open ? `<li class="chlexp">${chanStagesHtml(x.r.ch, x.sym)}</li>` : '');
-    };
-    if (g.key === 'breaking') {
-      items = rows.map(x => xItem(x, `${tick(x.sym)} ${chanBreakingHtml(x.r.ch.breaking || null)} · z ${chanZ(x.r.ch)} <span class="m10">${chanAsOf(x.r.ch)}</span>`));
-    } else if (g.key === 'mid') {
-      items = rows.map(x => xItem(x, `${tick(x.sym)} ${chanZ(x.r.ch)}`));
-    } else if (g.key === 'extended') {
-      items = rows.map(x => {
-        const rs = x.r.ch.gate && Array.isArray(x.r.ch.gate.reasons) ? x.r.ch.gate.reasons : null;
-        return xItem(x, `${tick(x.sym)} z ${chanZ(x.r.ch)} · ${esc(chanExtSide(x.s))}
-          · <span class="dim">${rs ? (rs.length ? rs.map(r => esc(r.detail || r.kind)).join(' · ') : 'gate.reasons is empty') : chanNp('gate.reasons')}</span>
-          <span class="m10">${chanAsOf(x.r.ch)}</span>`);
-      });
-    } else if (g.key === 'not_channel') {
-      items = rows.map(x => {
-        const rs = x.r.ch.gate && Array.isArray(x.r.ch.gate.reasons) ? x.r.ch.gate.reasons : null;
-        return `<li>${tick(x.sym)} <span class="dim">${rs ? (rs.length ? rs.map(r => esc(r.detail || r.kind)).join(' · ') : 'gate.reasons is empty') : chanNp('gate.reasons')}</span></li>`;
-      });
-    } else {
-      items = rows.map(x => `<li>${tick(x.sym)} <span class="dim">${esc(chanNoReadingReason(x.r))}</span></li>`);
-    }
-    html += `<ul class="chlist${g.key === 'mid' ? ' cols' : ''}">${items.join('')}</ul>`;
-  }
-  body.innerHTML = html;
-  state.chanAssert = { asserted, bad };
-
-  if (notes) {
-    const nr = state.notReturned || [];
-    const params = state.channelParams ? 'channelParams on the batch envelope' : '<span class="amb">channelParams is not on the batch envelope — thresholds are unnamed in tooltips</span>';
-    notes.innerHTML = `Source: Worker channel detector, on every /api/watchlist/batch row · every state, call, grade and conflict
-      above is the Worker's, rendered as shipped · ${params}${nr.length ? ` · ${nr.length} requested but not returned by the batch: ${nr.map(esc).join(', ')}` : ''}`;
-  }
-}
-
 /* ══ PHASE 22 · THE OFF-WATCHLIST SCAN (GET /api/channel/scan) ══════════════
  * trading_dash `collectChannelScan` writes `chanscan:{PT-date}` once a trading
  * day in the 2:00pm PT window; the endpoint is a KV read with no outbound fetch
@@ -2616,12 +2364,6 @@ async function chanScanWatchGo(ev, sym) {
     if (state.stocks && state.stocks[sym] || (m && m.ok && /^added /.test(m.text))) { chanScanUi.added[sym] = true; chanScanUi.ask = null; }
     else chanScanUi.msg[sym] = m ? m.text : 'the add did not complete';
   } finally { chanScanUi.busy = null; renderChannels(); }
-}
-
-/** Shown rows, for the header's separate phrase. 0 in every non-record state. */
-function chanScanShown() {
-  const s = chanScanStateOf();
-  return s.st === 'record' ? (s.rec.rows || []).filter(r => r?.channel?.state === 'turn_confirmed').length : 0;
 }
 
 /** The ? legend — ALL methodology text for the tab, figures named from channelParams. */
@@ -3006,6 +2748,104 @@ function chanBoardScanHtml() {
   return html + (items.length ? `<div class="chbgrid">${items.sort(chanBoardSort).map(chanBoardCard).join('')}</div>`
     : `<div class="chbempty">${rec.complete === true ? 'None turned' : 'None turned among the names read'}</div>`);
 }
+
+/* ── 3 · the three compact tables ── */
+/** Floor-to-ceiling bar across ±bandZ, zones past ±railZ. No bar without both. */
+function chanBoardPos(ch) {
+  const b = chanP('bandZ'), r = chanP('railZ');
+  if (!isNum(ch.z) || !(b > 0) || r == null) return absent(isNum(ch.z) ? 'the zone widths are not on this payload' : 'no position on this row');
+  const edge = ((b - r) / (2 * b) * 100).toFixed(1), at = ((Math.max(-b, Math.min(b, ch.z)) + b) / (2 * b) * 100).toFixed(1);
+  return `<div class="chbpos"${Math.abs(ch.z) > b ? ' title="past the end of the bar"' : ''}><i class="f" style="width:${edge}%"></i><i class="c" style="width:${edge}%"></i><b style="left:${at}%"></b></div>`;
+}
+const CHAN_BOARD_ROWS = 6;   // "No channel" rows shown before "N more"
+function chanBoardTable(title, heads, items, cells, opt = {}) {
+  let bad = 0;
+  const row = x => {
+    const open = (state.chanOpen || []).includes(x.key), k = esc(x.key);
+    const tr = `<tr class="row" id="chb-${k}" tabindex="0" aria-expanded="${open}" onclick="chanToggle(event,'${k}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();chanToggle(event,'${k}')}"><td><a class="tk" href="#ticker/${encodeURIComponent(x.sym)}">${esc(x.sym)}</a>${
+      chanBoardNoted(x.ch) ? '<span class="chbdot" role="img" aria-label="data note" title="data note — see Details"></span>' : ''}</td>${cells(x)}</tr>`;
+    if (!tableAssertRow(tableCellsOf(tr), heads.length, 'CHAN_BOARD_ROW_CELL_MISMATCH', x.key)) bad++;
+    return tr + (open ? `<tr class="chbexp"><td colspan="${heads.length}">${chanBoardChart(x, true)}${chanBoardDetails(x)}</td></tr>` : '');
+  };
+  const cut = opt.max && !state.chanMore && items.length > opt.max ? opt.max : items.length;
+  const html = `<div>${chanBoardHead(title, items.length, opt.right)}${items.length ? `<table class="chbtab"><thead><tr>${heads.map(h => `<th${h[1] ? ` class="${h[1]}"` : ''}>${esc(h[0])}</th>`).join('')}</tr></thead><tbody>${
+    items.slice(0, cut).map(row).join('')}</tbody></table>` : '<div class="chbempty">None right now</div>'}${
+    cut < items.length ? `<button class="chbmore" onclick="state.chanMore=true;renderChannels()">${items.length - cut} more ▸</button>` : ''}${opt.after || ''}</div>`;
+  state.chanAssert.asserted += cut; state.chanAssert.bad += bad;
+  return html;
+}
+function chanBoardTablesHtml(G) {
+  state.chanAssert = { asserted: 0, bad: 0 };
+  const byZ = (a, b) => (a.ch.z ?? 0) - (b.ch.z ?? 0);
+  const pct = (ch, k) => `<td class="r">${isNum(ch[k]) ? esc(fmtPct(ch[k], 1)) : absent(ch.distanceReason || (k in ch ? k + ' is null' : k + ' is not on this payload'))}</td>`;
+  const lists = [
+    chanBoardTable('Middle', [['Stock'], ['Floor to ceiling'], ['To floor', 'r'], ['To ceiling', 'r']], [...G.middle].sort(byZ),
+      x => `<td>${chanBoardPos(x.ch)}</td>${pct(x.ch, 'pctToFloor')}${pct(x.ch, 'pctToCeiling')}`),
+    chanBoardTable('Stretched in a trend', [['Stock'], ['Stretch'], ['Trend', 'r']], [...G.stretched].sort(byZ), x => {
+      const sg = x.s.swingSignal, tl = x.ch.tilt;
+      return `<td class="${sg === 'SELL' ? 'dn' : sg === 'BUY' ? 'up' : ''}">${sg === 'SELL' ? 'High · sell side' : sg === 'BUY' ? 'Low · buy side' : esc(String(sg))}</td>
+        <td class="r">${tl === 'rising' ? 'Up' : tl === 'falling' ? 'Down' : tl === 'flat' ? 'Flat' : esc(String(tl))} · ADX ${chanNum(x.ch.gate || {}, 'adx', 'gate.adx', 0)}</td>`;
+    }),
+    chanBoardTable('No channel', [['Stock'], ['Why']], [...G.nochan].sort((a, b) => (b.ch.state === 'breaking') - (a.ch.state === 'breaking') || a.sym.localeCompare(b.sym)),
+      x => `<td>${x.ch.state === 'breaking' ? `<b class="${x.ch.breaking?.side === 'upper' ? 'up' : 'dn'}">${esc(chanBoardWord(x.ch))}</b> · ${
+        x.ch.breaking?.via === 'two-closes' ? 'two closes' : x.ch.breaking?.via === 'volume' ? 'heavy volume' : esc(String(x.ch.breaking?.via ?? 'n/p'))}` : esc(chanBoardReason(x.ch))}</td>`,
+      { max: CHAN_BOARD_ROWS, right: chanBoardAsOfSpan(), after: chanBoardNoneHtml(G.none) }),
+  ];
+  const open = [G.middle, G.stretched, G.nochan].map(g => g.some(x => (state.chanOpen || []).includes(x.key)));
+  return `<div class="chbcols" style="--cols:${open.map(o => `minmax(0,${o ? 2.4 : 1}fr)`).join(' ')}">${lists.join('')}</div>`;
+}
+/** Rows with nothing to place: the no-data states, each in its own words. Absent when empty. */
+function chanBoardNoneHtml(none) {
+  const nr = state.notReturned || [];
+  if (!none.length && !nr.length) return '';
+  return chanBoardHead('No reading', none.length + nr.length) + `<table class="chbtab"><tbody>${
+    none.map(x => `<tr id="chb-${esc(x.sym)}"><td><a class="tk" href="#ticker/${encodeURIComponent(x.sym)}">${esc(x.sym)}</a></td><td>${esc(chanNoReadingReason(x.r))}</td></tr>`).join('')}${
+    nr.map(t => `<tr><td><a class="tk" href="#ticker/${encodeURIComponent(t)}">${esc(t)}</a></td><td>asked for, not returned by the batch</td></tr>`).join('')}</tbody></table>`;
+}
+
+function chanNoReadingReason(r) {
+  if (r.kind === 'field-absent') return CHAN_OLD_WORKER + ' on this row';
+  if (r.kind === 'null') return r.reason;
+  return `${chanStateWord(r.ch.state)}`;
+}
+/** A table row's expander. Keeps keyboard focus on the row across the re-render. */
+function chanToggle(ev, key) {
+  if (ev && ev.target && ev.target.closest && ev.target.closest('a')) return;   // a link navigates, it does not toggle
+  chanBoardKeep(key, !(state.chanOpen || []).includes(key));
+  renderChannels();
+  document.getElementById('chb-' + key)?.focus({ preventScroll: true });
+}
+/** Rows per part of the board, for verification against the payload. */
+function chanCounts() {
+  const c = { edge: 0, middle: 0, stretched: 0, nochan: 0, none: 0 };
+  for (const t of Object.keys(state.stocks || {})) c[chanBoardGroup(chanRead(state.stocks[t]), state.stocks[t])]++;
+  return c;
+}
+
+function renderChannels() {
+  const body = document.getElementById('chan-body');
+  if (!body) return;
+  if (!state.stocks) {
+    if (state.errors.shared) body.innerHTML = moduleFail(state.errors.shared, 'Channels');
+    return;
+  }
+  const reads = Object.keys(state.stocks).sort().map(sym => {
+    const s = state.stocks[sym], r = chanRead(s);
+    return { key: sym, sym, s, r, ch: r.ch, scan: null, price: s.price };
+  });
+  /* Every row lacks the key: ONE older-Worker state, not a board of empty groups. */
+  if (reads.length && reads.every(x => x.r.kind === 'field-absent')) {
+    body.innerHTML = `<div class="statusbox"><div class="fail-title">${esc(CHAN_OLD_WORKER)}</div>
+      <div class="fail-body">None of the ${reads.length} rows in /api/watchlist/batch carries a <code>channel</code> key, so this
+      Worker predates the channel detector. Nothing is derived here in its place — the Names column falls back to the Swing reading,
+      which is a different, older field.</div></div>`;
+    return;
+  }
+  const G = { edge: [], middle: [], stretched: [], nochan: [], none: [] };
+  for (const x of reads) G[chanBoardGroup(x.r, x.s)].push(x);
+  body.innerHTML = chanBoardStripHtml() + chanBoardEdgeHtml(G.edge) + chanBoardScanHtml() + chanBoardTablesHtml(G);
+}
+
 
 /* ── Names: the Channel column (phase 21; replaces Swing, still 7 columns) ── */
 function namesChannelCell(s) {
