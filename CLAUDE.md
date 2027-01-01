@@ -82,7 +82,8 @@ least once:
    blank.
 3. When a source is unavailable, render unavailable with a reason — never a
    fallback value. A plausible stand-in is indistinguishable from the real thing.
-4. Every displayed number carries a source and an as-of. Badges are rendered from
+4. Every displayed number carries a source and an as-of, shown once per tab, and
+   per item whenever it differs. Badges are rendered from
    the `_meta` a fetch returned, **never hand-written in markup**. Staleness
    re-evaluates on a 30-second timer; `delayed` (property of the source) and
    `stale` (property of our copy) are different states and a badge can be both.
@@ -243,7 +244,10 @@ least once:
 - Channels is a card board (Amber, 2026-12-31): strip, cards, three compact tables, two folds, details on a click. → docs/reference.md, Channels board facts
 - A null plan has one wording on the ticker page, `CHAN_NO_PLAN`. → docs/reference.md, Channel facts
 - Every card carries the 30-session chart, drawn from `series` (Amber, 2026-12-31; reverses "no tab-level chart"). No series: no chart. → docs/reference.md, Channels board facts
-- One as-of per Channels section, full provenance in Details (Amber, 2026-12-31). → docs/reference.md, Channels board facts
+- Channels shows its date and time once, at the top (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
+- Anything below it shows a date only when it differs, and then always (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
+- One date format app-wide, in PT: `ddDay()`, `ddStamp()`; no visible ISO dates (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
+- Source tags show once per tab, on a stock only when they differ (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
 - The backtest figures show in a collapsed section beside their base rate (Amber, 2026-12-31). They are typed from a record: `CHAN_BOARD_TEST`. → docs/reference.md, Channels board facts
 - A near row's side comes from `channel.near`, never `side`; its `conflict: false` means not compared. → docs/reference.md, Channels board facts
 - *Stretched in a trend* is `not_channel` plus a shipped `swingSignal`: unscored, with no call, plan or Today card. → docs/reference.md, Channel facts
@@ -369,6 +373,7 @@ Numbers are permanent. Closed: 1, 2 and 16 (→ docs/history.md, Known gaps: clo
 - **22.** No live scan row with a chart or checks had rendered when phase 24 shipped. → docs/reference.md, Known gaps
 - **23.** The site header is wider than a phone (819px at 390). → docs/reference.md, Known gaps
 - **24.** Small leftovers noticed in phase 24: two stale README lines and a dead branch in `chanStage4Html()`. → docs/reference.md, Known gaps
+- **25.** Chart axis labels; `/api/daily` can spend on load. → docs/reference.md, Known gaps
 
 ## Never built, and next
 

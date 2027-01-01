@@ -283,7 +283,8 @@ Default sort: **attention** — triggered > within 3% of level > earnings ≤7d 
 > **AS BUILT — phase 24, the card board (Amber, 2026-12-31).** This replaces the layout described
 > below. The tab answers three questions in order: where does every stock sit (the strip), which ones are
 > at an edge and what are the levels (the cards), and what about the rest (three compact tables). Words
-> are plain: floor, ceiling, middle, *wrong if close below*. Indicator names and provenance wait behind
+> are plain: floor, ceiling, middle, *wrong if close below*. Indicator names, and any date or source that
+> differs from the one at the top of the tab, wait behind
 > Details. Reward to risk is back for now, and the backtest shows beside its base rate in a collapsed
 > section, because a planned ratio without the measured result would flatter the setup. The Worker still
 > decides everything. Layout reference: `mockup-cards.html`; as-built: docs/reference.md, "Channels

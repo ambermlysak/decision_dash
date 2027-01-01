@@ -1331,8 +1331,8 @@ helpers use the `chanBoard` prefix. Every word, colour and count is keyed off a 
   nothing was compared, so Daily verdict reads *compared only at an edge*, never *agrees* (QUBT was near
   the floor under a SELL with `conflict: false` on 2026-12-31).
 - **Details rows:** Channel · Stretch · Turn · Watch-outs · Confidence · Daily verdict · Option · Data
-  notes (only when there is one) · As of (bars through, fetch time, `_meta` badges, settings; on a scan
-  row also the scan's time and universe). Scan rows add + watch and its two-step confirm.
+  notes (only when there is one) · As of (only when something differs from the page's date or tags; see
+  *Dates and source tags*). Scan rows add + watch and its two-step confirm.
 - **State:** `state.chanOpen` (keys `SYM` and `scan:SYM`) holds open cards and rows, `state.chanMore` the
   No channel table past six rows, `state.chanFolds` the two folds. All survive a re-render.
 - **No-data states** sit in a No reading list under No channel, each with its own reason, with names
@@ -1340,11 +1340,38 @@ helpers use the `chanBoard` prefix. Every word, colour and count is keyed off a 
   renders the one older-Worker box.
 - **Scan states** (`chanBoardScanHtml()`): each of the seven still has its own wording; refused,
   incomplete, capped and older-than-today are named beside or under the header.
-- **As-of:** `chanBoardAsOf()` reads the batch `_meta` and is re-aged by the 30-second timer.
+- **As-of:** `chanBoardAsOf()` renders once, at the top of the tab, and is re-aged by the 30-second timer.
 - **Backtest figures** (`CHAN_BOARD_TEST`): trading_dash `docs/history.md`, "The channel detector
   backtest, phase 2A — 2026-12-18", 64-bar input, SNDK excluded, variant V2, whose settings are today's.
   54.9% against a base rate of 54.3%, edge +0.7, SE 4.2, n 142. A new run or a settings change makes
   them stale. They cover confirmed turns only, not near or waiting rows.
+
+## Dates and source tags (phase 24.6, 24.7)
+
+**Decided by Amber, 2026-12-31.** The Channels tab shows its date and time once, at the top, with its
+source tags beside it. Anything below shows a date or a tag only when its own differs, and then always.
+
+- **The page-level date** is `chanBoardAsOf()`: `state.fetchedAt` and the batch `_meta` badges.
+- **What counts as different** (`chanBoardDiffs()`): bars ending on another day than the page's, a stretch
+  read on another day, a dropped or rebuilt bar, a chunk fetched in another minute, another source or `delayed` / `ok` state, or one being
+  fresh and the other stale. A scan from another PT day says so in its section header, in amber.
+- **The As of row** in Details is hidden while nothing differs, and is re-checked on the 30-second timer.
+  Before the day's first bar, on weekends and on holidays every row's bars end on an earlier day, so the
+  row shows on every stock.
+- **Each batch chunk keeps its own `_meta`** in `state.rowMeta`. The page used to keep only the last
+  chunk's, which would have hidden a chunk that differed.
+- **The indicator settings and the scan universe** moved to the *How it's worked out* fold. The scan's run
+  time is no longer shown.
+
+**Format.** `ddDay(v)` prints *Dec 31* and `ddStamp(v)` prints *Dec 31, 15:36*, both in PT. The year is added
+only when it is not the current one.
+
+- A date-only string prints the day it names, with no zone shift. A number is an instant and prints its PT day.
+- `ddText()` / `escD()` reprint ISO dates inside sentences the Worker or the model wrote; the words stay.
+  **New Worker prose goes through `escD()`, not `esc()`.** Names, firms and news headlines stay as published.
+- A bare *YYYY-MM-DD HH:MM* from the Worker is UTC (`toISOString()` cut at the minute), so it is read as UTC.
+- Display only: `ptPartsOf`, `etDateOf`, `etIsoOf` and `isoAddDays` still return ISO for keys, sorting,
+  comparing and URLs. Hovers that quote a raw field, and console lines, keep the raw value.
 
 ## Queue clock facts (phase 3)
 
@@ -1620,7 +1647,7 @@ helpers use the `chanBoard` prefix. Every word, colour and count is keyed off a 
   the 06:00 / 11:30 / 13:15 slots; the 07:15 slot has its own set
   (`unknown-schema`, `inconsistent`, `not-written`, `field-absent`,
   `absent-unproven`, …), listed below.
-- **As-ofs render in PT** (`fmtClockPt`), because the slots are named for PT cron
+- **As-ofs render in PT** (`ddStamp`), because the slots are named for PT cron
   times; printing the reader's local clock beside a slot labelled "11:30" reads
   as the job running hours late.
 
@@ -1816,3 +1843,4 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 22. **No live scan row with a chart or checks has rendered** (phase 24). The 2026-12-31 record held one row (OKTA) and carried neither `series` nor `checks`; it shows *checks after the next scan* and *chart after the next scan*. Verified on fixtures only. The same holds for a live `turn_confirmed` watchlist card and for live ceiling-side cards.
 23. **The site header is wider than a phone.** At a 390px viewport it needs 819px, so phones lay the whole page out at 819px and scale it down. It predates phase 21; the Channels board itself fits 390px.
 24. **Noticed in phase 24, not changed:** README says Names has 6 columns (it has 7) and lists three session briefs (there are four); `chanStage4Html()` keeps a scan-row branch (`_chanScan`) that nothing reaches now.
+25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention.

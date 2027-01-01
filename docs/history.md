@@ -66,6 +66,8 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 24.3 | **Three compact tables** — Middle, Stretched in a trend, No channel; the old groups, counts line and footnote removed | `git log --grep "Phase 24.3"` |
 | 24.4 | **Two folds** — the backtest beside its base rate, and how it works; the legend modal removed | `git log --grep "Phase 24.4"` |
 | 24.5 | **Plain words in the Names Channel column** | `git log --grep "Phase 24.5"` |
+| 24.6 | **One date and one set of source tags on Channels** — anything below shows its own only when it differs | `git log --grep "Phase 24.6"` |
+| 24.7 | **One date format across the dashboard** — *Dec 31* and *Dec 31, 15:36* in PT, the year only when it is not the current one | `git log --grep "Phase 24.7"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -280,7 +282,7 @@ lists, with a counts line, captions, a footnote and a long legend. The board fol
 | reward:risk is not rendered | 2026-12-18 | on the cards, one decimal, for now |
 | no base rates on the tab | phase 21 | the backtest shows in a collapsed section, beside its base rate |
 | no tab-level chart, none in the expander | phase 21 | a 30-session chart on every card and in every expander |
-| an as-of on everything | phase 21 | one per section, the rest in Details |
+| an as-of on everything | phase 21 | one per section, the rest in Details; amended again that day to once per tab (24.6, below) |
 | legends live in a `?` modal (contract 8) | 2026-08-18 | on Channels, two collapsed sections below the data |
 
 **Checks that day.** Fixtures: 40 batch rows and 7 scan rows. Live data: 32 rows and 1 scan row, spend blocked.
@@ -292,6 +294,27 @@ lists, with a counts line, captions, a footnote and a long legend. The board fol
   `/api/ai/*` or `/api/earnings*` request.
 - Queue cards, Names cells other than Channel, and the ticker page's channel blocks: unchanged.
 - Visible words with everything collapsed: 786 before and 481 after on live data; 2,196 and 1,018 on fixtures.
+
+### Follow-up the same day: dates and source tags (24.6, 24.7)
+
+Amber asked for the date to appear once per tab, one date format everywhere, and no source tags per stock.
+It amends "one as-of per section" from earlier that day. Detail: docs/reference.md, *Dates and source tags*.
+
+**Changed along with the format:** option expiries in 2027 carry the year; deadlines lost their weekday; the
+site clock reads PT instead of the browser's zone; analyst and news dates are PT days instead of UTC ones;
+raw `printtape:` keys moved to the hover.
+
+**Checks, on responses saved that day, spend blocked:**
+- Dates / times / tags visible on Channels, live rows: collapsed 11/3/3 before and 8/1/4 after; a card's
+  Details open 14/4/7 and 8/1/4; a Middle or No-channel row open 13/4/7 and 8/1/4. The 8 are 7 earnings
+  dates and the page date; the 4 tags are one set.
+- Planted differences all showed: bars through Dec 30, a stretch read Dec 30, a rebuilt bar, another source,
+  a scan from Dec 30, and dates in 2025 with their year. Of 32 matching live rows, none showed an As of row.
+- ISO dates in visible text with everything expanded: 0 on every tab, on two data sets and with `?planfix=1`.
+  A date planted in every Worker sentence found the remaining sites; only names and headlines keep it.
+- With dates masked, every row and card of Today, Names, Options, Diversify and NVDA's page read the same
+  before and after. 12 column sorts, queue cards, Options order, Channels counts and request lists matched.
+- No `/api/ai/*` or `/api/earnings*` request was sent.
 
 ## Specified, never built
 
