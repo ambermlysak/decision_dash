@@ -132,57 +132,13 @@ h2.sec .right { margin-left: auto; text-transform: none; letter-spacing: 0.03em;
   padding: 3px 8px; border-radius: 5px;
   background: var(--bear-soft); color: var(--bear); border: 1px solid rgba(242,95,92,0.5);
 }
-.phasewhy { font-family: var(--mono); font-size: 10px; color: var(--ink-3); letter-spacing: 0.02em; text-transform: none; }
 .queue { display: flex; flex-direction: column; gap: 8px; }
-.qcard {
-  background: var(--bg-1); border: 1px solid var(--line);
-  border-left: 3px solid var(--ink-3); border-radius: 10px;
-  padding: 11px 14px; cursor: pointer;
-}
-.qcard.buy   { border-left-color: var(--bull); }
-.qcard.avoid { border-left-color: var(--bear); }
-.qcard.watch { border-left-color: var(--amber); }
-.qtop { display: flex; align-items: baseline; gap: 11px; flex-wrap: wrap; }
-.qtick {
-  font-family: var(--mono); font-weight: 600; font-size: 14.5px; color: var(--cyan);
-  text-decoration: underline dotted; text-underline-offset: 3px;
-}
-.qact {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
-  padding: 2px 7px; border-radius: 4px;
-}
-.qact.b { background: var(--bull-soft);  color: var(--bull); }
-.qact.s { background: var(--bear-soft);  color: var(--bear); }
-.qact.w { background: var(--amber-soft); color: var(--amber); }
-.qact.n { background: var(--bg-2); color: var(--ink-3); border: 1px dashed var(--line); }
-.qcall { font-size: 13px; color: var(--ink-0); }
-.qstate {
-  margin-left: auto; font-family: var(--mono); font-size: 10px;
-  padding: 2px 8px; border-radius: 4px; white-space: nowrap;
-}
-.qstate.trig   { background: var(--bull-soft);  color: var(--bull);  border: 1px solid rgba(35,209,139,0.4); }
-.qstate.near   { background: var(--amber-soft); color: var(--amber); }
-.qstate.plan   { color: var(--ink-3); border: 1px solid var(--line); }
-.qstate.hard   { background: var(--bear-soft);  color: var(--bear);  border: 1px solid rgba(242,95,92,0.4); }
-.qstate.dim    { color: var(--ink-3); border: 1px dashed var(--line); font-style: italic; }
-.qsub {
-  margin-top: 5px; font-family: var(--mono); font-size: 10.5px;
-  color: var(--ink-2); display: flex; gap: 14px; flex-wrap: wrap;
-}
-.qsub b { color: var(--ink-1); font-weight: 500; }
-.qsrc {
-  display: none; margin-top: 6px; font-family: var(--mono); font-size: 9.5px;
-  color: var(--ink-3); line-height: 1.7; border-top: 1px solid var(--line-soft); padding-top: 6px;
-}
-.qcard.open .qsrc { display: block; }
-.qcut { margin-top: 8px; }
-.chq { flex-basis: 100%; }
 
 /* ── channels tab ── */
 .csask { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 /* The Channels view alone may use a wide screen, up to 2000px; route() sets .chwide. */
 .wrap.chwide { max-width: 2000px; }
-.chstages a, .chq a { color: var(--cyan); }
+.chstages a { color: var(--cyan); }
 .chstages .chstage { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--mono); font-size: 11px; color: var(--ink-1); line-height: 1.6; }
 .chstages .chstage .k { color: var(--ink-2); flex: 0 0 190px; }
 .chstages .chs4 { margin-bottom: 3px; }
@@ -310,34 +266,11 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdcols { display: grid; gap: 0 28px; align-items: start; } .tdcols > div { min-width: 0; }
 @media (min-width: 1000px) { .tdcols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: normal; line-height: 1.45; }
-.qcut .toggle { font-family: var(--mono); font-size: 10.5px; color: var(--cyan); cursor: pointer; }
-.qcut .list { display: none; margin-top: 7px; }
-.qcut.open .list { display: flex; gap: 6px; flex-wrap: wrap; }
 /* A cut chip expands IN PLACE into the same full card the queue renders: it
  * takes the whole row of the wrapping flex line, so the surrounding chips keep
  * their order rather than reflowing around it. */
-.qcut .list .c { font-family: var(--mono); font-size: 10px; background: var(--bg-2);
-  border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; cursor: pointer; color: var(--ink-1); }
-.qcut .list .c:hover { border-color: var(--cyan); color: var(--cyan); }
-.qcut .list .qcard.cutcard { flex: 0 0 100%; margin: 2px 0; }
 
-/* ── print vs tape ── */
-.qcard.pt { border-left-color: var(--violet); }
-.qact.pt { background: var(--bg-2); color: var(--violet); border: 1px solid rgba(180,142,173,0.45); }
-.qcard.pt .tag { font-size: 9px; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 3px;
-  border: 1px solid var(--line); color: var(--ink-2); }
-/* A record at a schema this page does not read. Neutral, not alarming — nothing
- * is wrong with the record, this reader simply cannot interpret it. Its src
- * block is always visible: there is nothing to expand, and the provenance IS the
- * content. Dimmed with an ink tier, NEVER with opacity — the ink tiers are all
- * AA against bg-0..3 and opacity composites away that guarantee. */
-.qcard.pt.gate { border-left-color: var(--ink-3); }
-.qcard.pt.gate .qcall { color: var(--ink-2); }
-.qcard.pt.gate .qsrc { display: block; }
-.qcard.pt .tag.bmo { color: var(--cyan);  border-color: rgba(94,197,234,0.4); }
-.qcard.pt .tag.amc { color: var(--violet); border-color: rgba(180,142,173,0.45); }
-.qcard.pt .tag.unk,
-.qcard.pt .tag.est { color: var(--ink-3); border-style: dashed; font-style: italic; }
+*/
 /* A FAILED ELIGIBILITY SCAN IS A FAILURE STATE, NOT A QUIET DAY. Amber, above
  * the cards, never an empty group. */
 .ptbanner {
@@ -357,12 +290,6 @@ td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-
 }
 .ptinfo .note { color: var(--ink-2); font-size: 10px; display: block; margin-top: 3px; }
 /* The "Rest" group: cards whose action window (the regular open) has passed. */
-.qgrp {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
-  color: var(--ink-3); text-transform: uppercase; margin: 10px 0 6px;
-  border-top: 1px solid var(--line-soft); padding-top: 8px;
-}
-.qgrp .why { text-transform: none; letter-spacing: 0; font-style: italic; }
 
 /* ── chip strips (levels / movers / calendar / sectors) ── */
 .strip { display: flex; gap: 7px; flex-wrap: wrap; }
@@ -373,8 +300,6 @@ td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-
 }
 .lv b { color: var(--ink-0); font-weight: 600; }
 .lv .tk { color: var(--cyan); font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.lv.hot { border-left: 2px solid var(--bear); }
-.lv.evt { border-left: 2px solid var(--violet); }
 .lv .tag {
   font-size: 9px; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 3px;
   border: 1px solid var(--line); color: var(--ink-2); margin-left: 5px;
@@ -474,15 +399,6 @@ td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-
   font-family: var(--mono); font-size: 9.5px; color: var(--ink-3); line-height: 1.6;
 }
 .t3excl b { color: var(--ink-2); font-weight: 500; }
-/* The queue's one informational line. Deliberately NOT a `.qcard`: it fills no
- * card slot, competes for none, and must not read like one. */
-.q3 {
-  margin-top: 8px; background: var(--bg-1); border: 1px dashed var(--line); border-radius: 8px;
-  padding: 8px 12px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); cursor: pointer;
-}
-.q3:hover { border-color: var(--cyan); }
-.q3 b { color: var(--ink-0); font-weight: 500; }
-.q3 .note { color: var(--ink-3); font-size: 9.5px; }
 .volc.mid { background: var(--bg-2); color: var(--ink-1); border: 1px solid var(--line); } /* tri-state null: NEUTRAL, not dim */
 .optrow td { vertical-align: middle; }
 .optrow.dimrow > td { opacity: 0.72; }
@@ -1044,7 +960,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p25-5';
+const DD_BUILD = 'rebuilt-p25-6';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3902,7 +3818,7 @@ function renderMovers() {
     .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
   todayCardTable(el, rows.map(s => ({ key: s.symbol, tip: `price ${fmt(s.price)}`,
     cells: [todayCardTk(s.symbol), `<span class="${s.changePct > 0 ? 'up' : 'dn'}">${s.changePct > 0 ? '▲ +' : '▼ '}${s.changePct.toFixed(2)}%</span>`] })),
-    `None moved 3% · ${all.length - noChange} checked`, { key: 'movers', cols: 2, note: noChange ? `${noChange} not checked: no day change` : '' });
+    all.length > noChange ? `None moved 3% · ${all.length - noChange} checked` : 'No day changes published', { key: 'movers', cols: 2, note: noChange ? `${noChange} not checked: no day change` : '' });
 }
 
 /* ── Radar: off-watchlist discovery ───────────────────────────────────────── */
@@ -4093,7 +4009,7 @@ async function adoptTicker(sym) {
  * session's moves. The section therefore always names the session and the write time. This
  * page sends ?cached=1 only; nothing here can spend. */
 const TODAY_CARD_SECTOR = { XLK: 'Tech', XLF: 'Financials', XLE: 'Energy', XLV: 'Health', XLY: 'Discretionary', XLP: 'Staples', XLI: 'Industrials', XLB: 'Materials', XLRE: 'Real estate', XLC: 'Comm', XLU: 'Utilities' };
-const TODAY_CARD_HEAT = 50;   // % of the hue at the day's largest move: the most that keeps the text at AA
+const TODAY_CARD_HEAT = 50;   // % of the hue at the day's largest move: full green at 65% measured 3.61:1, under AA
 const todayCardSectorStale = p => p.stale === true || (!('stale' in p) && isNum(p.ts) && isNum(p._meta?.ttlSeconds) && Date.now() - p.ts > p._meta.ttlSeconds * 1000);
 /** The session a record's percents belong to: its own day once that session had opened. */
 function todayCardSectorDay(ts) {
@@ -4142,8 +4058,6 @@ function toggleSector(i) {
   renderSectors();
 }
 
-/* Every internal ticker click routes to our own page (phase 5). */
-function goTicker(sym) { location.hash = '#ticker/' + encodeURIComponent(sym); }
 
 /* ═══ ACTION QUEUE (phase 3) ══════════════════════════════════════════════
  *
