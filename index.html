@@ -1125,7 +1125,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-6';
+const DD_BUILD = 'rebuilt-p24-7';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -1285,8 +1285,10 @@ function ddStamp(v) {
   const p = ptPartsOf(ms), two = n => String(n).padStart(2, '0');
   return `${ddDay(p.iso)}, ${two(Math.floor(p.minutes / 60))}:${two(p.minutes % 60)}`;
 }
-/** ISO dates inside shipped sentences, reprinted in the same format. The words are untouched. */
-const ddText = t => String(t ?? '').replace(/\b\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d))?(?![\w-])/g,
+/** ISO dates inside shipped sentences, reprinted in the same format. The words are untouched.
+ *  A bare "2026-12-31 21:15" is the Worker's own stamp, written in UTC (worker.js: toISOString,
+ *  cut at the minute), so it prints as the PT instant it names. */
+const ddText = t => /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(t) ? ddStamp(t.replace(' ', 'T') + 'Z') ?? t : String(t ?? '').replace(/\b\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d))?(?![\w-])/g,
   m => (m.length > 10 ? ddStamp(m) : ddDay(m)) ?? m);
 const escD = t => esc(ddText(t));
 
@@ -1413,17 +1415,17 @@ function planCompact(rec, sym, full) {
     const stop = isNum(p.stop) ? fmt(p.stop) : null;
     const basis = p.stopBasis || 'stopBasis not published';
     if (kind === 'unknown') {
-      bits.push(`<span class="amb">plan state unknown — ${esc(reason)}</span>`);
+      bits.push(`<span class="amb">plan state unknown — ${escD(reason)}</span>`);
       /* Phase 23: the stop is untested PAST the shipped cursor — the date is the
        * Worker's checkedThrough, printed, never parsed out of the reason. */
-      if (stop) bits.push(`<span title="${esc(basis)}">last recorded ${side}stop ${esc(stop)}, not tested${p.checkedThrough ? ` after ${esc(p.checkedThrough)}` : ''}</span>`);
+      if (stop) bits.push(`<span title="${esc(basis)}">last recorded ${side}stop ${esc(stop)}, not tested${p.checkedThrough ? ` after ${esc(ddDay(p.checkedThrough))}` : ''}</span>`);
     } else if (kind === 'none') {
       bits.push(`<span class="dim" title="analysed, and never rated BUY or SELL since plan tracking began">no directional plan</span>`);
     } else if (kind === 'closed') {
       bits.push(`<span title="${esc(p.closedReason || 'the rating changed; this is not a stop-out')}">plan closed, rating changed</span>`);
       if (side) bits.push(`<span class="dim" title="${esc(basis)}">was ${side}${stop ? `stop ${esc(stop)}` : 'with no stop'}</span>`);
     } else if (kind === 'stopped') {
-      bits.push(`<b class="dn">✕ STOPPED OUT ${esc(p.breachPt || '(date not published)')}</b>`);
+      bits.push(`<b class="dn">✕ STOPPED OUT ${esc(ddDay(p.breachPt) || '(date not published)')}</b>`);
       bits.push(isNum(p.breachExtreme) ? `traded to <b>${esc(fmt(p.breachExtreme))}</b>` : absent('breachExtreme is null', 'traded-to price not published'));
       if (p.breachRebuilt) bits.push(planRebuiltBreachHtml(p.breachRebuilt));
       bits.push(`closed through: <b>${planClosedWord(p.closedThrough)}</b>`);
@@ -1434,10 +1436,10 @@ function planCompact(rec, sym, full) {
       const pxAt = `${src} fetched ${fmtClockPt(at) || 'at an unknown time'}, 15-min delayed`;
       if (p.reentry === true) {
         const ps = p.priorStop;
-        bits.push(`<b class="amb">↻ RE-ENTRY</b> prior stop ${ps && isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ps?.breachPt || 'n/p')}`);
+        bits.push(`<b class="amb">↻ RE-ENTRY</b> prior stop ${ps && isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ddDay(ps?.breachPt) || 'n/p')}`);
       }
       if (!stop) {
-        bits.push(`<span class="amb" title="${esc(p.stopReason || 'The reason is on the single-ticker payload only; this row does not carry it.')}">${side}plan open, no stop could be computed${full && p.stopReason ? `: ${esc(p.stopReason)}` : ''}</span>`);
+        bits.push(`<span class="amb" title="${esc(p.stopReason || 'The reason is on the single-ticker payload only; this row does not carry it.')}">${side}plan open, no stop could be computed${full && p.stopReason ? `: ${escD(p.stopReason)}` : ''}</span>`);
       } else {
         bits.push(`<span title="${esc(basis)}">${side}stop <b>${esc(stop)}</b></span>`);
         if (isNum(px) && px !== 0) {
@@ -1448,7 +1450,7 @@ function planCompact(rec, sym, full) {
           thru = `<span class="plan-thru"><b>⚠ PRICE THROUGH STOP</b> price ${esc(fmt(px))} (${esc(pxAt)}) vs stop ${esc(stop)} (${esc(planAsOfText(p))}), not yet confirmed by the Worker</span>`;
         }
       }
-      bits.push(`issued ${esc(p.issuedPt || 'n/p')}`);
+      bits.push(`issued ${esc(ddDay(p.issuedPt) || 'n/p')}`);
       if (Array.isArray(p.rebuiltTested) && p.rebuiltTested.length) bits.push(planRebuiltTestedHtml(p.rebuiltTested));
     }
     bits.push(`<span class="plan-asof" title="The state is as of the last analysis run. The Worker does not re-test the stop between analyses.">${esc(planAsOfText(p))}</span>`);
@@ -1464,15 +1466,15 @@ function planCompact(rec, sym, full) {
 const planRebuiltTip = r => 'the Worker had no daily bar for this session and rebuilt it from Yahoo\'s hourly bars — ' + chanRepairedProvTxt(r);
 /** open: the sessions the stop was tested clear on rebuilt bars. */
 function planRebuiltTestedHtml(list) {
-  return list.map(r => `<span class="chrep" title="${esc(planRebuiltTip(r))}">${esc(r?.date ?? 'date n/p')} tested on hourly bars</span>`).join(' · ');
+  return list.map(r => `<span class="chrep" title="${esc(planRebuiltTip(r))}">${esc(ddDay(r?.date) ?? 'date n/p')} tested on hourly bars</span>`).join(' · ');
 }
 /** stopped on a rebuilt bar: the extreme came from hourly data. */
 function planRebuiltBreachHtml(r) {
-  return `<span class="amb" title="${esc(planRebuiltTip(r))}">extreme from hourly bars — no daily bar for ${esc(r?.date ?? 'date n/p')}</span>`;
+  return `<span class="amb" title="${esc(planRebuiltTip(r))}">extreme from hourly bars — no daily bar for ${esc(ddDay(r?.date) ?? 'date n/p')}</span>`;
 }
 /** a breach found past sessions the stop was never tested on. */
 function planUntestedHtml(ds) {
-  return `<span class="amb" title="breachUntested: sessions before the breach that had no bar in the feed, so the stop was never tested on them">earlier session${ds.length === 1 ? '' : 's'} ${esc(ds.join(', '))} never tested against the stop — no bar in the feed</span>`;
+  return `<span class="amb" title="breachUntested: sessions before the breach that had no bar in the feed, so the stop was never tested on them">earlier session${ds.length === 1 ? '' : 's'} ${esc(ds.map(ddDay).join(', '))} never tested against the stop — no bar in the feed</span>`;
 }
 
 /** The full form: the compact line, then basis, history and how far it was checked. */
@@ -1480,12 +1482,12 @@ function planFull(rec, sym) {
   const { kind, p } = planRead(rec);
   const li = [];
   if (p && kind !== 'none') {
-    if (p.stopBasis) li.push(`basis: ${esc(p.stopBasis)}`);
-    if (kind !== 'open' && p.issuedPt) li.push(`issued ${esc(p.issuedPt)}`);
+    if (p.stopBasis) li.push(`basis: ${escD(p.stopBasis)}`);
+    if (kind !== 'open' && p.issuedPt) li.push(`issued ${esc(ddDay(p.issuedPt))}`);
     if (p.refKind) li.push(`issued from ${p.refKind === 'live' ? 'the live price during the session' : p.refKind === 'close' ? 'the last completed close' : esc(p.refKind)}`);
-    if (kind === 'closed' && p.closedReason) li.push(esc(p.closedReason));
+    if (kind === 'closed' && p.closedReason) li.push(escD(p.closedReason));
     const ps = p.priorStop;
-    if (ps) li.push(`prior ${esc(ps.side || '')} stop ${isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ps.breachPt || 'n/p')}`
+    if (ps) li.push(`prior ${esc(ps.side || '')} stop ${isNum(ps.stop) ? esc(fmt(ps.stop)) : 'n/p'} hit ${esc(ddDay(ps.breachPt) || 'n/p')}`
       + `${isNum(ps.breachExtreme) ? `, traded to ${esc(fmt(ps.breachExtreme))}` : ''}, closed through: ${planClosedWord(ps.closedThrough)}`
       + (ps.breachRebuilt ? ` · ${planRebuiltBreachHtml(ps.breachRebuilt)}` : '')
       + (Array.isArray(ps.breachUntested) && ps.breachUntested.length ? ` · ${planUntestedHtml(ps.breachUntested)}` : ''));
@@ -1494,9 +1496,9 @@ function planFull(rec, sym) {
     if (kind !== 'open' && Array.isArray(p.rebuiltTested) && p.rebuiltTested.length) li.push(`stop tested on rebuilt bars: ${planRebuiltTestedHtml(p.rebuiltTested)}`);
     const h = Array.isArray(p.stopHistory) ? p.stopHistory : null;
     if (h && h.length) li.push('stop history:' + h.map(x =>
-      `<div class="plan-h">${esc(x.pt || 'n/p')} · <b>${isNum(x.stop) ? esc(fmt(x.stop)) : 'n/p'}</b> · ${esc(x.basis || 'basis n/p')}</div>`).join(''));
+      `<div class="plan-h">${esc(ddDay(x.pt) || 'n/p')} · <b>${isNum(x.stop) ? esc(fmt(x.stop)) : 'n/p'}</b> · ${escD(x.basis || 'basis n/p')}</div>`).join(''));
     else if (h) li.push('<span class="dim">stop history: none recorded</span>');
-    li.push(p.checkedThrough ? `stop checked through ${esc(p.checkedThrough)}` : '<span class="dim">checked-through date not published</span>');
+    li.push(p.checkedThrough ? `stop checked through ${esc(ddDay(p.checkedThrough))}` : '<span class="dim">checked-through date not published</span>');
   }
   return `<div class="planfull"><div class="planl">${planCompact(rec, sym, true)}</div>${li.map(x => `<div class="plan-d">${x}</div>`).join('')}</div>`;
 }
@@ -1542,14 +1544,14 @@ const PLAN_BASIS_WORDS = {
   evidence_turned: 'after the stop-out, the evidence itself has turned',
 };
 const planChangedLine = rec => !planHasEraFields(rec) ? '' : `<div class="plan-d">changed since the prior call: ${
-  rec.changedSince ? esc(rec.changedSince) : '<span class="dim">not published on this record</span>'}</div>`;
+  rec.changedSince ? escD(rec.changedSince) : '<span class="dim">not published on this record</span>'}</div>`;
 
 /** The ticker hero's block: full plan + changedSince + basisAfterStop + prevCall. */
 function planHero(rec, sym) {
   const pc = rec?.plan?.prevCall;
   return planFull(rec, sym) + planChangedLine(rec)
     + (rec?.basisAfterStop ? `<div class="plan-d">${esc(PLAN_BASIS_WORDS[rec.basisAfterStop] || 'basisAfterStop: ' + rec.basisAfterStop)}</div>` : '')
-    + (pc ? `<div class="plan-d">previous call (${esc(pc.ptDate || 'date n/p')}): <b>${esc(pc.rating || 'n/p')}</b>, ${esc(pc.recommendation || 'no text recorded')}</div>` : '');
+    + (pc ? `<div class="plan-d">previous call (${esc(ddDay(pc.ptDate) || 'date n/p')}): <b>${esc(pc.rating || 'n/p')}</b>, ${escD(pc.recommendation || 'no text recorded')}</div>` : '');
 }
 /** The record the ticker page reads the plan from: its own, or the batch row when
  *  the call has expired — the plan outlives the call. */
@@ -1730,7 +1732,7 @@ function verdictCell(s, analysisLoading) {
 
   const recText = s.recommendation ?? null;   // canonical: the Worker normalises on read
   const rec = recText
-    ? esc(recText)
+    ? escD(recText)
     : absent('the record carries a rating but no recommendation. The Worker normalises every record shape to '
            + 'this field at the read boundary, so an absence here is a genuinely missing call, not a second field name.');
 
@@ -2111,7 +2113,7 @@ function chanExpressHtml(sym, ch) {
 function chanBreakingHtml(b) {
   if (!b) return chanNp('breaking');
   const vol = isNum(b.volumeRatio) ? `volume ${esc(fmt(b.volumeRatio, 2))}× the ${esc(chanPTxt('bandBars'))}-bar average`
-    : `<span class="dim">${esc(b.volumeReason || 'volumeRatio null, volumeReason not published')}</span>`;
+    : `<span class="dim">${escD(b.volumeReason || 'volumeRatio null, volumeReason not published')}</span>`;
   return `${esc(String(b.side))} rail · via ${esc(String(b.via))} · ${vol}`;
 }
 /** Stage 4, "Reasons not to": five labelled lines, in order. ONLY THE EARNINGS
@@ -2130,7 +2132,7 @@ function chanStage4Html(ch, sym, s) {
   else {
     const e = v.filter(x => x.kind === 'earnings');
     if (e.length) {
-      out.push(L('Earnings', e.map(x => `${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}`).join(' · '),
+      out.push(L('Earnings', e.map(x => `${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${escD(x.detail || '')}`).join(' · '),
         'the Worker\'s earnings veto (vetoes[] kind earnings) — the only stage-4 line that can affect the grade'));
     } else if (s && s.earningsDate) {
       const d = s.daysToEarnings;
@@ -2139,13 +2141,13 @@ function chanStage4Html(ch, sym, s) {
         : sessionTag({ session: undefined });
       const vw = chanP('earningsVetoDays');
       let txt;
-      if (!isNum(d)) txt = `earnings ${esc(s.earningsDate)}`;
-      else if (d < 0) txt = `earnings ${esc(s.earningsDate)} · stored date passed ${Math.abs(d)}d ago — no earnings veto reported`;
+      if (!isNum(d)) txt = `earnings ${esc(ddDay(s.earningsDate))}`;
+      else if (d < 0) txt = `earnings ${esc(ddDay(s.earningsDate))} · stored date passed ${Math.abs(d)}d ago — no earnings veto reported`;
       /* A restatement of the Worker's own decision. If the shipped numbers
        * would contradict it (inside the window with no veto), say only what
        * was shipped rather than assert "outside". */
-      else if (vw != null && d <= vw) txt = `earnings ${esc(s.earningsDate)} · in ${d} days — no earnings veto reported`;
-      else txt = `earnings ${esc(s.earningsDate)} · in ${d} days — outside the ${esc(win)}-day window`;
+      else if (vw != null && d <= vw) txt = `earnings ${esc(ddDay(s.earningsDate))} · in ${d} days — no earnings veto reported`;
+      else txt = `earnings ${esc(ddDay(s.earningsDate))} · in ${d} days — outside the ${esc(win)}-day window`;
       out.push(L('Earnings', `${txt} ${tag}`, 'no earnings entry in vetoes[]: the Worker\'s veto did not fire; this restates its decision with the row\'s shipped date'));
     } else if (s && s.quoteType) {
       out.push(L('Earnings', `no earnings — ${esc(String(s.quoteType))}`, 'no earnings entry and no date: the Worker exempts a fund from the earnings veto'));
@@ -2159,10 +2161,10 @@ function chanStage4Html(ch, sym, s) {
   /* b · News — the Worker's permanent NOT CHECKED, word for word. */
   if (v) {
     for (const x of v.filter(x => x.kind === 'news'))
-      out.push(`<div><b class="amb">news: NOT CHECKED</b> <span class="m10">— ${esc(x.detail || '')} · <a href="#ticker/${encodeURIComponent(sym)}">open ${esc(sym)}'s page</a></span></div>`);
+      out.push(`<div><b class="amb">news: NOT CHECKED</b> <span class="m10">— ${escD(x.detail || '')} · <a href="#ticker/${encodeURIComponent(sym)}">open ${esc(sym)}'s page</a></span></div>`);
     if (!v.some(x => x.kind === 'news')) out.push(L('News', '<span class="dim">no news entry in vetoes[]</span>'));
     for (const x of v.filter(x => x.kind !== 'news' && x.kind !== 'earnings'))
-      out.push(`<div>${esc(x.kind)}: ${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${esc(x.detail || '')}</div>`);
+      out.push(`<div>${esc(x.kind)}: ${x.checked === false ? '<span class="amb">not tested</span> — ' : ''}${escD(x.detail || '')}</div>`);
   }
   /* c · From today's verdict — another record, never the detector's finding. */
   const vtip = 'the analysis record (the verdict), shown as context — the channel detector does not read it here, and none of it is a channel veto';
@@ -2175,7 +2177,7 @@ function chanStage4Html(ch, sym, s) {
       ? `<div class="rasof${Date.now() - s.analysisTs > VERDICT_FRESH_MS ? ' aged' : ''}" data-ts="${s.analysisTs}">${verdictAsOfHtml(s.analysisTs)}</div>`
       : `<div class="rasof dim" title="analysisTs absent — this record cannot be dated">as-of not published</div>`;
     out.push(L("From today's verdict", `<span class="chips">${namesDriversHtml(s)}</span>${s.summary
-      ? `<div class="m10">${esc(s.summary)}</div>` : '<div class="m10 dim">summary not published</div>'}${asof}`, vtip));
+      ? `<div class="m10">${escD(s.summary)}</div>` : '<div class="m10 dim">summary not published</div>'}${asof}`, vtip));
   }
   /* d · Market — context only. Never fetched from here. */
   let mk;
@@ -2195,7 +2197,7 @@ function chanStagesHtml(ch, sym, sRow) {
        · drift ${chanNum(g, 'drift', 'gate.drift', 2)} widths <span class="m10">(trend past ${esc(chanPTxt('trendDrift'))}, flat under ${esc(chanPTxt('flatDrift'))})</span>
        · tilt ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}
        · touches ${ch.touches ? `${chanNum(ch.touches, 'lower', 'touches.lower', 0)} lower / ${chanNum(ch.touches, 'upper', 'touches.upper', 0)} upper` : chanNp('touches')}
-       ${Array.isArray(g.reasons) && g.reasons.length ? `<div class="m10">${g.reasons.map(r => esc(r.detail || r.kind)).join(' · ')}</div>` : ''}`
+       ${Array.isArray(g.reasons) && g.reasons.length ? `<div class="m10">${g.reasons.map(r => escD(r.detail || r.kind)).join(' · ')}</div>` : ''}`
     : chanNp('gate');
 
   const s2 = `side ${'side' in ch ? esc(String(ch.side)) : chanNp('side')} · z ${chanZ(ch)}
@@ -2212,7 +2214,7 @@ function chanStagesHtml(ch, sym, sRow) {
     s3 = `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · %K ${chanNum(st, 'stochK', 'stretch.stochK', 1)} / %D ${chanNum(st, 'stochD', 'stretch.stochD', 1)}
       · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} · <b>${chanNum(st, 'count', 'stretch.count', 0)}</b> of 3 stretched
       <span class="m10">(needs ${esc(chanPTxt('minVotes'))})</span>${chanSettingsLine()}
-      <div class="m10">read on the rail bar ${esc(String(st.asOf ?? 'asOf n/p'))} — ${st.barsAgo === 0 ? 'the latest completed close' : esc(String(st.barsAgo)) + ' bar' + (st.barsAgo === 1 ? '' : 's') + ' ago'}</div>`;
+      <div class="m10">read on the rail bar ${esc(ddDay(st.asOf) ?? 'asOf n/p')} — ${st.barsAgo === 0 ? 'the latest completed close' : esc(String(st.barsAgo)) + ' bar' + (st.barsAgo === 1 ? '' : 's') + ' ago'}</div>`;
   }
   const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
   s3 += `<div class="m10">turn signals: ${sig ? (sig.length ? sig.map(esc).join(' · ') : 'none') : chanNp('turn.signals')}
@@ -2594,7 +2596,7 @@ const chanBoardNoted = ch => Boolean((chanDropped(ch) || []).length || (chanRepa
 function chanBoardDetails(x) {
   const ch = x.ch, g = ch.gate || {}, t = ch.touches, st = ch.stretch, rows = [];
   const add = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
-  const why = ch.state === 'not_channel' && Array.isArray(g.reasons) ? g.reasons.map(r => esc(r.detail || r.kind)).join(' · ') : '';
+  const why = ch.state === 'not_channel' && Array.isArray(g.reasons) ? g.reasons.map(r => escD(r.detail || r.kind)).join(' · ') : '';
   add('Channel', `ADX ${chanNum(g, 'adx', 'gate.adx', 1)} · ${chanNum(ch, 'widthAtr', 'widthAtr', 1)} ATR wide · touched ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)}× low, ${chanNum(t, 'upper', 'touches.upper', 0)}× high` : chanNp('touches')} · ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}${why ? `<br />${why}` : ''}`);
   const read = st != null && st.barsAgo != null, lb = chanP('turnLookback');
   add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} ${st.asOf && st.asOf !== chanBoardPageDay() ? ` · read ${esc(ddDay(st.asOf))}` : ''}`
@@ -2607,8 +2609,8 @@ function chanBoardDetails(x) {
   if (ch.state === 'breaking') warn.push(`<b class="dn">${esc(chanBoardWord(ch))}</b>: ${chanBreakingHtml(ch.breaking || null)}`);
   if (!v) warn.push(chanNp('vetoes'));
   else {
-    if (ok) warn.push(esc(ok.detail) + ' ✓');
-    for (const w of v) warn.push(w.kind === 'news' && w.checked === false ? `<span title="${esc(w.detail || '')}">news not checked</span>` : `<span class="amb">${esc(w.detail || w.kind)}</span>`);
+    if (ok) warn.push(escD(ok.detail) + ' ✓');
+    for (const w of v) warn.push(w.kind === 'news' && w.checked === false ? `<span title="${esc(w.detail || '')}">news not checked</span>` : `<span class="amb">${escD(w.detail || w.kind)}</span>`);
   }
   add('Watch-outs', warn.join(' · '));
   const miss = Array.isArray(ch.confidenceMissing) ? ch.confidenceMissing : [];
@@ -2624,7 +2626,7 @@ function chanBoardDetails(x) {
   const notes = [];   // a dropped or rebuilt bar is named in "As of"; its provenance is here
   for (const b of chanRepaired(ch) || []) notes.push(esc(chanRepairedProvTxt(b)));
   if (!ch.series) notes.push(x.scan ? 'chart after the next scan' : 'no chart: this Worker sent no price series');
-  if (x.scan && x.scan.enriched !== true) notes.push(esc(x.scan.unenrichedReason || 'earnings and options not checked'));
+  if (x.scan && x.scan.enriched !== true) notes.push(escD(x.scan.unenrichedReason || 'earnings and options not checked'));
   if (notes.length) add('Data notes', notes.join('<br />'));
   const diff = chanBoardDiffs(x);
   rows.push(`<dt${diff ? '' : ' hidden'}>As of</dt><dd data-chbdiff="${esc(x.key)}"${diff ? '' : ' hidden'}>${diff}</dd>`);
@@ -2658,15 +2660,15 @@ function chanBoardScanHtml() {
   if (s.st !== 'record' && s.st !== 'refused') {
     const say = s.st === 'not-loaded' ? (state.chanScan.inflight ? 'Loading the scan…' : 'The scan has not been fetched yet')
       : s.st === 'no-record' ? `No scan record: ${s.reason}` : s.st === 'failed' ? `The scan could not be read: ${s.reason}` : s.reason;
-    return chanBoardHead(T, '') + `<div class="chbempty">${esc(say)}</div>`;
+    return chanBoardHead(T, '') + `<div class="chbempty">${escD(say)}</div>`;
   }
   const rec = s.rec, st = rec.stats || {}, items = chanBoardScanRows();
   const older = rec.ptDate && rec.requestedPt && rec.ptDate !== rec.requestedPt;
   const n = `${s.st === 'refused' ? '—' : items.length} of ${chanScanInt(st, 'scanned', 'stats.scanned')} scanned${
     rec.capped === true ? ` · <span class="amb" title="only the largest names were read">${chanScanInt(st, 'unscanned', 'stats.unscanned')} not reached</span>` : ''}`;
   let html = chanBoardHead(T, n, rec.ptDate === chanBoardPageDay() ? '' : `<span class="chbscan"${older ? ` title="${esc('no scan is stored for ' + rec.requestedPt)}"` : ''}>${older ? '⚠ older ' : ''}scan ${esc(ddDay(rec.ptDate) ?? 'date n/p')}</span>`);
-  if (s.st === 'refused') return html + `<div class="chbwarn">No rows: ${esc(s.reason)}</div>`;
-  if (rec.complete !== true) html += `<div class="chbwarn">${rec.complete === false ? `Scan incomplete: ${esc(rec.stoppedAt?.reason || rec.reason || 'no reason given')}` : 'This record does not say whether the scan finished'}</div>`;
+  if (s.st === 'refused') return html + `<div class="chbwarn">No rows: ${escD(s.reason)}</div>`;
+  if (rec.complete !== true) html += `<div class="chbwarn">${rec.complete === false ? `Scan incomplete: ${escD(rec.stoppedAt?.reason || rec.reason || 'no reason given')}` : 'This record does not say whether the scan finished'}</div>`;
   const other = rec.rows.length - items.length;
   if (other) html += `<div class="chbwarn">${other} row${other === 1 ? '' : 's'} not shown: not a confirmed turn</div>`;
   return html + (items.length ? `<div class="chbgrid">${items.sort(chanBoardSort).map(chanBoardCard).join('')}</div>`
@@ -2712,7 +2714,7 @@ function chanBoardTablesHtml(G) {
     }),
     chanBoardTable('No channel', [['Stock'], ['Why']], [...G.nochan].sort((a, b) => (b.ch.state === 'breaking') - (a.ch.state === 'breaking') || a.sym.localeCompare(b.sym)),
       x => `<td>${x.ch.state === 'breaking' ? `<b class="${x.ch.breaking?.side === 'upper' ? 'up' : 'dn'}">${esc(chanBoardWord(x.ch))}</b> · ${
-        x.ch.breaking?.via === 'two-closes' ? 'two closes' : x.ch.breaking?.via === 'volume' ? 'heavy volume' : esc(String(x.ch.breaking?.via ?? 'n/p'))}` : esc(chanBoardReason(x.ch))}</td>`,
+        x.ch.breaking?.via === 'two-closes' ? 'two closes' : x.ch.breaking?.via === 'volume' ? 'heavy volume' : esc(String(x.ch.breaking?.via ?? 'n/p'))}` : escD(chanBoardReason(x.ch))}</td>`,
       { max: CHAN_BOARD_ROWS, after: chanBoardNoneHtml(G.none) }),
   ];
   const open = [G.middle, G.stretched, G.nochan].map(g => g.some(x => (state.chanOpen || []).includes(x.key)));
@@ -2723,7 +2725,7 @@ function chanBoardNoneHtml(none) {
   const nr = state.notReturned || [];
   if (!none.length && !nr.length) return '';
   return chanBoardHead('No reading', none.length + nr.length) + `<table class="chbtab"><tbody>${
-    none.map(x => `<tr id="chb-${esc(x.sym)}"><td><a class="tk" href="#ticker/${encodeURIComponent(x.sym)}">${esc(x.sym)}</a></td><td>${esc(chanNoReadingReason(x.r))}</td></tr>`).join('')}${
+    none.map(x => `<tr id="chb-${esc(x.sym)}"><td><a class="tk" href="#ticker/${encodeURIComponent(x.sym)}">${esc(x.sym)}</a></td><td>${escD(chanNoReadingReason(x.r))}</td></tr>`).join('')}${
     nr.map(t => `<tr><td><a class="tk" href="#ticker/${encodeURIComponent(t)}">${esc(t)}</a></td><td>asked for, not returned by the batch</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -2809,7 +2811,7 @@ function namesChannelCell(s) {
       : td.replace(/^<td class="m11"/, `<td class="m11" title="${esc(why)}"`);
   }
   if (r.kind === 'null') {
-    return `<td class="chnm" title="${esc('channel is null · channelReason: ' + r.reason)}"><span class="dim">${esc(r.reason)}</span></td>`;
+    return `<td class="chnm" title="${esc('channel is null · channelReason: ' + r.reason)}"><span class="dim">${escD(r.reason)}</span></td>`;
   }
   const ch = r.ch;
   const z = chanZ(ch);
@@ -2826,9 +2828,9 @@ function namesChannelCell(s) {
     const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
     const ttl = tip + ' · gate.reasons: ' + (rs.map(x => x.detail || x.kind).join(' · ') || 'none published');
     if (chanExtended(s, r)) {
-      return `<td class="chnm" title="${esc(ttl + ' · swingSignal ' + s.swingSignal + ' (the Worker\'s ±swingThreshold test): stretched in a trend, ' + chanExtSide(s) + ' — unscored, no call')}">${word} ${z}<div class="dim">${esc(chanBoardReason(ch))}</div></td>`;
+      return `<td class="chnm" title="${esc(ttl + ' · swingSignal ' + s.swingSignal + ' (the Worker\'s ±swingThreshold test): stretched in a trend, ' + chanExtSide(s) + ' — unscored, no call')}">${word} ${z}<div class="dim">${escD(chanBoardReason(ch))}</div></td>`;
     }
-    return `<td class="chnm" title="${esc(ttl)}"><span class="dim">${word}: ${esc(chanBoardReason(ch))}</span> ${z}</td>`;
+    return `<td class="chnm" title="${esc(ttl)}"><span class="dim">${word}: ${escD(chanBoardReason(ch))}</span> ${z}</td>`;
   } else {
     inner = `${word} ${z}`;
   }
@@ -2842,7 +2844,7 @@ function namesChannelCell(s) {
 function namesDriversHtml(s) {
   const drvList = Array.isArray(s.drivers) && s.drivers.length ? s.drivers : null;
   return drvList
-    ? drvList.map(d => `<span class="c">${esc(d)}</span>`).join('')
+    ? drvList.map(d => `<span class="c">${escD(d)}</span>`).join('')
     : `<span class="c absent" title="${esc(s.rating == null
         ? 'no analysis record for this ticker, so no drivers'
         : s.driversSource
@@ -2889,7 +2891,7 @@ function queueChannelLine(row) {
  * from the date alone in either case. */
 function earningsCell(s) {
   const d = s.daysToEarnings;
-  const dateTxt = s.earningsDate ? esc(s.earningsDate) : null;
+  const dateTxt = s.earningsDate ? esc(ddDay(s.earningsDate)) : null;
   const tag = 'earningsSession' in s
     ? sessionTag({ session: s.earningsSession, ts: s.earningsTs }) + ' ' + estimateTag({ isEstimate: s.earningsIsEstimate })
     : sessionTag({ session: undefined });
@@ -3014,11 +3016,7 @@ function structureLabel(best) {
   if (isNum(c.strike)) return `${exp} ${c.strike}${c.type === 'CALL' ? 'C' : c.type === 'PUT' ? 'P' : ''}`.trim();
   return `${exp} lane ${c.lane || L.lane}`.trim();
 }
-function shortExpiry(iso) {
-  const d = new Date(iso + 'T00:00:00Z');
-  if (Number.isNaN(d.getTime())) return esc(iso);
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-}
+const shortExpiry = iso => esc(ddDay(iso) ?? 'date n/p');
 
 /* ── row expander ────────────────────────────────────────────────────────── */
 
@@ -3067,7 +3065,7 @@ function expanderRow(s, meta, fetchedAtMs) {
   const drivers = namesDriversHtml(s);
 
   const summary = s.summary
-    ? `<div class="xsum">${esc(s.summary)}</div>`
+    ? `<div class="xsum">${escD(s.summary)}</div>`
     : `<div class="xsum dim" title="${esc(s.rating == null
         ? 'no analysis record for this ticker, so no summary'
         : 'the record carries a rating but no summary')}">${s.rating == null
@@ -3076,10 +3074,10 @@ function expanderRow(s, meta, fetchedAtMs) {
   /* Provenance: three clocks land in one row and the line has to say so. */
   const prov = [
     meta && meta.source ? `source <b>${esc(meta.source)}</b>` : 'source not published',
-    meta && meta.note ? esc(meta.note) : null,
+    meta && meta.note ? escD(meta.note) : null,
     `batch fetched ${esc(fmtClock(fetchedAtMs))}`,
     isNum(s.analysisTs) ? `verdict written ${esc(fmtClock(s.analysisTs))}` : 'verdict as-of not published',
-    s.swingAsOf ? `swing as-of ${esc(s.swingAsOf)}` : null,
+    s.swingAsOf ? `swing as-of ${esc(ddDay(s.swingAsOf))}` : null,
     planEraProv(s),
   ].filter(Boolean).join(' · ');
 
@@ -3250,7 +3248,7 @@ function renderRegime() {
   if (nx) {
     const d = nx.days;
     const when = d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d}d`;
-    bits.push(`<span class="amb" title="${esc(nx.note || '')}">${esc(nx.title)} <b>${esc(when)}</b></span>`);
+    bits.push(`<span class="amb" title="${esc(nx.note || '')}">${escD(nx.title)} <b>${esc(when)}</b></span>`);
   } else if (state.errors.econ) {
     bits.push(absent('the econ calendar fetch failed — next event unknown', 'next event n/p'));
   } else if (state.econ) {
@@ -3265,7 +3263,7 @@ function renderRegime() {
   if (m) {
     const macroStale = m.stale === true;
     asof.push(`<span class="badge ${macroStale ? 'stale' : 'fresh'}" title="${esc(
-      `macro banked ${fmtClock(m.ts)} · the Worker reports stale=${m.stale} against its own ${Math.round((m.freshMs || 0) / 3600000)}h freshness horizon`)}">macro · ${esc(m.asOfClose || 'as-of n/p')}${macroStale ? ' · stale' : ''}</span>`);
+      `macro banked ${fmtClock(m.ts)} · the Worker reports stale=${m.stale} against its own ${Math.round((m.freshMs || 0) / 3600000)}h freshness horizon`)}">macro · ${esc(ddDay(m.asOfClose) || 'as-of n/p')}${macroStale ? ' · stale' : ''}</span>`);
   }
   el.innerHTML = `${bits.join('<span class="sep">·</span>')}<span class="regime-asof badges">${asof.join('')}</span>`;
 }
@@ -3524,11 +3522,11 @@ function briefCard(s) {
 
   return `<div class="brief" id="${id}">
     <div class="slot"><span class="nm">${esc(s.label)}</span><span>${s.cron} PT job</span>${asOf}${held}</div>
-    ${s.headline ? `<div class="head">${esc(s.headline)}</div>` : ''}
-    ${s.subhead ? `<div class="sub" style="margin-bottom:7px">${esc(s.subhead)}</div>` : ''}
-    ${visible ? `<div class="sub">${esc(visible)}</div>`
+    ${s.headline ? `<div class="head">${escD(s.headline)}</div>` : ''}
+    ${s.subhead ? `<div class="sub" style="margin-bottom:7px">${escD(s.subhead)}</div>` : ''}
+    ${visible ? `<div class="sub">${escD(visible)}</div>`
       : `<div class="sub" style="color:var(--amber)">This record carries a headline and no body.</div>`}
-    ${rest ? `<div class="full">${esc(rest)}</div>
+    ${rest ? `<div class="full">${escD(rest)}</div>
               <span class="more" onclick="document.getElementById('${id}').classList.toggle('open')">full brief ▸</span>` : ''}
     <div class="prov">${briefProv(s)}</div>
   </div>`;
@@ -3555,12 +3553,12 @@ function briefNoneCard(slots) {
   const nowIso = slots[0]?.nowIso || '—';
   const ns = slots.find(s => s.st === 'no-session');
   const why = ns
-    ? `PT date <b>${esc(nowIso)}</b> is ${esc(ns.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure'
+    ? `PT date <b>${esc(ddDay(nowIso))}</b> is ${esc(ns.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure'
         : 'a weekend')} — the briefing jobs gate on the same rule and do not run.`
-    : `No ${esc(nowIso)} record has been written yet.`;
+    : `No ${esc(ddDay(nowIso))} record has been written yet.`;
   const held = other.length
     ? ` The <code>/daily</code> payload still carries the ${other.map(s =>
-        `<b>${esc(s.tsIso)}</b> ${esc(s.label.toLowerCase())}`).join(', ')} — held back deliberately:
+        `<b>${esc(ddDay(s.tsIso))}</b> ${esc(s.label.toLowerCase())}`).join(', ')} — held back deliberately:
         a previous day's briefing under today's heading would be indistinguishable from the real thing.`
     : '';
   return `<div class="brief"><div class="head" style="font-style:normal;color:var(--amber)">
@@ -3572,8 +3570,8 @@ function briefNoneCard(slots) {
  * that render no card. Same records as the stack. */
 function briefTimeline(slots) {
   const mk = (time, label, cls, detail) =>
-    `<div class="t ${cls}"><span class="tm">${time}</span><span>${esc(label)}${
-      detail ? ` <span class="why">${esc(detail)}</span>` : ''}</span></div>`;
+    `<div class="t ${cls}"><span class="tm">${time}</span><span>${escD(label)}${
+      detail ? ` <span class="why">${escD(detail)}</span>` : ''}</span></div>`;
 
   const rows = slots.map(s => {
     if (s.custom) return poBriefTimelineRow(s, mk);
@@ -3607,7 +3605,7 @@ function briefTimeline(slots) {
   });
 
   rows.push(`<div class="t"><span class="tm"></span><span class="why">trading day ${
-    esc(slots[0]?.nowIso || '—')} from the shared PT queue clock${
+    esc(ddDay(slots[0]?.nowIso) || '—')} from the shared PT queue clock${
     TEST_CLOCK ? ' · ⏱ TEST CLOCK (bank not written)' : ''}${
     briefStoreWarn ? ` · <span class="amb">slot bank unavailable (${esc(briefStoreWarn)}) — only what the current payload carries can be shown</span>` : ''}</span></div>`);
 
@@ -3788,14 +3786,14 @@ function poBriefInputs(r) {
     const val = !Object.prototype.hasOwnProperty.call(inp, k)
       ? `<span class="dim">not published</span>`
       : v === null ? `<span class="dim">null — not measured</span>`
-      : `<b>${esc(typeof v === 'number' ? String(v) : JSON.stringify(v))}</b>`;
+      : `<b>${escD(typeof v === 'number' ? String(v) : JSON.stringify(v))}</b>`;
     return `<span title="${esc(gloss)}">${esc(k)} ${val}</span>`;
   };
   const list = (k) => {
     const v = inp[k];
     if (!Object.prototype.hasOwnProperty.call(inp, k)) return `<span>${esc(k)} <span class="dim">not published</span></span>`;
     if (!Array.isArray(v)) return `<span>${esc(k)} <b>${esc(JSON.stringify(v))}</b></span>`;
-    return `<span>${esc(k)} <b>${v.length ? esc(v.join(' · ')) : '[] (none)'}</b></span>`;
+    return `<span>${esc(k)} <b>${v.length ? escD(v.join(' · ')) : '[] (none)'}</b></span>`;
   };
   return `<div class="po-inputs">
     ${cell('indexSymbols', 'index / futures / rates / vol symbols that resolved')}
@@ -3871,7 +3869,7 @@ function poBriefCard(s) {
   if (narrative || s.kind === 'inconsistent') flags.push(...poBriefBaselineNotes(s));
   const retry = poBriefRetryNote(s);
   const flagsHtml = flags.length
-    ? `<div class="po-flags">${flags.map(([c, t]) => `<span class="${c}">${esc(t)}</span>`).join('')}</div>` : '';
+    ? `<div class="po-flags">${flags.map(([c, t]) => `<span class="${c}">${escD(t)}</span>`).join('')}</div>` : '';
 
   let main;
   let rest = '';
@@ -3883,7 +3881,7 @@ function poBriefCard(s) {
     const visible = sentences.slice(0, 3).join(' ');
     rest = sentences.slice(3).join(' ');
     const cls = narrative ? 'sub' : 'po-stmt';
-    main = visible ? `<div class="${cls}">${esc(visible)}</div>`
+    main = visible ? `<div class="${cls}">${escD(visible)}</div>`
       : `<div class="${cls}" style="color:var(--amber)">This record carries no body.</div>`;
   } else {
     /* A REFUSED MEASUREMENT IS A FINDING (honesty rule 7): dim, neutral, the
@@ -3891,16 +3889,16 @@ function poBriefCard(s) {
      * declined" and "the model call failed" are different facts and the head
      * says which. */
     main = `<div class="po-state">${esc(PO_BRIEF_FINDING_HEAD[s.kind])}</div>
-      <div class="po-flags"><span>reason <b>${esc(s.reason == null ? 'null' : s.reason)}</b></span>${
+      <div class="po-flags"><span>reason <b>${escD(s.reason == null ? 'null' : s.reason)}</b></span>${
         retry ? `<span>${esc(retry)}</span>` : ''}</div>
-      ${s.body ? `<div class="po-stmt">The Worker’s statement: “${esc(s.body)}”</div>` : ''}`;
+      ${s.body ? `<div class="po-stmt">The Worker’s statement: “${escD(s.body)}”</div>` : ''}`;
   }
   const retryFace = narrative && retry ? `<div class="po-flags"><span>${esc(retry)}</span></div>` : '';
 
   return `<div class="brief${narrative ? '' : ' po-finding'}" id="${id}" data-po-kind="${esc(s.kind)}">
     <div class="slot"><span class="nm">${esc(s.label)}</span><span>${s.cron} PT job</span>${writtenBit}${pxBit}${held}</div>
     ${flagsHtml}${main}${retryFace}
-    <div class="full">${rest ? `<div>${esc(rest)}</div>` : ''}${poBriefInputs(s)}</div>
+    <div class="full">${rest ? `<div>${escD(rest)}</div>` : ''}${poBriefInputs(s)}</div>
     <span class="more" onclick="document.getElementById('${id}').classList.toggle('open')">${
       rest ? 'full read · inputs ▸' : 'inputs ▸'}</span>
     <div class="prov">${poBriefProv(s)}</div>
@@ -4008,11 +4006,11 @@ function renderCalendar() {
 
   const rows = next5.map(i => {
     const days = today ? isoDayDiff(today, i.date) : null;
-    const when = days == null ? esc(i.date)
+    const when = days == null ? esc(ddDay(i.date))
       : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days}d`;
     if (i.kind === 'macro') {
       return `<div class="lv evt${i.impact === 'HIGH' ? ' hot' : ''}" title="${esc(i.note || '')}">
-        <b>${esc(when)}</b> · ${esc(i.title)}
+        <b>${esc(when)}</b> · ${escD(i.title)}
         <span class="tag">${esc(i.type || 'event')}${i.impact ? ' · ' + esc(i.impact.toLowerCase()) : ''}</span></div>`;
     }
     if (i.kind === 'exdiv') {
@@ -4150,7 +4148,7 @@ function renderRadar() {
 
   /* The refusal shape: the Worker declined to produce a list and said why. */
   if (r.refused === true || (r.candidates == null && r.reason)) {
-    el.innerHTML = `<div class="empty-state">Radar refused to publish today — <b>${esc(r.reason || 'no reason given')}</b>.
+    el.innerHTML = `<div class="empty-state">Radar refused to publish today — <b>${escD(r.reason || 'no reason given')}</b>.
       A refusal is a finding: it says the gates could not be applied, which is different from nothing clearing them.</div>`;
     if (count) count.textContent = '· refused';
     if (note) note.innerHTML = '';
@@ -4182,7 +4180,7 @@ function renderRadar() {
       <div class="rr-top">
         <a class="tk" href="#ticker/${encodeURIComponent(c.ticker)}"
            title="${esc(c.ticker + (c.name ? ' — ' + c.name : ''))} → its ticker page">${esc(c.ticker)}</a>
-        <span class="rr-why">${esc(c.why || '')}</span>
+        <span class="rr-why">${escD(c.why || '')}</span>
         <span class="rr-right">
           <span class="lanechip ${c.lane === 'sector' ? 'sector' : 'mover'}"
                 title="${esc('source: ' + (c.source || 'not published') + (c.sector ? ' · ' + c.sector : '')
@@ -4210,7 +4208,7 @@ function renderRadar() {
     + (incomplete
       ? `<div class="empty-state" style="margin-top:8px;border-color:rgba(244,183,64,0.4);color:var(--amber)">
          <b>Partial list</b> — the Worker reports <code>complete: false</code>.
-         ${down.length ? `Down: ${down.map(s => `<b>${esc(s.name)}</b>${s.reason ? ` (${esc(s.reason)})` : ''}`).join(', ')}.` : 'No source was named as failing.'}
+         ${down.length ? `Down: ${down.map(s => `<b>${esc(s.name)}</b>${s.reason ? ` (${escD(s.reason)})` : ''}`).join(', ')}.` : 'No source was named as failing.'}
          The candidates above are the ones that did clear; names that a down source would have supplied are simply not here.</div>`
       : '')
     + (r.funnel ? `<div class="qcut" id="radar-funnel" style="margin-top:8px">
@@ -4225,10 +4223,10 @@ function renderRadar() {
     + (isNum(r.considered) ? ` of ${r.considered} considered` : '')
     + (isNum(r.excludedCount) ? ` · ${r.excludedCount} watchlist names excluded` : '');
 
-  if (note) note.innerHTML = `banked for PT <b>${esc(r.ptDate || 'date n/p')}</b>${
+  if (note) note.innerHTML = `banked for PT <b>${esc(ddDay(r.ptDate) || 'date n/p')}</b>${
     isNum(r.ts) ? ` at ${esc(fmtClock(r.ts))}` : ''}${r.cached ? ' · served from the day\'s banked copy' : ''}
     — one radar per PT date, so this list does not change as you switch tabs.
-    ${g.max != null ? `Cap ${g.max}/day (${g.moverSlots} mover · ${g.sectorSlots} sector), ranked by ${esc(g.rankedBy || 'n/p')}.` : ''}
+    ${g.max != null ? `Cap ${g.max}/day (${g.moverSlots} mover · ${g.sectorSlots} sector), ranked by ${escD(g.rankedBy || 'n/p')}.` : ''}
     ${g.excludedFrom ? `Names already in <code>${esc(g.excludedFrom)}</code> are excluded by construction.` : ''}`;
 }
 
@@ -4386,7 +4384,7 @@ function renderSectors() {
   const list = Array.isArray(p.sectors) ? p.sectors : null;
   if (p.empty === true || !list || !list.length) {
     el.innerHTML = `<div class="empty-state">No sector snapshot is banked yet${
-      p._meta?.note ? ` — the Worker says: ${esc(p._meta.note)}` : ''}.<br />
+      p._meta?.note ? ` — the Worker says: ${escD(p._meta.note)}` : ''}.<br />
       This page reads <code>?cached=1</code> only. Refreshing the sector board spends a Claude call
       against the daily ceiling, so nothing here triggers it on load — the strip stays empty until
       the 4-hourly cron banks one.</div>`;
@@ -4419,7 +4417,7 @@ function renderSectorDetail() {
       return `<div class="pick"><span class="k ${cls}">${label}</span><span class="dim">not published for this sector</span></div>`;
     }
     return `<div class="pick"><span class="k ${cls}">${label}</span>${
-      v.ticker ? `<span class="tk lv" style="border:0;background:none;padding:0" onclick="goTicker('${esc(v.ticker)}')">${esc(v.ticker)}</span> — ` : ''}${esc(v.reason || '')}</div>`;
+      v.ticker ? `<span class="tk lv" style="border:0;background:none;padding:0" onclick="goTicker('${esc(v.ticker)}')">${esc(v.ticker)}</span> — ` : ''}${escD(v.reason || '')}</div>`;
   };
   det.innerHTML = `<div class="sector-pop">
     <div class="st">${esc(s.sector || s.etf || 'Sector')} ${s.etf ? `<span class="m10">${esc(s.etf)}</span>` : ''}</div>
@@ -4579,8 +4577,7 @@ function walkTradingDayIso(iso, step) {
 }
 function nextTradingDayIso(iso) { return walkTradingDayIso(iso, 1); }
 function prevTradingDayIso(iso) { return walkTradingDayIso(iso, -1); }
-const dowLabel = iso => new Date(iso + 'T00:00:00Z')
-  .toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const dowLabel = iso => ddDay(iso) ?? 'date n/p';
 
 /** Session phase from PT wall-clock. A day the exchange did not hold — a
  *  weekend, and now an NYSE full-day closure — is post-close regardless of hour.
@@ -4964,7 +4961,7 @@ function queueCard(row, q, opts = {}) {
    * the adds and stops in the model's own words. Nothing is parsed out of it. */
   const callText = s.recommendation ?? null;   // canonical: the Worker normalises on read
   const call = callText
-    ? esc(callText)
+    ? escD(callText)
     : `<span class="dim" title="${esc(row.recRank == null
         ? (state.analysisLoading ? 'no verdict record yet — a refresh is in flight for this batch' : 'no verdict record for this ticker')
         : 'the record carries a rating but no recommendation, which the Worker normalises every shape to at the read boundary')}">${
@@ -5007,14 +5004,14 @@ function queueCard(row, q, opts = {}) {
   }
 
   const src = [
-    `why: ${esc(row.why)}`,
+    `why: ${escD(row.why)}`,
     `tier ${row.tier} (${row.chanPromoted ? 'promoted: high-confidence channel turn, ranked last in tier 4' : TIER_LABELS[row.tier]})` + (row.recRank != null ? ` · recRank ${row.recRank}` : ''),
-    row.chan ? `channel: Worker channel detector, bars through ${esc(String(row.chan.asOf))}` : null,
+    row.chan ? `channel: Worker channel detector, bars through ${esc(ddDay(row.chan.asOf) ?? 'n/p')}` : null,
     `verdict: analysis record${isNum(s.analysisTs) ? `, as of ${esc(fmtClock(s.analysisTs))}` : ' — as-of not published'}`,
     `level: watchlist batch, fetched ${esc(fmtClock(state.fetchedAt))}${state.meta?.delayed ? ' (source 15-min delayed)' : ''}`,
     planEraProv(s),
-    row.earnIso ? `earnings: ${esc(row.earnIso)} · session ${esc(String(row.sess ?? 'field-absent'))}${row.isEstimate === true ? ' · flagged estimate' : ''} (earningsTs ${esc(s.earningsTs || 'n/p')})` : null,
-    row.best ? `structure: /api/long/batch row${state.longMeta?.asOf ? `, as of ${esc(state.longMeta.asOf)}` : ''}` : null,
+    row.earnIso ? `earnings: ${esc(ddDay(row.earnIso))} · session ${esc(String(row.sess ?? 'field-absent'))}${row.isEstimate === true ? ' · flagged estimate' : ''} (earningsTs ${esc(ddStamp(s.earningsTs) || s.earningsTs || 'n/p')})` : null,
+    row.best ? `structure: /api/long/batch row${state.longMeta?.asOf ? `, as of ${escD(state.longMeta.asOf)}` : ''}` : null,
     opts.cut ? 'below the fill cap — click to collapse back to its chip' : 'click to collapse',
   ].filter(Boolean).join(' · ');
 
@@ -5059,7 +5056,7 @@ function renderQueue() {
         ? 'Closures come from GET /api/calendar/holidays, the Worker\'s own table.'
         : 'THE CALENDAR IS UNAVAILABLE, so a market holiday reads as an ordinary weekday here: '
           + calendarSource().reason))}">
-      ${esc(PHASE_TEXT[q.phase])} · PT ${esc(dowLabel(q.todayIso))} ${String(Math.floor(q.pt.minutes / 60)).padStart(2, '0')}:${String(q.pt.minutes % 60).padStart(2, '0')} · ${
+      ${esc(PHASE_TEXT[q.phase])} · PT ${esc(ddStamp(q.ms ?? queueNow()))} · ${
       calendarSource().ok ? 'NYSE calendar' : '<span class="amb">holidays not modelled</span>'}</span>`;
 
   const nChan = q.core.filter(r => r.chanPromoted).length;
@@ -5134,13 +5131,13 @@ function renderQueue() {
   /* WHICH CALENDAR ANSWERED. "Holidays modelled" and "holidays assumed away" are
    * different derivations and must never render as the same sentence. */
   const cs = calendarSource();
-  note.innerHTML = `next trading day from ${esc(q.todayIso)} is <b>${esc(dowLabel(q.nextIso))}</b> (${
+  note.innerHTML = `next trading day from ${esc(ddDay(q.todayIso))} is <b>${esc(dowLabel(q.nextIso))}</b> (${
       cs.ok
         ? `<span title="${esc('GET /api/calendar/holidays — the Worker\'s own NYSE_HOLIDAY_TABLE, the same Set '
             + 'its cron gate reads. Past the runway every weekday reads as open, which the walk reports as a '
             + 'stale-calendar answer rather than a modelled one.')}">NYSE calendar · ${cs.n} closures through ${
-            esc(String(cs.through))}</span>`
-        : `<span class="amb" title="${esc(cs.reason)}">${esc(cs.reason)}</span>`}) · `
+            esc(ddDay(cs.through) ?? 'n/p')}</span>`
+        : `<span class="amb" title="${esc(cs.reason)}">${escD(cs.reason)}</span>`}) · `
     + `tiers 1–4 (deadline-today → reaction-day → at/through level or stop → within ${AT_LEVEL_PCT}%) render uncapped; `
     + `tier-5 conviction fills top the queue up to ${QUEUE_CAP} cards total`
     + (holds.length ? ` · ${holds.length} HOLD${holds.length === 1 ? '' : 's'} not actionable, so unranked (${holds.map(r => esc(r.sym)).join(', ')})` : '')
@@ -5149,7 +5146,7 @@ function renderQueue() {
      * render no card and no banner: "did not run", "nobody reported" and "the
      * fetch failed" are three different facts and a state nothing renders is a
      * state nobody can check. */
-    + ` · ${esc(printTapeNote(q))}`;
+    + ` · ${escD(printTapeNote(q))}`;
 }
 /* The top-3 rider's one line. It sits BELOW the cards and outside the selection
  * entirely — no tier, no slot, nothing displaced — and says so on its face.
@@ -5758,11 +5755,11 @@ function ptTapeBit(t) {
  *  reason rides on each window, so it is printed once, from whichever window
  *  carries it. */
 function ptTapeProvenance(t) {
-  if (t.status) return `tape: ${esc(t.status)} — ${esc(t.reason || 'no reason published')}`;
+  if (t.status) return `tape: ${esc(t.status)} — ${escD(t.reason || 'no reason published')}`;
   const parts = PT_WINDOWS.map(w => {
     const r = t[w];
     if (r == null) return `${w}: not published by this Worker`;
-    if (r.status) return `${w}: ${esc(r.status)} — ${esc(r.reason || 'no reason published')}`;
+    if (r.status) return `${w}: ${esc(r.status)} — ${escD(r.reason || 'no reason published')}`;
     return `${w}: ${esc(r.source || 'source not published')} · quote ${
       esc(fmtClockPt(Date.parse(r.quoteTime)) || r.quoteTime || 'n/p')}`
       + (r.marketState ? ` · marketState ${esc(r.marketState)}` : '')
@@ -5772,7 +5769,7 @@ function ptTapeProvenance(t) {
   const vol = PT_WINDOWS.map(w => t[w]).find(r => r && r.volumeStatus);
   return `tape (${esc(Array.isArray(t.sessionWindows) ? t.sessionWindows.join(' + ') + ' attempted'
       : 'windows attempted not published')}, verdict on ${esc(t.usedWindow || 'no window')}) — ${parts.join(' · ')}`
-    + (vol ? ` · volume ${esc(vol.volumeStatus)}: ${esc(vol.volumeReason || 'no reason published')}` : '');
+    + (vol ? ` · volume ${esc(vol.volumeStatus)}: ${escD(vol.volumeReason || 'no reason published')}` : '');
 }
 
 function ptConsensusBit(rec) {
@@ -5837,10 +5834,10 @@ function printTapeGateCard(rec, win) {
     <div class="qsub"><span class="dim">No number and no verdict on this record is rendered — the tape's figures
       moved between schemas 1 and 2, and the verdict moved into a five-valued <code>stage</code> between 2 and 3,
       so reading either here would be a misread rather than a gap.</span></div>
-    <div class="qsrc">record: printtape:${esc(rec?.ticker || 'n/p')}:${esc(rec?.reportDate || 'n/p')} · schema ${
+    <div class="qsrc">record: <span title="${esc(`printtape:${rec?.ticker}:${rec?.reportDate}`)}">print vs tape, ${esc(rec?.ticker || 'n/p')}, ${esc(ddDay(rec?.reportDate) || 'n/p')}</span> · schema ${
       esc(rec?.schema === undefined ? 'absent' : String(rec.schema))} (this page reads ${PT_SCHEMA}) · session ${
       esc(String(rec?.session ?? 'field-absent'))} · pass ${esc(String(rec?.pass ?? 'n/p'))} · written ${
-      esc(ts || 'ts not published')}<br />window: ${esc(win?.openIso || 'undated')} regular open 06:30 PT · ${
+      esc(ts || 'ts not published')}<br />window: ${esc(ddDay(win?.openIso) || 'undated')} regular open 06:30 PT · ${
       esc(win?.state || 'n/p')}</div>
   </div>`;
 }
@@ -5916,14 +5913,14 @@ function printTapeCard(row) {
       ? `<span class="dim" title="${esc('The quarter period-end. An actual and a consensus are only ever compared '
           + 'WITHIN ONE QUARTER, checked by string equality on this date — the Worker refuses across a quarter '
           + 'boundary rather than printing a surprise that never happened. Established via '
-          + (p.quarterVia || 'a route the record does not name') + '.')}">quarter ending <b>${esc(p.quarter)}</b></span>`
+          + (p.quarterVia || 'a route the record does not name') + '.')}">quarter ending <b>${esc(ddDay(p.quarter))}</b></span>`
       : ptAbsent('quarter', 'the print block carries no quarter field'));
   }
 
   /* ── line 2 · the tape (a PAIR of windows) against the implied move ── */
   const l2 = [ptTapeBit(t)];
   if (im.status) {
-    const why = String(im.reason || 'no reason published');
+    const why = ddText(im.reason || 'no reason published');
     l2.push(`<span class="dim" title="${esc(why)}">implied not computed — ${esc(why.slice(0, 80))}${
       why.length > 80 ? '…' : ''}</span>`);
   } else if (isNum(im.movePct)) {
@@ -5963,7 +5960,7 @@ function printTapeCard(row) {
         }">guidance: not asked — below gate 1 (stage <b>${esc(ptStage(rec) || 'not published')}</b>), and the
           Worker reads the release only above it</span>`;
   } else if (g.status) {
-    const why = String(g.reason || 'no reason published');
+    const why = ddText(g.reason || 'no reason published');
     l3 = `<span class="dim" title="${esc(why)}">guidance ${esc(g.status)} — ${esc(why.slice(0, 110))}${
       why.length > 110 ? '…' : ''} · source not published on a refusal</span>`;
   } else {
@@ -5991,7 +5988,7 @@ function printTapeCard(row) {
     l4.push(`<span class="dim" title="${esc(String(br.reason || 'no reason published')
       + ' — model confidence renders ordinal, never a percentage, and no rate renders without its base rate '
       + 'beside it. There is neither here, so nothing is scored.')}">base rate: <b>${esc(br.status)}</b> — ${
-      esc(br.reason || 'no reason published')} · confidence <b>Low</b></span>`);
+      escD(br.reason || 'no reason published')} · confidence <b>Low</b></span>`);
   } else {
     l4.push(ptAbsent('base rate', br
       ? 'the baseRate block carries no status and this renderer predates whatever shape it has taken'
@@ -6011,9 +6008,9 @@ function printTapeCard(row) {
   const printAsOf = p.asOf ? fmtClockPt(Date.parse(p.asOf)) : null;
   const env = state.printTape?.days?.[rec.reportDate]?.env;
   const src = [
-    `record: printtape:${esc(rec.ticker)}:${esc(rec.reportDate)} · schema ${esc(String(rec.schema))} · pass ${
+    `record: <span title="${esc(`printtape:${rec.ticker}:${rec.reportDate}`)}">print vs tape, ${esc(rec.ticker)}, ${esc(ddDay(rec.reportDate) ?? 'n/p')}</span> · schema ${esc(String(rec.schema))} · pass ${
       esc(String(rec.pass ?? 'n/p'))} · written ${esc(isNum(rec.ts) ? fmtClockPt(rec.ts) : 'ts not published')}`,
-    p.status ? `print: ${esc(p.status)} — ${esc(p.reason || 'no reason published')}`
+    p.status ? `print: ${esc(p.status)} — ${escD(p.reason || 'no reason published')}`
       : `print: ${esc(p.source || 'source not published')}`
         /* A CONSENSUS CARRIED FORWARD FROM PASS 1 SAYS SO. Pass 1 banks the
          * consensus while earningsTrend.0q still names the reported quarter;
@@ -6025,7 +6022,7 @@ function printTapeCard(row) {
               }), actual ${esc(printAsOf || 'as-of not published')}`
             : ` · as of ${esc(printAsOf || 'not published')}`)
         + (p.mergeRefused ? ` · MERGE REFUSED: ${esc(p.mergeRefused)}` : '')
-        + (p.carriedNote ? ` · ${esc(p.carriedNote)}` : '')
+        + (p.carriedNote ? ` · ${escD(p.carriedNote)}` : '')
         + (isNum(p.epsSurpriseYahoo)
             ? ` · cross-check: Yahoo's own EPS surprise ${p.epsSurpriseYahoo.toFixed(2)}%, ${
                 p.epsSurpriseAgrees === true ? 'agrees with' : p.epsSurpriseAgrees === false ? 'DISAGREES with' : 'not comparable with'} ours`
@@ -6035,10 +6032,10 @@ function printTapeCard(row) {
      * provenance; this is the record's own statement about its estimate half. */
     ptConsensusBit(rec),
     ptTapeProvenance(t),
-    im.status ? `implied: ${esc(im.status)} — ${esc(im.reason || 'no reason published')}`
+    im.status ? `implied: ${esc(im.status)} — ${escD(im.reason || 'no reason published')}`
       : `implied: ${esc(im.source || 'source not published')} · as of ${
           esc(im.asOf ? (fmtClockPt(Date.parse(im.asOf)) || im.asOf) : 'not published')}`,
-    g ? (g.status ? `guidance: ${esc(g.status)} — ${esc(g.reason || 'no reason published')}`
+    g ? (g.status ? `guidance: ${esc(g.status)} — ${escD(g.reason || 'no reason published')}`
         : `guidance: ${esc(g.source || 'source not published')} · classified ${
             esc(g.asOf ? (fmtClockPt(Date.parse(g.asOf)) || g.asOf) : 'not published')}`)
       : (ptReachedGate1(rec)
@@ -6048,9 +6045,9 @@ function printTapeCard(row) {
      * with the derived boolean by the Worker — non-null exactly where
      * `divergent` is null — so on a refused or candidate record the two strings
      * are the same one. It is printed only when it differs, rather than twice. */
-    `stage: ${esc(ptStageWhy(rec))}`,
+    `stage: ${escD(ptStageWhy(rec))}`,
     rec.refusalReason && rec.refusalReason !== rec.stageReason
-      ? `refusal: ${esc(rec.refusalReason)}` : null,
+      ? `refusal: ${escD(rec.refusalReason)}` : null,
     `divergent (derived from stage): ${esc(String(rec.divergent))}`,
     /* THE TEST IS TWO GATES NOW and both are printed, three-valued. `revBeat`
      * null is "the revenue pair was not readable", which is not a revenue miss;
@@ -6077,7 +6074,7 @@ function printTapeCard(row) {
       ? `carried forward across passes: ${esc(rec.carriedForward.join(', '))}` : null,
     `envelope: ${esc(env?._meta?.source || 'source not published')} · fetched ${
       esc(isNum(state.printTape?.fetchedAt) ? fmtClockPt(state.printTape.fetchedAt) : 'n/p')}`,
-    `window: ${esc(win.openIso || 'undated')} regular open 06:30 PT · ${esc(win.state)}`,
+    `window: ${esc(ddDay(win.openIso) || 'undated')} regular open 06:30 PT · ${esc(win.state)}`,
     'click to collapse',
   ].filter(Boolean).join('<br />');
 
@@ -6088,11 +6085,11 @@ function printTapeCard(row) {
          title="${esc(rec.ticker + ' → its ticker page')}">${esc(rec.ticker)}</a>
       <span class="qact pt">PRINT vs TAPE</span>
       ${sessTag}
-      <span class="qcall" title="${esc(ptStageWhy(rec))}">${ptStage(rec) === 'divergent'
+      <span class="qcall" title="${escD(ptStageWhy(rec))}">${ptStage(rec) === 'divergent'
         ? 'Double beat, and the tape sold it.'
         : ptStage(rec) === 'candidate'
           ? 'EPS beat, and the tape sold it — revenue half still open.'
-          : esc(ptStageWhy(rec))}</span>
+          : escD(ptStageWhy(rec))}</span>
       <span class="qstate ${chip.cls}" title="${esc(chip.tip)}">${esc(chip.label)}</span>
     </div>
     <div class="qsub">${l1.join('')}</div>
@@ -6140,8 +6137,8 @@ function printTapeBanner(q) {
         + 'for a report that day, and no record was written for it by any later pass either. This is the scan '
         + 'failing, not a quiet day — the Worker publishes scanOk per pass precisely so the two cannot be '
         + 'confused.')}">⚠ earnings eligibility scan failed — no print-vs-tape records
-        exist for ${warn.map(d => esc(d.date)).join(' and ')}.
-        <span class="note">${warn.map(d => esc(d.st.reason)).join(' · ')}</span></div>`
+        exist for ${warn.map(d => esc(ddDay(d.date))).join(' and ')}.
+        <span class="note">${warn.map(d => escD(d.st.reason)).join(' · ')}</span></div>`
     : '';
 
   const infoBlk = info.map(d => {
@@ -6155,9 +6152,9 @@ function printTapeBanner(q) {
       + 'run, so THOSE passes checked no watchlist name. Records for the date exist regardless — written by a '
       + 'later pass on the same day, or by the next morning\'s carry-over, which appends its entry to the report '
       + 'day\'s own index. The failure is reported and is not a warning, because the day was answered.')
-      }">${esc(bad.map(pp => pp.pass || 'unnamed pass').join(' / '))} on ${esc(d.date)} failed
-      (${esc(ptScanShort(bad))}) · <b>${n}</b> record${n === 1 ? '' : 's'} written later by ${esc(by)}
-      <span class="note">${esc(bad.map(pp => `${pp.pass}: ${pp.scanReason || 'no reason published'}`).join(' · '))}</span></div>`;
+      }">${esc(bad.map(pp => pp.pass || 'unnamed pass').join(' / '))} on ${esc(ddDay(d.date))} failed
+      (${escD(ptScanShort(bad))}) · <b>${n}</b> record${n === 1 ? '' : 's'} written later by ${escD(by)}
+      <span class="note">${escD(bad.map(pp => `${pp.pass}: ${pp.scanReason || 'no reason published'}`).join(' · '))}</span></div>`;
   }).join('');
 
   return warnBlk + infoBlk;
@@ -6311,9 +6308,9 @@ function printTapeVline(sym) {
   if (!ptSchemaOk(rec)) {
     return `<div class="vline"><span class="k">Print vs tape</span><span class="v"><b class="dim">not read</b>
       <span class="dim" title="${esc('Strict equality on the schema field, the same rule the Worker applies to its own KV reads. Two bumps have moved fields this page reads: schema 2 moved the tape\'s numbers inside a per-window sub-block, and schema 3 moved the VERDICT into a five-valued `stage` with the `divergent` boolean derived from it. A reader built for one schema finds the other\'s fields absent and would render a real reaction as \"n/p\", or call a gate-1 candidate a refusal. Nothing on this card is read from the record beyond the fields that key it.')}">— ${esc(ptSchemaWhy(rec))}</span>
-      <br /><span class="m10 dim">printtape:${esc(rec.ticker)}:${esc(rec.reportDate)} · session ${
+      <br /><span class="m10 dim">print vs tape, ${esc(rec.ticker)}, ${esc(ddDay(rec.reportDate) ?? 'n/p')} · session ${
         esc(String(rec.session ?? 'field-absent'))} · pass ${esc(String(rec.pass ?? 'n/p'))} · written ${
-        esc(isNum(rec.ts) ? fmtClockPt(rec.ts) : 'ts not published')} · window ${esc(win.openIso || 'undated')}
+        esc(isNum(rec.ts) ? fmtClockPt(rec.ts) : 'ts not published')} · window ${esc(ddDay(win.openIso) || 'undated')}
         open 06:30 PT (${esc(win.state)})</span></span></div>`;
   }
 
@@ -6355,9 +6352,9 @@ function printTapeVline(sym) {
   const head = lbl
     ? `<b class="${lbl.cls}">${esc(lbl.word)}</b> <span class="dim" title="${esc(lbl.gloss)}">(stage <b>${
         esc(stg)}</b>)</span> <span class="dim" title="${esc(why || 'the record publishes no stageReason')}">— ${
-        esc(why || 'the record publishes no stageReason')}</span>`
-    : `<b class="dim">stage not published</b> <span class="dim" title="${esc(ptStageWhy(rec))}">— ${
-        esc(ptStageWhy(rec))}</span>`;
+        escD(why || 'the record publishes no stageReason')}</span>`
+    : `<b class="dim">stage not published</b> <span class="dim" title="${escD(ptStageWhy(rec))}">— ${
+        escD(ptStageWhy(rec))}</span>`;
 
   const g = rec.guidance;
   const gTxt = !g
@@ -6377,11 +6374,11 @@ function printTapeVline(sym) {
   return `<div class="vline"><span class="k">Print vs tape</span><span class="v">${head}
     <br /><span class="m10">${nums.join(' · ')}</span>
     <br /><span class="m10">${ptConsensusBit(rec)} · ${gTxt} · base rate <b>${esc(rec.baseRate?.status || 'n/p')}</b>${
-      rec.baseRate?.status ? ' <span class="dim">(' + esc(rec.baseRate.reason || 'no reason published') + ' · confidence Low)</span>' : ''}</span>
+      rec.baseRate?.status ? ' <span class="dim">(' + escD(rec.baseRate.reason || 'no reason published') + ' · confidence Low)</span>' : ''}</span>
     <br /><span class="m10 dim" title="${esc('The record is keyed to its ET report date; the action window is the '
-      + 'next regular open, because options do not trade extended hours.')}">printtape:${esc(rec.ticker)}:${esc(rec.reportDate)} · session ${
+      + 'next regular open, because options do not trade extended hours.')}">print vs tape, ${esc(rec.ticker)}, ${esc(ddDay(rec.reportDate) ?? 'n/p')} · session ${
       esc(String(rec.session ?? 'field-absent'))} · pass ${esc(String(rec.pass ?? 'n/p'))} · written ${
-      esc(isNum(rec.ts) ? fmtClockPt(rec.ts) : 'ts not published')} · window ${esc(win.openIso || 'undated')} open 06:30 PT (${esc(win.state)})
+      esc(isNum(rec.ts) ? fmtClockPt(rec.ts) : 'ts not published')} · window ${esc(ddDay(win.openIso) || 'undated')} open 06:30 PT (${esc(win.state)})
       · ${esc(state.printTape?.days?.[rec.reportDate]?.env?._meta?.source || 'envelope source not published')}</span></span></div>`;
 }
 
@@ -6691,10 +6688,10 @@ function candDeepRow(L, c) {
     ? `<br />tails 1y: <b>${p1(c.coverageUpper1y)}↑ / ${p1(c.coverageLower1y)}↓</b> · 3y: <b>${p1(c.coverageUpper3y)}↑ / ${p1(c.coverageLower3y)}↓</b> — rendered apart, never summed (a straddle covering 22↑/2↓ is closer to a long call than a volatility trade)`
     : '';
   const conc = c.concentrationFlag && c.concentrationLabel
-    ? `<br /><span class="conc-label">⚑ ${esc(c.concentrationLabel)}${c.concentrationNote ? ' — ' + esc(c.concentrationNote) : ''}</span>` : '';
-  const trunc = c.upsideTruncated && c.upsideTruncatedReason ? `<br /><span class="m10">↑ ${esc(c.upsideTruncatedReason)}</span>` : '';
-  const supp = c.suppressed ? `<br /><span class="m10">${esc(c.suppressed.reason || '')}</span>` : '';
-  const pos = c.positionNote ? `<br /><span class="m10">${esc(c.positionNote)}</span>` : '';
+    ? `<br /><span class="conc-label">⚑ ${escD(c.concentrationLabel)}${c.concentrationNote ? ' — ' + escD(c.concentrationNote) : ''}</span>` : '';
+  const trunc = c.upsideTruncated && c.upsideTruncatedReason ? `<br /><span class="m10">↑ ${escD(c.upsideTruncatedReason)}</span>` : '';
+  const supp = c.suppressed ? `<br /><span class="m10">${escD(c.suppressed.reason || '')}</span>` : '';
+  const pos = c.positionNote ? `<br /><span class="m10">${escD(c.positionNote)}</span>` : '';
   const gapNote = c.gapBaselineReason ? `<br /><span class="m10" title="${esc(c.gapBaselineReason)}">gap is uncalibrated this release — hover for why; a modest negative gap is EXPECTED (variance risk premium)</span>` : '';
   return `<tr class="cdeep"><td colspan="8">${bits.join(' · ')}${tails}${conc}${trunc}${supp}${pos}${gapNote}</td></tr>`;
 }
@@ -6719,11 +6716,11 @@ function laneGroupHtml(letter, entries) {
     const allRefused = cands.length > 0 && cands.every(({ c }) => !isNum(c.expectancyMean));
     if (allRefused && reason) {
       stateCls = 'ref'; stateTxt = 'refuses coverage · why ▸';
-      verdict = `refuses coverage at this horizon — ${esc(reason)}`;
+      verdict = `refuses coverage at this horizon — ${escD(reason)}`;
     } else if (cands.length) {
       verdict = `${cands.length} candidate${cands.length === 1 ? '' : 's'}`;
     }
-    for (const L of entries) if (L.status === 'not-listed') notes.push(`second January: ${esc(L.reason || 'not listed')}`);
+    for (const L of entries) if (L.status === 'not-listed') notes.push(`second January: ${escD(L.reason || 'not listed')}`);
   } else if (letter === 'E') {
     const gated = entries.filter(L => L.status === 'gated');
     if (gated.length === entries.length && entries.length) {
@@ -6740,19 +6737,19 @@ function laneGroupHtml(letter, entries) {
         notes.push(`${esc(shortExpiry(L.expiry))}: required <b>${L.headline.requiredPct}%</b> / expected <b>${L.headline.expectedPct}%</b> / typical realized <b>${L.headline.typicalRealizedPct}%</b>${
           L.headline.typicalRealizedPct < L.headline.requiredPct ? ' — the typical move has NOT covered it' : ''}`);
       }
-      if (L.holdToExpiryCaveat) caveats.push(esc(L.holdToExpiryCaveat));
+      if (L.holdToExpiryCaveat) caveats.push(escD(L.holdToExpiryCaveat));
     }
   } else if (letter === 'D') {
     stateCls = 'info'; stateTxt = 'info';
     const supp = cands.map(({ c }) => c.suppressed?.reason).find(Boolean);
-    verdict = `deliberately thin — ${esc(supp || 'no term-structure model exists to price a calendar\'s P/L at the front expiry')}`;
+    verdict = `deliberately thin — ${escD(supp || 'no term-structure model exists to price a calendar\'s P/L at the front expiry')}`;
   } else {
     const scored = cands.filter(({ c }) => isNum(c.expectancyMean));
     const best = scored.reduce((m, x) => m == null || x.c.expectancyMean > m.c.expectancyMean ? x : m, null);
     verdict = `${cands.length} candidate${cands.length === 1 ? '' : 's'}${best ? ` · best E[R] <b class="${best.c.expectancyMean > 0 ? 'up' : 'dn'}">${(best.c.expectancyMean * 100).toFixed(0)}%</b>` : ''}`;
     if (letter === 'F') verdict += ` · <span class="m10">cov and P() in this lane are WIN probabilities — the spread wins by NOT reaching breakeven</span>`;
   }
-  for (const L of entries) if (L.ivOutlierNote) notes.push(esc(L.ivOutlierNote));
+  for (const L of entries) if (L.ivOutlierNote) notes.push(escD(L.ivOutlierNote));
   const dedupCaveat = [...new Set(caveats)];
 
   return `<div class="lane" ${cands.length ? `onclick="event.stopPropagation();this.classList.toggle('open')"` : ''}>
@@ -6831,7 +6828,7 @@ function optCollapsedRow(row) {
 
 function optExpandedRow(row) {
   if (row.status !== 'ok') {
-    return `<tr class="xrow"><td colspan="8"><div class="empty-state">status <b>${esc(row.status)}</b>${row.reason ? ' — ' + esc(row.reason) : ''}</div></td></tr>`;
+    return `<tr class="xrow"><td colspan="8"><div class="empty-state">status <b>${esc(row.status)}</b>${row.reason ? ' — ' + escD(row.reason) : ''}</div></td></tr>`;
   }
   const order = ['A', 'B', 'C', 'D', 'E', 'F'];
   const byLetter = {};
@@ -6844,12 +6841,12 @@ function optExpandedRow(row) {
     ? `<span class="m10" title="${esc('informational only — affectsSort: ' + row.directional.affectsSort)}">rating ${esc(row.directional.rating || 'n/p')} (${esc(fmtClock(row.directional.asOf) || 'as-of n/p')}) · does not sort</span>`
     : `<span class="m10 dim">no directional read</span>`;
   const div = row.dividend?.pays && row.dividend?.note
-    ? `<div class="lnote" style="margin:6px 0 0">${esc(row.dividend.note)}</div>` : '';
+    ? `<div class="lnote" style="margin:6px 0 0">${escD(row.dividend.note)}</div>` : '';
 
   return `<tr class="xrow"><td colspan="8" onclick="event.stopPropagation()">
     <div class="m10" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px">
       ${term}
-      <span title="${esc(row.rankReason || '')}">${esc(row.rankReason || '')}</span>
+      <span title="${esc(row.rankReason || '')}">${escD(row.rankReason || '')}</span>
       ${dir}
       <span class="m10">banked ${esc(fmtClock(row.ts))}</span>
     </div>
@@ -7022,7 +7019,7 @@ function top3Breakdown(e, gates) {
         e.expectancyWindows ?? '—'} windows`
     : 'E[R] not published on this entry';
   return `<div class="t3break">
-    <div class="f">${esc(gates?.scoreFormula || 'the record publishes no scoreFormula string')}</div>
+    <div class="f">${escD(gates?.scoreFormula || 'the record publishes no scoreFormula string')}</div>
     <table><thead><tr>
       <th>component</th><th>input</th><th>anchor</th><th>raw</th><th>clipped to [0,1]</th><th>weight</th><th>points</th>
     </tr></thead><tbody>${rows}</tbody></table>
@@ -7062,7 +7059,7 @@ function top3Facts(e, gates) {
     ? `<span title="${esc('mean P/L per contract across the historical windows, in dollars — the smallest-weighted score input, because it scales with contract price rather than with edge')}">E[$] <b>${e.expectedDollars.toFixed(0)}</b></span>`
     : `<span class="dim" title="${esc('the entry publishes no expectedDollars')}">E[$] n/p</span>`);
   if (e.concentrationFlag === true && e.concentrationLabel) {
-    bits.push(`<span class="conc-label" title="${esc("the record's own concentration label, verbatim")}">⚑ ${esc(e.concentrationLabel)}</span>`);
+    bits.push(`<span class="conc-label" title="${esc("the record's own concentration label, verbatim")}">⚑ ${escD(e.concentrationLabel)}</span>`);
   }
   return bits.join('');
 }
@@ -7164,7 +7161,7 @@ function top3Excluded(rec) {
   if (!x.length) return `<div class="t3excl">Nothing was dropped: every ticker the sweep produced a row for
     reached the ranking.</div>`;
   return `<div class="t3excl">${x.map(d => `<div><b>${esc(d.symbol || '?')}</b> · ${esc(d.stage || 'stage n/p')}${
-    isNum(d.score) ? ` · score ${d.score}` : ''} — ${esc(d.reason || 'no reason published')}</div>`).join('')}
+    isNum(d.score) ? ` · score ${d.score}` : ''} — ${escD(d.reason || 'no reason published')}</div>`).join('')}
     ${rec.excludedTruncated === true
       ? `<div class="amb">${esc(String(rec.excludedTotal ?? '?'))} drops in total; the record stores the first ${
           esc(String(rec.excludedCap ?? '?'))} and says so — the rest were never written, so they cannot be listed here.</div>`
@@ -7255,13 +7252,13 @@ function renderTop3() {
         esc(fmtClockPt(rec.asOf))}</span>`
     : '<span class="asof dim" title="the record publishes no asOf timestamp">· as-of not published</span>');
   head.push(recIso
-    ? `<span class="asof" title="${esc('the PT trading day this record is keyed to')}">· PT ${esc(recIso)}</span>`
+    ? `<span class="asof" title="${esc('the PT trading day this record is keyed to')}">· PT ${esc(ddDay(recIso))}</span>`
     : '<span class="asof dim" title="the record publishes neither ptDate nor a numeric asOf, so its trading day cannot be stated">· PT day not stated</span>');
   if (stale) {
     head.push(`<span class="badge stale" title="${esc(`this record is keyed to PT ${recIso} and the page's shared PT clock reads ${todayIso}`
       + (TEST_CLOCK != null ? ' (a ?clock override is active)' : '')
       + '. It renders aged rather than suppressed — an old ranking is still a finding, and its real as-of is beside it. '
-      + TOP3_WINDOW_NOTE)}">stale · PT ${esc(recIso)}, not ${esc(todayIso)}</span>`);
+      + TOP3_WINDOW_NOTE)}">stale · PT ${esc(ddDay(recIso))}, not ${esc(ddDay(todayIso))}</span>`);
   }
   /* `complete === false` IS THE TEST, never `!complete`: an absent field means a
    * record from a Worker predating it, and a real ranking must not be
@@ -7291,7 +7288,7 @@ function renderTop3() {
   el.innerHTML = `<div class="t3">
     <div class="t3h">${head.join(' ')}</div>
     ${rec.complete === false && rec.incompleteReason
-      ? `<div class="t3pool" style="margin:0 0 8px"><span class="amb">${esc(rec.incompleteReason)}</span></div>` : ''}
+      ? `<div class="t3pool" style="margin:0 0 8px"><span class="amb">${escD(rec.incompleteReason)}</span></div>` : ''}
     ${bodyHtml}
     ${top3Pool(rec)}
   </div>`;
@@ -7348,17 +7345,17 @@ function renderTop3Modal() {
   const w = g.weights || {};
   const a = g.anchors || {};
   el.innerHTML = top3WindowPara() + `<p><b>The gates, as this record declares them.</b>
-    Lanes ${esc((g.lanes || []).join(' / ') || 'n/p')} — ${esc(g.laneNote || '')}
-    <br /><b>Direction:</b> ${esc(g.directionRule || 'n/p')}
-    <br /><b>Liquidity:</b> ${esc(g.liquidity?.rule || 'n/p')}
-    <br /><b>Vol:</b> ${esc(g.vol?.rule || 'n/p')}
-    <br /><b>Episodes:</b> ${esc(g.episodes?.rule || 'n/p')}
-    <br /><b>All inputs present:</b> ${esc(g.inputs?.rule || 'n/p')}</p>
+    Lanes ${esc((g.lanes || []).join(' / ') || 'n/p')} — ${escD(g.laneNote || '')}
+    <br /><b>Direction:</b> ${escD(g.directionRule || 'n/p')}
+    <br /><b>Liquidity:</b> ${escD(g.liquidity?.rule || 'n/p')}
+    <br /><b>Vol:</b> ${escD(g.vol?.rule || 'n/p')}
+    <br /><b>Episodes:</b> ${escD(g.episodes?.rule || 'n/p')}
+    <br /><b>All inputs present:</b> ${escD(g.inputs?.rule || 'n/p')}</p>
   <p><b>Weights</b> (total ${esc(String(g.weightTotal ?? 'n/p'))}): ${
     Object.keys(w).length ? Object.entries(w).map(([k, v]) => `${esc(k)} ${esc(String(v))}`).join(' · ') : 'not published'}.
     <b>Anchors:</b> ${Object.keys(a).length ? Object.entries(a).map(([k, v]) => `${esc(k)} ${esc(String(v))}`).join(' · ') : 'not published'}.
-    <br /><code>${esc(g.scoreFormula || 'no scoreFormula published')}</code>
-    <br /><b>Tie-break:</b> ${esc(g.tieBreak || 'n/p')} <b>Slots:</b> ${esc(g.slotRule || 'n/p')}</p>`;
+    <br /><code>${escD(g.scoreFormula || 'no scoreFormula published')}</code>
+    <br /><b>Tie-break:</b> ${escD(g.tieBreak || 'n/p')} <b>Slots:</b> ${escD(g.slotRule || 'n/p')}</p>`;
 }
 
 /** The macro chip with the payload's own notUsedNote — ONE renderer, shared by
@@ -7367,8 +7364,8 @@ function optMacroLineHtml(m) {
   return m
       ? `<div class="opt-macro-line">
           <span class="stance ${['constructive','mixed','hostile'].includes(m.state) ? m.state : 'unavailable'}" title="${esc(m.label || '')}">${esc(String(m.state || 'unavailable').toUpperCase())}</span>
-          <span>${esc(m.notUsedNote || 'Shown for context. Macro state does not sort, gate or filter anything on this screen.')}</span>
-          <span class="m10">as of the ${esc(m.asOfClose || 'n/p')} close${m.stale ? ' · stale' : ''}</span>
+          <span>${escD(m.notUsedNote || 'Shown for context. Macro state does not sort, gate or filter anything on this screen.')}</span>
+          <span class="m10">as of the ${esc(ddDay(m.asOfClose) || 'n/p')} close${m.stale ? ' · stale' : ''}</span>
         </div>`
       : `<div class="opt-macro-line"><span class="stance absent">macro not published</span>
          <span class="m10">the long-batch envelope carried no macro object — an older Worker, not "macro unavailable"</span></div>`;
@@ -7396,7 +7393,7 @@ function renderOptions() {
     const prog = la
       ? (la.running
         ? `<span class="opt-progress">loading ${la.done + 1} of ${la.total} — <b>${esc(la.current || '')}</b>${la.failed.length ? ` · ${la.failed.length} failed` : ''}</span>`
-        : la.note ? `<span class="opt-progress">${esc(la.note)}</span>`
+        : la.note ? `<span class="opt-progress">${escD(la.note)}</span>`
         : `<span class="opt-progress">done: ${la.done} loaded${la.failed.length ? ` · failed: ${la.failed.map(esc).join(', ')}` : ''}</span>`)
       : '';
     toolbar.innerHTML = `<div class="opt-toolbar">
@@ -7438,7 +7435,7 @@ function renderOptions() {
       const open = state.openOption === m.symbol;
       html += `<tr class="row optrow" id="optrow-${esc(m.symbol)}" onclick="toggleOption('${esc(m.symbol)}')">
         <td><span class="tick" style="text-decoration:none">${esc(m.symbol)}</span></td>
-        <td colspan="6"><span class="dim" title="${esc('the Worker\'s own reason, verbatim')}">${esc(m.reason || 'not loaded')}</span>
+        <td colspan="6"><span class="dim" title="${esc('the Worker\'s own reason, verbatim')}">${escD(m.reason || 'not loaded')}</span>
           ${state.errors['long:' + m.symbol] ? `<span class="dn"> · last fetch failed: ${esc(state.errors['long:' + m.symbol].message)}</span>` : ''}</td>
         <td class="m10">${optUi.loading[m.symbol] ? '<span class="loading">fetching…</span>' : (open ? '▴' : '▾')}</td>
       </tr>`;
@@ -7819,7 +7816,7 @@ function heroVerdict(sym) {
   if (busy && !haveRating) {
     return `<div class="verdict-big none">generating…</div>
       <div class="tk-call dim">${esc(`POST /api/ai/synthesis/${sym} is running. No record exists for `
-        + `${ptPartsOf(queueNow()).iso}, so one is being generated — the only load-time Claude spend on this page. `
+        + `${ddDay(queueNow())}, so one is being generated — the only load-time Claude spend on this page. `
         + 'Nothing is shown in its place while it runs.')}</div>
       ${planOnly()}
       ${verdictButtonRow(sym)}`;
@@ -7870,14 +7867,14 @@ function heroVerdict(sym) {
     <div class="m11" style="margin-top:5px">${conf
       ? `<span title="${esc(planConfTip(a))}">${conf === 'scale suspect' ? 'confidence: scale suspect' : `${esc(conf)} confidence`}</span>`
       : '<span class="dim">confidence not published</span>'}</div>
-    <div class="tk-call">${call ? esc(call) : `<span class="dim" title="${esc('The Worker normalises every record shape to `recommendation` at the read boundary, so an absence here is a genuinely missing call.'
+    <div class="tk-call">${call ? escD(call) : `<span class="dim" title="${esc('The Worker normalises every record shape to `recommendation` at the read boundary, so an absence here is a genuinely missing call.'
       + (a.schemaEra ? ` This record reports schemaEra "${a.schemaEra}".` : ''))}">the record carries a rating but no recommendation</span>`}</div>
     ${planOldNote(a)}${planFlags(a)}
     ${planHero(a, sym)}
     <div class="rasof${aged ? ' aged' : ''}" style="margin-top:8px" ${isNum(a.ts) ? `data-ts="${a.ts}"` : ''}>${
       isNum(a.ts) ? verdictAsOfHtml(a.ts) : '<span class="dim">as-of not published</span>'}</div>
     ${planEraProv(a) ? `<div class="m10 dim">${planEraProv(a)}</div>` : ''}
-    ${notToday ? `<div class="m10 amb" style="margin-top:5px" title="${esc('design contract #3: one ticker = one verdict record per trading day. This record predates the current trading day; the button regenerates it.')}">record is from ${esc(ptPartsOf(a.ts).iso)}, not ${esc(ptPartsOf(queueNow()).iso)}</div>` : ''}
+    ${notToday ? `<div class="m10 amb" style="margin-top:5px" title="${esc('design contract #3: one ticker = one verdict record per trading day. This record predates the current trading day; the button regenerates it.')}">record is from ${esc(ddDay(a.ts))}, not ${esc(ddDay(queueNow()))}</div>` : ''}
     ${a.__storeConfirmed === false ? `<div class="m10 amb" style="margin-top:5px" title="${esc('The generation succeeded and this is the record it returned, but GET /api/analysis had not served it back within 2.8s — KV is eventually consistent. The stored copy wins on the next read; this is not a different verdict, only one whose store round-trip is unconfirmed.')}">generated · store round-trip not yet confirmed</div>` : ''}
     ${verdictButtonRow(sym)}`;
 }
@@ -7952,7 +7949,7 @@ function heroExpress(sym) {
     if (isNum(lr.front?.atmIv)) ivParts.push(`IV <b>${lr.front.atmIv.toFixed(1)}%</b>`);
     if (isNum(lr.hv30)) ivParts.push(`HV30 <b>${lr.hv30.toFixed(1)}%</b>`);
     if (isNum(lr.ivHvRatio)) ivParts.push(`ratio <b>${lr.ivHvRatio.toFixed(2)}×</b>`);
-    ivParts.push(isNum(lr.ivRank) ? `<span title="${esc(ivRankTip(lr.ivRank))}">IVR <b>${ivRankPts(lr.ivRank)}</b></span>` : `<span class="dim" title="${esc(lr.rankReason || 'rank unavailable')}">${esc(lr.rankReason || 'rank not published')}</span>`);
+    ivParts.push(isNum(lr.ivRank) ? `<span title="${esc(ivRankTip(lr.ivRank))}">IVR <b>${ivRankPts(lr.ivRank)}</b></span>` : `<span class="dim" title="${esc(lr.rankReason || 'rank unavailable')}">${escD(lr.rankReason || 'rank not published')}</span>`);
   } else if (isNum(ind?.hv30)) {
     ivParts.push(`HV30 <b>${ind.hv30.toFixed(1)}%</b> <span class="m10">computed here</span>`);
     ivParts.push(`<span class="dim">IV needs the options row — not loaded</span>`);
@@ -8075,7 +8072,7 @@ function tkEarnHead(f, a) {
   const src = typeof f?.dateSource === 'string' && f.dateSource.trim() ? f.dateSource.trim() : null;
   const inferred = src != null && /inferred/i.test(src);
   bits.push(f?.reportDate
-    ? `<span class="ewhen" title="${esc('facts.reportDate — the most recent PAST report this analysis covers, not the next scheduled one')}">reported ${esc(f.reportDate)}</span>`
+    ? `<span class="ewhen" title="${esc('facts.reportDate — the most recent PAST report this analysis covers, not the next scheduled one')}">reported ${esc(ddDay(f.reportDate))}</span>`
       + (inferred ? ` <span class="tag est" title="${esc(src)}">inferred</span>` : '')
     : `<span class="ewhen dim" title="${esc("facts.reportDate is null — neither Yahoo's call date nor its calendar carried a past date, and the price-gap fallback found no usable gap")}">report date n/p</span>`);
   bits.push(src
@@ -8111,7 +8108,7 @@ function tkEarnHistory(f) {
   const body = rows.map(h => {
     const beat = isNum(h.epsActual) && isNum(h.epsEstimate) ? h.epsActual > h.epsEstimate : null;
     return `<tr>
-      <td>${h.quarter ? esc(h.quarter) : absent('this row carries no quarter label', 'n/p')}</td>
+      <td>${h.quarter ? esc(ddDay(h.quarter)) : absent('this row carries no quarter label', 'n/p')}</td>
       <td>${earnNum(h.epsEstimate, 2, 'this row carries no epsEstimate — Yahoo published no consensus for the quarter')}</td>
       <td class="${beat === true ? 'up' : beat === false ? 'dn' : ''}">${earnNum(h.epsActual, 2, 'this row carries no epsActual')}</td>
       <td>${earnPct(h.surprisePct, 'this row carries no surprisePct')}</td>
@@ -8156,7 +8153,7 @@ function tkEarnReaction(f) {
 
   const note = [];
   note.push(rx.reactionDate
-    ? `measured on ${esc(rx.reactionDate)}${rx.timing ? ` — the ${esc(rx.timing)}` : ''}`
+    ? `measured on ${esc(ddDay(rx.reactionDate))}${rx.timing ? ` — the ${escD(rx.timing)}` : ''}`
     : 'the reaction publishes no reactionDate');
   note.push(isNum(rx.priorClose) ? `against the $${esc(fmt(rx.priorClose))} close before the print` : 'the reaction publishes no priorClose');
   if (isNum(rx.sessionsSince)) note.push(`${rx.sessionsSince} session${rx.sessionsSince === 1 ? '' : 's'} on`);
@@ -8238,7 +8235,7 @@ function tkEarnModel(e, f, a) {
   const out = [];
 
   if (typeof a.headline === 'string' && a.headline.trim()) {
-    out.push(`<div class="ehead">${esc(a.headline.trim())}</div>`);
+    out.push(`<div class="ehead">${escD(a.headline.trim())}</div>`);
   } else {
     out.push(`<div class="ehead dim">${esc('the model published no headline field')}</div>`);
   }
@@ -8265,7 +8262,7 @@ function tkEarnModel(e, f, a) {
   const hl = Array.isArray(a.highlights) ? a.highlights : null;
   out.push(`<div class="esec"><div class="est">Highlights</div>${
     hl && hl.length
-      ? `<ul class="eb">${hl.map(h => `<li>${esc(String(h))}</li>`).join('')}</ul>`
+      ? `<ul class="eb">${hl.map(h => `<li>${escD(h)}</li>`).join('')}</ul>`
       : `<div class="ebody dim">${hl ? 'the model returned an empty highlights list' : 'analysis.highlights is not an array on this payload'}</div>`}</div>`);
 
   /* Commentary is grounded only in the news window the Worker searched, and the
@@ -8277,23 +8274,23 @@ function tkEarnModel(e, f, a) {
     cc && cc.length
       ? cc.map(c => `<div class="equote">
           <div class="th">${c?.theme ? esc(String(c.theme)) : absent('this entry carries no theme label', 'theme n/p')}</div>
-          <div class="dt">${esc(String(c?.detail ?? ''))}</div>
+          <div class="dt">${escD(String(c?.detail ?? ''))}</div>
           <div class="sr">${c?.source ? esc(String(c.source)) : absent('this entry carries no source', 'source n/p')}</div>
         </div>`).join('')
       : `<div class="erefuse">No commentary published — ${esc(EARN_NO_COMMENTARY[f?.newsStatus] || (
           f?.newsStatus ? 'the Worker reports newsStatus "' + f.newsStatus + '", which this page does not have a description for' : 'facts.newsStatus is absent from this payload'))}.
-        ${win && win.from && win.to ? `The window searched was ${esc(win.from)} → ${esc(win.to)}${f?.newsSource ? ` via ${esc(f.newsSource)}` : ''}.` : 'No news window is published on this payload.'}
+        ${win && win.from && win.to ? `The window searched was ${esc(ddDay(win.from))} → ${esc(ddDay(win.to))}${f?.newsSource ? ` via ${esc(f.newsSource)}` : ''}.` : 'No news window is published on this payload.'}
         The model is instructed to return an empty list rather than improvise, so this is a coverage finding, not a failure.</div>`}</div>`);
 
   out.push(`<div class="esec"><div class="est">What moved the stock</div>${
     typeof a.priceAction === 'string' && a.priceAction.trim()
-      ? `<div class="ebody">${esc(a.priceAction.trim())}</div>`
+      ? `<div class="ebody">${escD(a.priceAction.trim())}</div>`
       : `<div class="ebody dim">analysis.priceAction is not published on this payload</div>`}</div>`);
 
   const wn = Array.isArray(a.watchNext) ? a.watchNext : null;
   out.push(`<div class="esec"><div class="est">Watch into the next report</div>${
     wn && wn.length
-      ? `<ul class="eb">${wn.map(w => `<li>${esc(String(w))}</li>`).join('')}</ul>`
+      ? `<ul class="eb">${wn.map(w => `<li>${escD(w)}</li>`).join('')}</ul>`
       : `<div class="ebody dim">${wn ? 'the model returned an empty watchNext list' : 'analysis.watchNext is not an array on this payload'}</div>`}</div>`);
 
   /* Any field the handler grows that this renderer does not know about — named,
@@ -8319,9 +8316,9 @@ function tkEarnProv(e) {
     if (m.ok === false) bits.push(`<span class="amb" title="${esc(m.note || '_meta.ok is false and publishes no note')}">_meta.ok false</span>`);
     if (m.delayed === true) bits.push('source is delayed');
     bits.push(m.asOf
-      ? `<span title="${esc('_meta.asOf on this endpoint is facts.reportDate — the CALENDAR DATE of the report, not a fetch time. The fetch time is fetchedAt, beside it.')}">as-of ${esc(m.asOf)} (report date)</span>`
+      ? `<span title="${esc('_meta.asOf on this endpoint is facts.reportDate — the CALENDAR DATE of the report, not a fetch time. The fetch time is fetchedAt, beside it.')}">as-of ${esc(ddDay(m.asOf))} (report date)</span>`
       : `<span class="dim" title="${esc('_meta.asOf is null, which on this endpoint means facts.reportDate was null')}">as-of n/p</span>`);
-    if (m.note) bits.push(`<span title="${esc('_meta.note, verbatim')}">${esc(m.note)}</span>`);
+    if (m.note) bits.push(`<span title="${esc('_meta.note, verbatim')}">${escD(m.note)}</span>`);
   }
 
   /* THREE cache states, not two. `cached` is set to true ONLY on a KV hit, so
@@ -8344,7 +8341,7 @@ function tkEarnProv(e) {
     ? `<span title="${esc('payload.ts — when the analysis was generated (carried through the cache unchanged)')}">generated ${esc(gen)}</span>`
     : `<span class="dim" title="${esc('the payload publishes no numeric ts')}">generated n/p</span>`);
   if (m && m.fetchedAt) {
-    bits.push(`<span title="${esc('_meta.fetchedAt — when the Worker built this payload. On a cache HIT this is the ORIGINAL build, banked in KV with the rest of the object, not this request.')}">built ${esc(m.fetchedAt)}</span>`);
+    bits.push(`<span title="${esc('_meta.fetchedAt — when the Worker built this payload. On a cache HIT this is the ORIGINAL build, banked in KV with the rest of the object, not this request.')}">built ${esc(ddStamp(m.fetchedAt) ?? m.fetchedAt)}</span>`);
   }
   bits.push(`<span title="${esc('no _meta field on this endpoint names the model. _meta.source says "Yahoo + Claude synthesis" and that is the whole of what the payload publishes about it — the model name is not guessed from it.')}">model n/p — the payload names no model</span>`);
   if (isNum(e.__fetchedAt)) bits.push(`<span title="${esc('when THIS page received the response — ours, not the Worker’s')}">received ${esc(fmtClockPt(e.__fetchedAt))}</span>`);
@@ -8423,7 +8420,7 @@ function tkChannelLine(sym) {
   const wrap = v => `<div class="vline"><span class="k">Channel</span><span class="v">${v}</span></div>`;
   if (r.kind !== 'reading') {
     const word = r.kind === 'null' ? 'no reading' : r.kind === 'field-absent' ? 'not published' : r.kind === 'off-watchlist' ? 'off-watchlist' : r.kind === 'batch-failed' ? 'unavailable' : 'loading';
-    return wrap(`<span class="dim">${esc(word)} — ${esc(r.reason)}</span>`);
+    return wrap(`<span class="dim">${esc(word)} — ${escD(r.reason)}</span>`);
   }
   const ch = r.ch, p = ch.plan || null;
   const ext = chanExtended(state.stocks[sym], r);
@@ -8438,7 +8435,7 @@ function tkChannelLine(sym) {
     parts.push(`${esc(String(ch.breaking?.side ?? ch.side))} rail · via ${esc(String(ch.breaking?.via ?? 'n/p'))}`);
   } else if (ch.state === 'not_channel') {
     const rs = ch.gate && Array.isArray(ch.gate.reasons) ? ch.gate.reasons : [];
-    parts.push(`<span class="dim">${esc(rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons n/p')}${rs.length > 1 ? ` (+${rs.length - 1} more in Technicals)` : ''}</span>`);
+    parts.push(`<span class="dim">${escD(rs[0] ? (rs[0].detail || rs[0].kind) : 'gate.reasons n/p')}${rs.length > 1 ? ` (+${rs.length - 1} more in Technicals)` : ''}</span>`);
   }
   parts.push(`z ${chanZ(ch)}`);
   if (p) {
@@ -8456,7 +8453,7 @@ function tkChannelLine(sym) {
 function tkChannelBlock(sym) {
   const r = tkChannelSource(sym);
   const head = `<div class="h3" style="margin-top:14px">Channel · Worker detector</div>`;
-  if (r.kind !== 'reading') return `${head}<div class="empty-state">${esc(r.reason)}</div>`;
+  if (r.kind !== 'reading') return `${head}<div class="empty-state">${escD(r.reason)}</div>`;
   return `${head}${chanStagesHtml(r.ch, sym)}`;
 }
 
@@ -8481,7 +8478,7 @@ function groupTechnicals(sym) {
 
   tk.chanOverlay = tkChannelOverlay(sym);
   const body = `<div id="tk-chart"></div>
-    <div class="lnote" id="tk-chan-note" style="margin-top:6px">${esc(tk.chanOverlay.note)}${tk.chanOverlay.ok && tk.chanOverlay.ext
+    <div class="lnote" id="tk-chan-note" style="margin-top:6px">${escD(tk.chanOverlay.note)}${tk.chanOverlay.ok && tk.chanOverlay.ext
       ? ' · <span style="color:var(--ink-2)">╍ regression line</span> · <span class="dim">╍ ±rail lines</span> · <span style="color:var(--cyan)">— Bollinger mid (computed here)</span>'
       : tk.chanOverlay.ok
       ? ' · <span style="color:var(--violet)">━ regression line</span> · <span class="amb">┅ rails</span> · <span class="dim">┈ band edges</span> · <span style="color:var(--cyan)">— Bollinger mid (computed here)</span>' : ''}</div>
@@ -8495,7 +8492,7 @@ function groupTechnicals(sym) {
       ${chip('SMA200', isNum(ind.sma200) ? fmt(ind.sma200) : null, 'computed from these bars; a 6-month fetch has fewer than 200 bars, so this is null by construction here')}
       ${chip('S/R (computed)', (isNum(ind.sr.support) || isNum(ind.sr.resist)) ? `${isNum(ind.sr.support) ? fmt(ind.sr.support) : '—'} / ${isNum(ind.sr.resist) ? fmt(ind.sr.resist) : '—'}` : null, 'local extrema over the last 60 bars, computed on this page — a different computation from the Worker\'s support/resist')}
     </div>
-    <div class="lnote" style="margin-top:8px">${tk.data.chart?._meta ? esc(`${tk.data.chart._meta.source} · ${tk.data.chart._meta.note || ''}`) : 'no _meta on the chart payload'}
+    <div class="lnote" style="margin-top:8px">${tk.data.chart?._meta ? escD(`${tk.data.chart._meta.source} · ${tk.data.chart._meta.note || ''}`) : 'no _meta on the chart payload'}
       · every indicator above is computed in this page from those bars, not fetched</div>
     ${chanBlock}`;
   return { sum, body };
@@ -8636,7 +8633,7 @@ const FUND_FALLBACK_WHY = 'The Worker’s Yahoo quoteSummary read failed and han
 function fundAsOf(q) {
   const m = q?._meta;
   const fa = m && typeof m.fetchedAt === 'string' ? Date.parse(m.fetchedAt) : NaN;
-  if (isNum(fa)) return `${fmtClockPt(fa)} (_meta.fetchedAt${m.asOf == null ? '; _meta.asOf is null' : `; _meta.asOf ${m.asOf}`})`;
+  if (isNum(fa)) return `${fmtClockPt(fa)} (_meta.fetchedAt${m.asOf == null ? '; _meta.asOf is null' : `; _meta.asOf ${ddText(m.asOf)}`})`;
   if (m) return `not published (_meta carries no fetchedAt; this page received it ${fmtClockPt(q.__fetchedAt) || 'at an unknown time'})`;
   return null;
 }
@@ -8851,7 +8848,7 @@ function groupPositioning(sym) {
     lines.push(`<div class="vline"><span class="k">Short int</span><span class="v">
       <b>${(sh.latest.shares / 1e6).toFixed(1)}M</b> shares${chg != null ? ` · <span class="${chg < 0 ? 'up' : 'dn'}">${chg > 0 ? '+' : ''}${chg.toFixed(1)}% vs prior</span>` : ''}
       ${dir ? ` · ${esc(dir)}` : ''} · ${isNum(sh.latest.daysToCover) ? sh.latest.daysToCover.toFixed(1) + ' days to cover' : 'days-to-cover n/p'}
-      <span class="m10">(${esc(sh._meta?.source || 'source n/p')} · settled ${esc(sh.latest.settlementDate)}${sh.official ? '' : ' · UNOFFICIAL estimate'})</span></span></div>`);
+      <span class="m10">(${esc(sh._meta?.source || 'source n/p')} · settled ${esc(ddDay(sh.latest.settlementDate) ?? 'n/p')}${sh.official ? '' : ' · UNOFFICIAL estimate'})</span></span></div>`);
   } else lines.push(`<div class="vline"><span class="k">Short int</span><span class="v dim">no short-interest record returned</span></div>`);
 
   // insider
@@ -8886,7 +8883,7 @@ function groupPositioning(sym) {
       const top = (f13.holders || []).slice(0, 3).map(h => `${esc(h.manager || h.firm)} ${isNum(h.shares) ? (h.shares / 1e6).toFixed(1) + 'M' : ''}`).join(' · ');
       const staleDays = q ? isoDayDiff(q, new Date().toISOString().slice(0, 10)) : null;
       lines.push(`<div class="vline"><span class="k">13F</span><span class="v">
-        <b>${held}</b> of ${cov.managersTotal ?? '—'} tracked managers held${q ? ` · <span class="amb">as of ${esc(q)}${staleDays != null ? ` — ${staleDays}d stale` : ''}</span>` : ''}
+        <b>${held}</b> of ${cov.managersTotal ?? '—'} tracked managers held${q ? ` · <span class="amb">as of ${esc(ddDay(q))}${staleDays != null ? ` — ${staleDays}d stale` : ''}</span>` : ''}
         <br /><span class="m10">top: ${top}. 13F staleness is STRUCTURAL — filings land 45 days after quarter-end, so this can never be current.
         ${cov.managersFailed ? `${cov.managersFailed} manager(s) failed to fetch this pass.` : ''}</span></span></div>`);
     }
@@ -8923,12 +8920,12 @@ function groupStreet(sym) {
     if (ug.length) lines.push(`<div class="vline"><span class="k">Actions</span><span class="v">${ug.map(u =>
       `${esc(u.firm)} <b>${esc(u.toGrade || '')}</b>${u.fromGrade && u.fromGrade !== u.toGrade ? ` (from ${esc(u.fromGrade)})` : ''}${
         isNum(u.currentPriceTarget) ? ` · PT $${u.currentPriceTarget}${isNum(u.priorPriceTarget) && u.priorPriceTarget !== u.currentPriceTarget ? ` from $${u.priorPriceTarget}` : ''}` : ''}
-        <span class="m10">${esc(u.epochGradeDate ? new Date(u.epochGradeDate * 1000).toISOString().slice(0, 10) : '')}</span>`).join('<br />')}</span></div>`);
+        <span class="m10">${esc(u.epochGradeDate ? ddDay(u.epochGradeDate * 1000) : '')}</span>`).join('<br />')}</span></div>`);
   }
   if (news.length) {
     heads.push(`${news.length} headlines`);
     const item = n => `<div class="newsitem"><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
-      <div class="pub">${esc(n.publisher || '')}${n.providerPublishTime ? ' · ' + esc(new Date(n.providerPublishTime * 1000).toISOString().slice(0, 10)) : ''}</div></div>`;
+      <div class="pub">${esc(n.publisher || '')}${n.providerPublishTime ? ' · ' + esc(ddDay(n.providerPublishTime * 1000)) : ''}</div></div>`;
     lines.push(`<div style="margin-top:10px">${news.slice(0, 3).map(item).join('')}
       ${news.length > 3 ? `<div id="tk-news-more" style="display:none">${news.slice(3).map(item).join('')}</div>
         <span class="more" style="font-family:var(--mono);font-size:10.5px;color:var(--cyan);cursor:pointer"
@@ -8957,7 +8954,7 @@ function groupRecord(sym) {
       /* A refusal names its own numbers — never a blank tile. */
       return `<div class="ratetile"><div class="m10">${esc(label)}</div>
         <div class="dim" style="margin-top:4px">no rate published</div>
-        <div class="base">${esc(o.hitRateReason || 'reason not published')}${isNum(o.n) ? ` · n=${o.n}` : ''}${
+        <div class="base">${escD(o.hitRateReason || 'reason not published')}${isNum(o.n) ? ` · n=${o.n}` : ''}${
           isNum(cal.ratingMinN) ? ` · floor n≥${cal.ratingMinN}` : ''}</div></div>`;
     }
     const edge = o.edgePts;
@@ -8977,17 +8974,17 @@ function groupRecord(sym) {
   const buy = byR.BUY;
   const sum = isNum(buy?.hitRate)
     ? `BUY ${(buy.hitRate * 100).toFixed(0)}% vs base ${isNum(buy.baseRate) ? (buy.baseRate * 100).toFixed(0) + '%' : 'n/p'} — <b class="${buy.edgePts >= 0 ? 'up' : 'dn'}">${buy.edgePts > 0 ? '+' : ''}${isNum(buy.edgePts) ? buy.edgePts.toFixed(1) : '—'} pts</b>`
-    : `<span class="dim">${esc(buy?.hitRateReason || 'no resolved outcomes yet')}</span>`;
+    : `<span class="dim">${escD(buy?.hitRateReason || 'no resolved outcomes yet')}</span>`;
 
   const body = `<div style="display:flex;gap:8px;flex-wrap:wrap">${tiles}</div>
     ${magTiles ? `<div class="m10" style="margin-top:10px">Magnitude — did the move clear the stated bar, not just the sign:</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">${magTiles}</div>` : ''}
     <div class="vline" style="margin-top:12px"><span class="k">Brier</span><span class="v">${
       isNum(cal.brier) ? `<b>${cal.brier.toFixed(4)}</b> over n=${cal.brierN ?? '—'} <span class="m10">— a scored measurement against realised outcomes, so it stays numeric (unlike model confidence, which is ordinal)</span>`
-      : `<span class="dim">${esc(cal.reason || 'not scored yet')}</span>`}</span></div>
+      : `<span class="dim">${escD(cal.reason || 'not scored yet')}</span>`}</span></div>
     <div class="vline"><span class="k">Entries</span><span class="v">${entries.length} logged${
       entries.length ? ` · latest ${esc(entries[entries.length - 1].rating)} at $${fmt(entries[entries.length - 1].price)}` : ''}
-      <span class="m10">(${esc(t._meta?.source || '')} · ${esc(t._meta?.note || '')})</span></span></div>
+      <span class="m10">(${esc(t._meta?.source || '')} · ${escD(t._meta?.note || '')})</span></span></div>
     <div class="lnote">HOLD is excluded from hit-rate scoring by construction — it makes no directional claim, so no outcome counts as right.
       Every rate above ships with its base rate and signed edge beside it, never in a tooltip.</div>`;
   return { sum, body };
@@ -9081,24 +9078,24 @@ function tkChannelOverlay(sym) {
   if (n == null || railZ == null || bandZ == null) return no('channelParams.regBars / railZ / bandZ are not on the batch envelope, so the multiples are unnamed');
   for (const f of ['mid', 'slopePerBar', 'sigma']) if (!isNum(ch[f])) return no(`channel.${f} is ${f in ch ? 'not a number' : 'not on this payload'}`);
   if (!isNum(s.swingEvalX)) return no(`swingEvalX is ${'swingEvalX' in s ? 'null' : 'not on this row'}, so the line's anchor cannot be placed`);
-  if (s.swingAsOf !== ch.asOf) return no(`swingAsOf ${s.swingAsOf ?? 'n/p'} and channel.asOf ${ch.asOf ?? 'n/p'} disagree, so swingEvalX does not anchor this window`);
+  if (s.swingAsOf !== ch.asOf) return no(`swingAsOf ${ddDay(s.swingAsOf) ?? 'n/p'} and channel.asOf ${ddDay(ch.asOf) ?? 'n/p'} disagree, so swingEvalX does not anchor this window`);
   if (s.swingEvalX !== n && s.swingEvalX !== n - 1) return no(`swingEvalX ${s.swingEvalX} is neither ${n - 1} nor ${n}, which the Worker never ships`);
   const res = tk.data.chart?.chart?.result?.[0];
   const ts = res?.timestamp, q = res?.indicators?.quote?.[0];
   if (!Array.isArray(ts) || !q) return no('the chart payload has no bars');
   const bars = ts.map((t, i) => ({ t, iso: new Date(t * 1000).toISOString().slice(0, 10), h: q.high?.[i], l: q.low?.[i], c: q.close?.[i] }));
   const ai = bars.findIndex(b => b.iso === ch.asOf);
-  if (ai < 0) return no(`this chart holds no bar dated ${ch.asOf} (channel.asOf)`);
-  if (ai < n - 1) return no(`this chart holds ${ai + 1} bars up to ${ch.asOf}; the window is ${n}`);
+  if (ai < 0) return no(`this chart holds no bar dated ${ddDay(ch.asOf)} (channel.asOf)`);
+  if (ai < n - 1) return no(`this chart holds ${ai + 1} bars up to ${ddDay(ch.asOf)}; the window is ${n}`);
   const win = bars.slice(ai - n + 1, ai + 1);
   const gap = win.find(b => b.c == null || b.h == null || b.l == null);
-  if (gap) return no(`the chart has no high/low/close for ${gap.iso} inside the window, so its bars are not the Worker's`);
+  if (gap) return no(`the chart has no high/low/close for ${ddDay(gap.iso)} inside the window, so its bars are not the Worker's`);
   const pts = win.map((b, i) => ({ t: b.t, iso: b.iso, x: i }));
   let endNote = null;
   if (s.swingEvalX === n) {
     const nx = bars[ai + 1];
     if (nx) pts.push({ t: nx.t, iso: nx.iso, x: n });
-    else endNote = `the shipped rails are read at the next session (swingEvalX ${n}); this chart holds no bar for it, so the lines end at the last completed bar ${ch.asOf}`;
+    else endNote = `the shipped rails are read at the next session (swingEvalX ${n}); this chart holds no bar for it, so the lines end at the last completed bar ${ddDay(ch.asOf)}`;
   }
   const val = (x, k) => ch.mid + ch.slopePerBar * (x - s.swingEvalX) + k * ch.sigma;
   const r4 = v => Math.round(v * 10000) / 10000;
@@ -9119,7 +9116,7 @@ function tkChannelOverlay(sym) {
   const note = (ext
       ? `regression line only — not a channel: ${chanFirstReason(ch)} · the Worker's line and ±${railZ}σ drawn dashed from channel.mid / slopePerBar / sigma, no band edges and no plan level`
       : `channel overlay — the Worker's regression line, ±${railZ}σ rails and ±${bandZ}σ band edges drawn from channel.mid / slopePerBar / sigma`)
-    + ` over ${win[0].iso} → ${edge.iso} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
+    + ` over ${ddDay(win[0].iso)} → ${ddDay(edge.iso)} (x = 0 … ${edge.x}; anchored at swingEvalX ${s.swingEvalX}) · nothing is fitted here`
     + (endNote ? ` · ${endNote}` : '')
     + (chanDroppedTxt(ch) ? ` · ${chanDroppedTxt(ch)}` : '')
     + (chanRepairedTxt(ch) ? ` · ${chanRepairedTxt(ch)}` : '')
@@ -9142,6 +9139,7 @@ function drawTkChart() {
     rightPriceScale: { borderColor: '#23232f' },
     timeScale: { borderColor: '#23232f' },
     crosshair: { mode: 0 },
+    localization: { timeFormatter: t => ddDay(t * 1000) },
   });
   const series = c.addCandlestickSeries({
     upColor: '#23d18b', downColor: '#f25f5c', borderVisible: false,
@@ -9239,16 +9237,16 @@ function payoutCell(r) {
 function exDivCell(r) {
   if (r.exDivDate && r.exDivIsPast === false) {
     const soon = isNum(r.exDivDaysAway) && r.exDivDaysAway <= (state.income?.gates?.exDivUpcomingDays ?? 7);
-    return `<span class="${soon ? 'amb' : ''}" title="${esc('next ex-dividend date, from Yahoo')}">next ${esc(r.exDivDate)}${
+    return `<span class="${soon ? 'amb' : ''}" title="${esc('next ex-dividend date, from Yahoo')}">next ${esc(ddDay(r.exDivDate))}${
       isNum(r.exDivDaysAway) ? ` · ${r.exDivDaysAway}d` : ''}${soon ? ' ⚠' : ''}</span>`;
   }
   if (r.exDivDate && r.exDivIsPast === true) {
-    return `<span class="dim" title="${esc('Yahoo\'s exDividendDate is behind today — this is the LAST ex-div, not the next one. Rendering it as upcoming is the error this guard exists to prevent.')}">last ${esc(r.exDivDate)}${
+    return `<span class="dim" title="${esc('Yahoo\'s exDividendDate is behind today — this is the LAST ex-div, not the next one. Rendering it as upcoming is the error this guard exists to prevent.')}">last ${esc(ddDay(r.exDivDate))}${
       isNum(r.exDivDaysAway) ? ` · ${Math.abs(r.exDivDaysAway)}d ago` : ''}</span>`;
   }
   /* Funds: Yahoo publishes none, and the next is deliberately NOT projected. */
   return `<span class="dim" title="${esc(r.exDivReason || 'no ex-dividend date published')}">${
-    r.lastDivExDate ? `last ${esc(r.lastDivExDate)} · next not published` : 'n/a'}</span>`;
+    r.lastDivExDate ? `last ${esc(ddDay(r.lastDivExDate))} · next not published` : 'n/a'}</span>`;
 }
 
 /* Diversify's trend chip. Named divTrendCell, NOT trendCell, deliberately:
@@ -9283,7 +9281,7 @@ function divRowHtml(r, cat) {
       ${chg == null ? '' : `<span class="${chg > 0 ? 'up' : chg < 0 ? 'dn' : 'flat'}">${chg > 0 ? '▲ +' : chg < 0 ? '▼ ' : '■ '}${chg.toFixed(2)}%</span>`}</span>`;
 
   if (r.status && r.status !== 'ok') {
-    return `<div class="lv divrow">${px}<span class="f dim grow">row status <b>${esc(r.status)}</b>${r.reason ? ' — ' + esc(r.reason) : ''}</span></div>`;
+    return `<div class="lv divrow">${px}<span class="f dim grow">row status <b>${esc(r.status)}</b>${r.reason ? ' — ' + escD(r.reason) : ''}</span></div>`;
   }
 
   const yieldCell = isNum(r.dividendYield)
@@ -9318,10 +9316,10 @@ function divRowHtml(r, cat) {
 function divExpander(r) {
   const bits = [];
   bits.push(r.lastDivAmount != null
-    ? `last payment <b>$${fmt(r.lastDivAmount)}</b>${r.lastDivExDate ? ` ex-${esc(r.lastDivExDate)}` : ''}${
+    ? `last payment <b>$${fmt(r.lastDivAmount)}</b>${r.lastDivExDate ? ` ex-${esc(ddDay(r.lastDivExDate))}` : ''}${
         isNum(r.priorDivAmount) ? ` · prior $${fmt(r.priorDivAmount)}` : ''}${
         isNum(r.lastVsPriorPct) ? ` (<span class="${r.lastVsPriorPct < 0 ? 'dn' : 'up'}">${r.lastVsPriorPct > 0 ? '+' : ''}${r.lastVsPriorPct}%</span>)` : ''}`
-    : `<span class="dim">${esc(r.noDividendNote || 'no payment history')}</span>`);
+    : `<span class="dim">${escD(r.noDividendNote || 'no payment history')}</span>`);
   if (r.cadence) bits.push(`cadence <b>${esc(r.cadence)}</b>${isNum(r.paymentsPerYear) ? ` · ${r.paymentsPerYear}/yr` : ''}`);
   if (r.distributionKind) bits.push(`kind <b>${esc(r.distributionKind)}</b>${r.distributionKindBasis
     ? ` <span title="${esc(`${(r.distributionKindBasis.zeroFrac * 100).toFixed(1)}% of consecutive payments repeat, against the ${(r.distributionKindBasis.threshold * 100).toFixed(0)}% a declared fixed rate clears, over ${r.distributionKindBasis.changes} changes`)}">(${(r.distributionKindBasis.zeroFrac * 100).toFixed(0)}% repeat)</span>` : ''}`);
@@ -9330,11 +9328,11 @@ function divExpander(r) {
   else if (r.cut === false) bits.push(`no cut detected`);
   else bits.push(`<span class="dim" title="${esc(r.cutReason || 'cut not assessed')}">cut n/a</span>`);
   if (isNum(r.divHistoryCount)) bits.push(`${r.divHistoryCount} payments over ${r.divHistorySpanYears}y`);
-  if (r.trailingRateNote) bits.push(`<br /><span class="m10">${esc(r.trailingRateNote)}</span>`);
-  if (r.partial === true && r.partialReason) bits.push(`<br /><span class="amb m10">partial: ${esc(r.partialReason)}</span>`);
+  if (r.trailingRateNote) bits.push(`<br /><span class="m10">${escD(r.trailingRateNote)}</span>`);
+  if (r.partial === true && r.partialReason) bits.push(`<br /><span class="amb m10">partial: ${escD(r.partialReason)}</span>`);
 
   const prov = [
-    `price ${r.priceAsOf ? 'as of ' + esc(r.priceAsOf) : 'as-of n/p'}`,
+    `price ${r.priceAsOf ? 'as of ' + escD(r.priceAsOf) : 'as-of n/p'}`,
     `dividend data ${isNum(r.divAgeMs) ? ageString(r.divAgeMs) + ' old' : 'age n/p'}`,
     `category from <code>${esc(r.categorySource || 'n/p')}</code>`,
     isNum(r.addBelow) ? `add level from <code>${esc(r.addBelowSource || 'n/p')}</code>` : null,
@@ -9368,7 +9366,7 @@ function renderDiversify() {
   const sleeve = p.sleeve || {};
   const rows = divRows();
   if (sleeve.ok === false || (!rows.length && sleeve.count === 0)) {
-    body.innerHTML = `<div class="empty-state">${esc(sleeve.reason || 'No sleeve saved yet.')}
+    body.innerHTML = `<div class="empty-state">${escD(sleeve.reason || 'No sleeve saved yet.')}
       <br />Nothing is assumed for you — a sleeve is a set of positions only you can name.
       Suggested starters are below; each is a one-click add you take, and nothing writes on its own.</div>`;
     renderDivCoverage(); renderDivManage(); renderDivNotes();
@@ -9565,7 +9563,7 @@ function renderDivEventsOnToday() {
     ${evs.map(({ ticker, event, row }) => {
       const detail = event === 'payoutHigh' ? (isNum(row.payoutRatio) ? `${row.payoutRatio.toFixed(1)}% payout` : 'payout high')
         : event === 'inAddZone' ? `${fmt(row.price)} at or below your ${fmt(row.addBelow)}`
-        : event === 'exDivUpcoming' ? `ex-div ${esc(row.exDivDate)}${isNum(row.exDivDaysAway) ? ` in ${row.exDivDaysAway}d` : ''}`
+        : event === 'exDivUpcoming' ? `ex-div ${esc(ddDay(row.exDivDate))}${isNum(row.exDivDaysAway) ? ` in ${row.exDivDaysAway}d` : ''}`
         : event === 'cut' ? `distribution cut${isNum(row.cutPct) ? ` ${row.cutPct}%` : ''}` : event;
       return `<span class="evtag ${esc(event)}">${esc(label[event] || event)}</span><a class="tk" style="color:var(--cyan)" href="#ticker/${encodeURIComponent(ticker)}">${esc(ticker)}</a> ${detail}`;
     }).join('<br />')}</div>`;
@@ -9977,7 +9975,7 @@ function renderNames() {
 function renderNotes() {
   const notes = [];
   notes.push('Earnings session timing comes from <code>earningsSession</code> on the batch row '
-    + '(shipped in trading_dash 2026-08-18). BMO means the hold/exit deadline was the <em>prior</em> '
+    + '(shipped in trading_dash ' + ddDay('2026-08-18') + '). BMO means the hold/exit deadline was the <em>prior</em> '
     + 'session’s close; AMC means that day’s close. <code>unknown</code> is the Worker declining '
     + 'to classify — assume the earlier deadline. A row with no field at all came from an older Worker '
     + 'and says so instead.');
@@ -9985,7 +9983,7 @@ function renderNotes() {
     + 'needed); the ticker links to its own page. Neither spends — the ticker page renders the '
     + 'STORED verdict record, the same one this column shows.');
   if (state.longMeta && state.longMeta.note)
-    notes.push('long batch: ' + esc(state.longMeta.note));
+    notes.push('long batch: ' + escD(state.longMeta.note));
   document.getElementById('names-notes').innerHTML = notes.map(n => '· ' + n).join('<br />');
 }
 
@@ -10389,7 +10387,7 @@ setInterval(() => {
 function tick() {
   const d = new Date();
   document.getElementById('clock').textContent =
-    d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' local';
+    ddStamp(d.getTime()).slice(-5) + ' PT';
 }
 tick();
 setInterval(tick, 30_000);
