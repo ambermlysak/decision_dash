@@ -1350,21 +1350,30 @@ helpers use the `chanBoard` prefix. Every word, colour and count is keyed off a 
 
 **Decided by Amber, 2026-12-31.** The Channels tab shows its date and time once, at the top, with its
 source tags beside it. Anything below shows a date or a tag only when its own differs, and then always.
+**Amended the same day:** a reading's date is compared with the latest trading session, not with the day the
+page was fetched.
 
 - **The page-level date** is `chanBoardAsOf()`: `state.fetchedAt` and the batch `_meta` badges.
-- **What counts as different** (`chanBoardDiffs()`): bars ending on another day than the page's, a stretch
+- **The expected session** (`chanBoardSession()`) is the most recent NYSE session that has opened, 06:30 PT, on
+  the queue's clock. It walks the calendar the page already holds; if that failed, the top line says *holidays
+  not modelled*.
+- **Scan rows and the scan's date** are compared with the last scan due (`chanBoardScanSession()`): today's from
+  14:00 PT on a trading day, the previous session's before that. So a scan from yesterday shows no date in the
+  morning. 14:00 is `CHAN_SCAN_MIN`, a hand-carried copy of the Worker's `CHANSCAN_WINDOW_START_MIN`.
+- **The top line adds *last session <date>*** when the page's day or the clock's day is not that session.
+- **What counts as different** (`chanBoardDiffs()`): bars ending on another day than the expected session, a stretch
   read on another day, a dropped or rebuilt bar, a chunk fetched in another minute, another source or `delayed` / `ok` state, or one being
-  fresh and the other stale. A scan from another PT day says so in its section header, in amber.
+  fresh and the other stale. A scan other than the one due says so in its section header, in amber.
 - **The As of row** in Details is hidden while nothing differs, and is re-checked on the 30-second timer.
-  Before the day's first bar, on weekends and on holidays every row's bars end on an earlier day, so the
-  row shows on every stock.
+  Weekends, holidays and the hours before the open no longer show it on every stock.
 - **Each batch chunk keeps its own `_meta`** in `state.rowMeta`. The page used to keep only the last
   chunk's, which would have hidden a chunk that differed.
 - **The indicator settings and the scan universe** moved to the *How it's worked out* fold. The scan's run
   time is no longer shown.
 
 **Format.** `ddDay(v)` prints *Dec 31* and `ddStamp(v)` prints *Dec 31, 15:36*, both in PT. The year is added
-only when it is not the current one.
+only when it is not the current one. **A decision deadline alone carries its weekday**, through
+`deadlineLabel()`: *Thu Dec 31, 13:00 PT* (Amber, 2026-12-31).
 
 - A date-only string prints the day it names, with no zone shift. A number is an instant and prints its PT day.
 - `ddText()` / `escD()` reprint ISO dates inside sentences the Worker or the model wrote; the words stay.
@@ -1695,6 +1704,13 @@ only when it is not the current one.
     the live 07:16 record still renders as a card. Same as every other slot; a
     record dated after the test clock is not guarded against.
 
+### Serving the batch from a fixture
+
+Phase 19 served the batch from a FIXTURE instead of blocking it (`scratchpad/p18/rows.mjs`: deterministic
+rows over the real 40 tickers, `_meta.source` labelled FIXTURE, never sent to the Worker). Names renders at
+full size that way, which a blocked batch cannot do. The cost: every Names render check in phase 19 read
+fixture rows, not live ones.
+
 ### Known gaps — carried forward from the phase reports
 
 These are stated, not fixed. Each is a real limit of the built surfaces.
@@ -1843,4 +1859,4 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 22. **No live scan row with a chart or checks has rendered** (phase 24). The 2026-12-31 record held one row (OKTA) and carried neither `series` nor `checks`; it shows *checks after the next scan* and *chart after the next scan*. Verified on fixtures only. The same holds for a live `turn_confirmed` watchlist card and for live ceiling-side cards.
 23. **The site header is wider than a phone.** At a 390px viewport it needs 819px, so phones lay the whole page out at 819px and scale it down. It predates phase 21; the Channels board itself fits 390px.
 24. **Noticed in phase 24, not changed:** README says Names has 6 columns (it has 7) and lists three session briefs (there are four); `chanStage4Html()` keeps a scan-row branch (`_chanScan`) that nothing reaches now.
-25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention.
+25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention. Also (phase 24.8): prices run 15 minutes late, so for a while after 06:30 PT the bars can still end on the previous session, and *bars through* will then show on many stocks.

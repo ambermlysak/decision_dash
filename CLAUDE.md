@@ -245,7 +245,7 @@ least once:
 - A null plan has one wording on the ticker page, `CHAN_NO_PLAN`. → docs/reference.md, Channel facts
 - Every card carries the 30-session chart, drawn from `series` (Amber, 2026-12-31; reverses "no tab-level chart"). No series: no chart. → docs/reference.md, Channels board facts
 - Channels shows its date and time once, at the top (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
-- Anything below it shows a date only when it differs, and then always (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
+- Anything below it shows a date only when it differs from the latest trading session, and then always; decision deadlines print their weekday (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
 - One date format app-wide, in PT: `ddDay()`, `ddStamp()`; no visible ISO dates (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
 - Source tags show once per tab, on a stock only when they differ (Amber, 2026-12-31). → docs/reference.md, Dates and source tags
 - The backtest figures show in a collapsed section beside their base rate (Amber, 2026-12-31). They are typed from a record: `CHAN_BOARD_TEST`. → docs/reference.md, Channels board facts
@@ -422,11 +422,8 @@ me first, not after.**
   (CDP `Fetch.failRequest`) — the request is counted, never sent. Note that the
   failed batch stops the shared sweep, so request counts taken this way are
   comparable to each other, not to a production load.
-  **Phase 19 served the batch from a FIXTURE instead of blocking it**
-  (`scratchpad/p18/rows.mjs`: deterministic rows over the real 40 tickers,
-  `_meta.source` labelled FIXTURE, never sent to the Worker). Names renders at
-  full size that way, which a blocked batch cannot do. The cost: every Names
-  render check in phase 19 read fixture rows, not live ones.
+  Serving the batch from a labelled fixture is the alternative. → docs/reference.md,
+  Serving the batch from a fixture
 
 Same bar as trading_dash, abbreviated:
 

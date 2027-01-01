@@ -68,6 +68,7 @@ Rows are in phase order; `fix` rows sit where they landed chronologically.
 | 24.5 | **Plain words in the Names Channel column** | `git log --grep "Phase 24.5"` |
 | 24.6 | **One date and one set of source tags on Channels** — anything below shows its own only when it differs | `git log --grep "Phase 24.6"` |
 | 24.7 | **One date format across the dashboard** — *Dec 31* and *Dec 31, 15:36* in PT, the year only when it is not the current one | `git log --grep "Phase 24.7"` |
+| 24.8 | **Dates compared with the latest trading session; weekdays back on decision deadlines** | `git log --grep "Phase 24.8"` |
 | fix | **IV rank rendered as a fraction** — `ivRank` ships 0–1; `volChip()`, the ticker hero and the top-3 tooltip printed it raw (`IVR 0.1892`). One helper, `ivRankPts()`, renders all three ×100 (`IVR 19`); display only | `git log --grep "IV rank"` |
 
 Doc-sync commits (no phase row): `557329e` (phase-1 payload facts), `e626a64`
@@ -315,6 +316,29 @@ raw `printtape:` keys moved to the hover.
 - With dates masked, every row and card of Today, Names, Options, Diversify and NVDA's page read the same
   before and after. 12 column sorts, queue cards, Options order, Channels counts and request lists matched.
 - No `/api/ai/*` or `/api/earnings*` request was sent.
+
+### Two display fixes (24.8, 2026-12-31)
+
+24.7 compared every reading with the day the page was fetched, so *bars through* would have shown on every
+stock on weekends, holidays and before the open. It now compares with the latest session that has opened, and
+the scan with the last one due. Deadlines got their weekday back.
+
+**Checks, on that day's saved responses, spend blocked.** Details panels showing *bars through*, of 33:
+
+| clock (PT) | expected session | scan due | showing |
+|---|---|---|---|
+| Sat Jan 2, 10:00 | Dec 31 | Dec 31 | 0 |
+| Fri Jan 1, 10:00 (holiday) | Dec 31 | Dec 31 | 0 |
+| Mon Jan 4, 05:30 | Dec 31 | Dec 31 | 0 |
+| Thu Dec 31, 10:00 | Dec 31 | Dec 30 | 0, with the scan dated Dec 30 |
+| Thu Dec 31, 14:30 | Dec 31 | Dec 31 | 0 |
+| Mon Jan 4, 10:00 (control) | Jan 4 | Dec 31 | 32, every watchlist row |
+
+- At Dec 31, 10:00 the scan as saved, written at 14:00 that day, is from the future, and its one row showed.
+- With the calendar failing on Jan 1 the weekday rule expects Jan 1: 32 rows showed, under *holidays not modelled*.
+- Planted differences still showed: older bars, an earlier stretch read, an older scan, a rebuilt bar, another tag.
+- Deadlines: APLD *Thu Jan 7, 13:00 PT*; TSM *Wed Jan 13, 13:00 PT*.
+- Queue cards, sorts, group counts and request lists were the same as in 24.7.
 
 ## Specified, never built
 

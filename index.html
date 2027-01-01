@@ -1125,7 +1125,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p24-7';
+const DD_BUILD = 'rebuilt-p24-8';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2399,9 +2399,29 @@ function chanBoardScanRows() {
 
 /* ONE date and one set of source tags for the tab (Amber, 2026-12-31), re-aged by the
  * 30s timer. Anything below prints its own only when it DIFFERS, and then always. */
-const chanBoardAsOf = () => `<span title="when this page fetched the watchlist batch, Pacific time">${esc(ddStamp(state.fetchedAt) || 'as-of n/p')}</span>
+const chanBoardAsOf = () => `<span><span title="when this page fetched the watchlist batch, Pacific time">${esc(ddStamp(state.fetchedAt) || 'as-of n/p')}</span>${chanBoardSessionTxt()}</span>
   <span class="badges">${renderBadges(state.meta, state.fetchedAt, 'watchlist')}</span>`;
 const chanBoardPageDay = () => isNum(state.fetchedAt) ? ptPartsOf(state.fetchedAt).iso : null;
+
+/* A reading is compared with the SESSION it should be from, not with the day the page was
+ * fetched (Amber, 2026-12-31). Both walk the one NYSE calendar on the queue's clock. */
+const CHAN_SCAN_MIN = 14 * 60;   // 14:00 PT, when the Worker scans settled bars; carried by hand
+function chanBoardSessionAt(minutes) {
+  const pt = ptPartsOf(queueNow());
+  return tradingDayStatusIso(pt.iso).open && pt.minutes >= minutes ? pt.iso : prevTradingDayIso(pt.iso);
+}
+/** The most recent session that has opened. */
+const chanBoardSession = () => chanBoardSessionAt(PT_MORNING_END);
+/** The most recent session whose scan is due. */
+const chanBoardScanSession = () => chanBoardSessionAt(CHAN_SCAN_MIN);
+/** The top line's second half: the session, when the page's day or the clock's is another
+ *  one, and the name of the fallback when the calendar did not answer. */
+function chanBoardSessionTxt() {
+  const ses = chanBoardSession(), today = ptPartsOf(queueNow()).iso, src = calendarSource();
+  const why = src.ok ? tradingDayStatusIso(today).why : src.reason;
+  return (chanBoardPageDay() === ses && today === ses ? '' : ` · <span title="the most recent NYSE session that has opened">last session ${esc(ddDay(ses))}</span>`)
+    + (state.calendar && why ? ` · <span class="amb" title="${esc(why)}">holidays not modelled</span>` : '');
+}
 const chanBoardHead = (title, n, right) => `<div class="chbsec"><h2>${esc(title)}</h2>${n === '' ? '' : `<span class="n">${n}</span>`}${right || ''}</div>`;
 
 /** The tags renderBadges() would print, by kind, without the ages. */
@@ -2413,9 +2433,12 @@ function chanBoardTags(meta, at) {
   t.ok = meta.ok === false ? ['err', '_meta.ok false'] : ['', '_meta.ok true'];
   return t;
 }
+/** The session this row's reading should be from: a scan row's is the last scan due. */
+const chanBoardDue = x => x.scan ? chanBoardScanSession() : chanBoardSession();
+const chanBoardReadTxt = x => x.ch.stretch?.asOf && x.ch.stretch.asOf !== chanBoardDue(x) ? ` · read ${esc(ddDay(x.ch.stretch.asOf))}` : '';
 /** What this row's own copy says that the tab's header does not. '' when nothing differs. */
 function chanBoardDiffs(x) {
-  const ch = x.ch, day = chanBoardPageDay(), out = [];
+  const ch = x.ch, day = chanBoardDue(x), out = [];
   if (!ch.asOf) out.push(chanNp('asOf'));
   else if (ch.asOf !== day && !chanDroppedTxt(ch))   // the dropped-bar wording names it itself
     out.push(`bars through ${esc(ddDay(ch.asOf))}`);
@@ -2440,6 +2463,10 @@ function chanBoardFind(key) {
 }
 function chanBoardReage() {
   document.querySelectorAll('.chbasof').forEach(el => { el.innerHTML = chanBoardAsOf(); });
+  document.querySelectorAll('.chbscan').forEach(el => { el.innerHTML = chanBoardScanDate(); });
+  document.querySelectorAll('[data-chbread]').forEach(el => {
+    const x = chanBoardFind(el.dataset.chbread); if (x) el.innerHTML = chanBoardReadTxt(x);
+  });
   document.querySelectorAll('dd[data-chbdiff]').forEach(el => {
     const x = chanBoardFind(el.dataset.chbdiff); if (!x) return;
     const h = chanBoardDiffs(x);
@@ -2599,7 +2626,7 @@ function chanBoardDetails(x) {
   const why = ch.state === 'not_channel' && Array.isArray(g.reasons) ? g.reasons.map(r => escD(r.detail || r.kind)).join(' · ') : '';
   add('Channel', `ADX ${chanNum(g, 'adx', 'gate.adx', 1)} · ${chanNum(ch, 'widthAtr', 'widthAtr', 1)} ATR wide · touched ${t ? `${chanNum(t, 'lower', 'touches.lower', 0)}× low, ${chanNum(t, 'upper', 'touches.upper', 0)}× high` : chanNp('touches')} · ${'tilt' in ch ? esc(String(ch.tilt)) : chanNp('tilt')}${why ? `<br />${why}` : ''}`);
   const read = st != null && st.barsAgo != null, lb = chanP('turnLookback');
-  add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} ${st.asOf && st.asOf !== chanBoardPageDay() ? ` · read ${esc(ddDay(st.asOf))}` : ''}`
+  add('Stretch', read ? `RSI ${chanNum(st, 'rsi', 'stretch.rsi', 1)} · Stoch ${chanNum(st, 'stochK', 'stretch.stochK', 1)} · CCI ${chanNum(st, 'cci', 'stretch.cci', 0)} <span data-chbread="${esc(x.key)}">${chanBoardReadTxt(x)}</span>`
     : `not read: no close at an edge in the last ${lb == null ? 'few' : lb + 1} sessions`);
   const sig = ch.turn && Array.isArray(ch.turn.signals) ? ch.turn.signals : null;
   add('Turn', !sig ? chanNp('turn.signals') : !read ? 'nothing to turn from yet'
@@ -2654,6 +2681,11 @@ function chanBoardEdgeHtml(items) {
   return chanBoardHead('Your list · at an edge', items.length)
     + (items.length ? `<div class="chbgrid">${[...items].sort(chanBoardSort).map(chanBoardCard).join('')}</div>` : '<div class="chbempty">None right now</div>');
 }
+/** The scan's date, only when it is not the scan due by now. */
+function chanBoardScanDate() {
+  const rec = state.chanScan.env || {}, due = chanBoardScanSession(), older = rec.ptDate && rec.ptDate < due;
+  return rec.ptDate === due ? '' : `<span title="${esc(`the scan due by now is ${due}'s`)}">${older ? '⚠ older ' : ''}scan ${esc(ddDay(rec.ptDate) ?? 'date n/p')}</span>`;
+}
 /** The scan section. Every scan state keeps its own words; none renders as an empty grid. */
 function chanBoardScanHtml() {
   const s = chanScanStateOf(), T = 'Off your list · turned';
@@ -2663,10 +2695,9 @@ function chanBoardScanHtml() {
     return chanBoardHead(T, '') + `<div class="chbempty">${escD(say)}</div>`;
   }
   const rec = s.rec, st = rec.stats || {}, items = chanBoardScanRows();
-  const older = rec.ptDate && rec.requestedPt && rec.ptDate !== rec.requestedPt;
   const n = `${s.st === 'refused' ? '—' : items.length} of ${chanScanInt(st, 'scanned', 'stats.scanned')} scanned${
     rec.capped === true ? ` · <span class="amb" title="only the largest names were read">${chanScanInt(st, 'unscanned', 'stats.unscanned')} not reached</span>` : ''}`;
-  let html = chanBoardHead(T, n, rec.ptDate === chanBoardPageDay() ? '' : `<span class="chbscan"${older ? ` title="${esc('no scan is stored for ' + rec.requestedPt)}"` : ''}>${older ? '⚠ older ' : ''}scan ${esc(ddDay(rec.ptDate) ?? 'date n/p')}</span>`);
+  let html = chanBoardHead(T, n, `<span class="chbscan">${chanBoardScanDate()}</span>`);
   if (s.st === 'refused') return html + `<div class="chbwarn">No rows: ${escD(s.reason)}</div>`;
   if (rec.complete !== true) html += `<div class="chbwarn">${rec.complete === false ? `Scan incomplete: ${escD(rec.stoppedAt?.reason || rec.reason || 'no reason given')}` : 'This record does not say whether the scan finished'}</div>`;
   const other = rec.rows.length - items.length;
@@ -4577,7 +4608,9 @@ function walkTradingDayIso(iso, step) {
 }
 function nextTradingDayIso(iso) { return walkTradingDayIso(iso, 1); }
 function prevTradingDayIso(iso) { return walkTradingDayIso(iso, -1); }
-const dowLabel = iso => ddDay(iso) ?? 'date n/p';
+/** A decision deadline, and nothing else, carries its weekday: "Thu Dec 31, 13:00 PT" (Amber, 2026-12-31). */
+const deadlineLabel = iso => /^\d{4}-\d\d-\d\d$/.test(iso ?? '')
+  ? `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(iso + 'T00:00:00Z').getUTCDay()]} ${ddDay(iso)}, 13:00 PT` : 'date n/p';
 
 /** Session phase from PT wall-clock. A day the exchange did not hold — a
  *  weekend, and now an NYSE full-day closure — is post-close regardless of hour.
@@ -4927,9 +4960,9 @@ function queueStateChip(row, q) {
       return { label: 'REACTION DAY', cls: 'near', tip: row.why };
     }
     return passed
-      ? { label: `DEADLINE PASSED ${dowLabel(row.deadlineIso)}`, cls: 'dim',
+      ? { label: `DEADLINE PASSED ${deadlineLabel(row.deadlineIso)}`, cls: 'dim',
           tip: `The decision deadline was the ${row.deadlineIso} close (13:00 PT) and has passed. ${row.why}` }
-      : { label: `DECIDE BY 13:00 PT ${row.deadlineIso === q.todayIso ? 'TODAY' : dowLabel(row.deadlineIso)}`,
+      : { label: `DECIDE BY ${row.deadlineIso === q.todayIso ? '13:00 PT TODAY' : deadlineLabel(row.deadlineIso)}`,
           cls: 'hard', tip: row.why };
   }
   if (q.phase === 'morning') return { label: 'THE PLAN', cls: 'plan', tip: 'Morning: the plan. ' + priceTip };
@@ -4995,7 +5028,7 @@ function queueCard(row, q, opts = {}) {
   if (row.chan) sub.push(queueChannelLine(row));
   // deadline line on earnings cards, in PT
   if (row.deadlineIso) {
-    sub.push(`<span class="${st.cls === 'hard' ? 'amb' : ''}">deadline: <b>${esc(dowLabel(row.deadlineIso))} 13:00 PT</b> (16:00 ET close)</span>`);
+    sub.push(`<span class="${st.cls === 'hard' ? 'amb' : ''}">deadline: <b>${esc(deadlineLabel(row.deadlineIso))}</b> (16:00 ET close)</span>`);
     if (row.assumed) sub.push(`<span class="dim" title="${esc(row.assumed === 'field-absent'
       ? 'this row carries no earningsSession field — the deployed Worker predates it; the earlier (BMO) deadline is assumed'
       : 'the Worker could not classify the session from the timestamp; the earlier (BMO) deadline is assumed')}">timing ${
@@ -5131,7 +5164,7 @@ function renderQueue() {
   /* WHICH CALENDAR ANSWERED. "Holidays modelled" and "holidays assumed away" are
    * different derivations and must never render as the same sentence. */
   const cs = calendarSource();
-  note.innerHTML = `next trading day from ${esc(ddDay(q.todayIso))} is <b>${esc(dowLabel(q.nextIso))}</b> (${
+  note.innerHTML = `next trading day from ${esc(ddDay(q.todayIso))} is <b>${esc(ddDay(q.nextIso))}</b> (${
       cs.ok
         ? `<span title="${esc('GET /api/calendar/holidays — the Worker\'s own NYSE_HOLIDAY_TABLE, the same Set '
             + 'its cron gate reads. Past the runway every weekday reads as open, which the walk reports as a '
@@ -10125,6 +10158,7 @@ function loadShared(reason) {
       if (!state.calendar || state.calendar.err) {
         try { state.calendar = { env: await apiFetch('/calendar/holidays'), err: null, fetchedAt: Date.now() }; }
         catch (e) { state.calendar = { env: null, err: e, fetchedAt: Date.now() }; }
+        chanBoardReage();   // Channels may already be painted on the weekday rule
         const cs = calendarSource();
         console.log('[shared] (%s) NYSE calendar: %s', reason, cs.ok
           ? `${cs.n} closures through ${cs.through} · asked ${state.calendar.env.date} → prev `
