@@ -279,6 +279,16 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdpill { display: inline-flex; align-items: center; border-radius: 99px; padding: 3px 11px; font-size: 12.5px; font-weight: 600; color: var(--ink-0); border: 1.5px solid var(--c, var(--ink-3)); background: var(--cs, none); white-space: nowrap; }
 .tdpill.b { --c: var(--bull); --cs: var(--bull-soft); } .tdpill.s { --c: var(--bear); --cs: var(--bear-soft); } .tdpill.w { --c: var(--amber); --cs: var(--amber-soft); } .tdpill.v { --c: var(--violet); }
 .tdpill.soft { border-style: dashed; background: none; font-size: 11.5px; white-space: normal; }
+.tdgrid { display: grid; gap: 12px; align-items: start; grid-template-columns: minmax(0, 1fr); } .tdgrid > * { min-width: 0; }
+@media (min-width: 560px) { .tdgrid.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .tdgrid.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tdbrief { border-top-width: 1px; border-top-color: var(--line); } .tdbrief.off { background: var(--bg-0); }
+.tdtime { font-family: var(--mono); font-size: 13px; color: var(--amber); } .tdbrief.off .tdtime { color: var(--ink-2); }
+.tdhl { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink-0); }
+.tdpts { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-1); }
+.tdline { font-size: 13px; color: var(--ink-2); } .tdline.amb { color: var(--amber); } .mu { color: var(--ink-2); }
+.tdfull { margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--ink-1); overflow-wrap: anywhere; } .tdfull p { white-space: pre-line; margin: 0 0 8px; }
+.tdprov { font-family: var(--mono); font-size: 10.5px; line-height: 1.6; color: var(--ink-3); overflow-wrap: anywhere; margin-top: 6px; } .tdprov.amb { color: var(--amber); }
 .tdcols { display: grid; gap: 0 28px; align-items: start; } .tdcols > div { min-width: 0; }
 @media (min-width: 1000px) { .tdcols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: normal; line-height: 1.45; }
@@ -377,51 +387,10 @@ td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-
 .lanechip.mover  { color: var(--amber); border-color: rgba(244,183,64,0.35); background: var(--amber-soft); }
 .lanechip.sector { color: var(--violet); border-color: rgba(180,142,173,0.4); }
 
-/* ── 2. session brief ── */
-.brief-stack { display: flex; flex-direction: column; gap: 11px; }
-.brief { background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; padding: 15px 17px; }
-.brief .slot {
-  display: flex; gap: 9px; align-items: baseline; flex-wrap: wrap; margin-bottom: 9px;
-  font-family: var(--mono); font-size: 10px; color: var(--ink-3);
-}
-.brief .slot .nm { color: var(--cyan); text-transform: uppercase; letter-spacing: 0.06em; }
-.brief .prov { font-family: var(--mono); font-size: 10px; color: var(--ink-3); margin-top: 10px; }
-.brief .head {
-  font-family: var(--serif); font-style: italic; font-size: 16.5px;
-  line-height: 1.4; color: var(--ink-0); margin-bottom: 9px;
-}
-.brief .sub { font-size: 12.5px; color: var(--ink-1); line-height: 1.6; }
-.brief .more {
-  font-family: var(--mono); font-size: 10.5px; color: var(--cyan);
-  cursor: pointer; margin-top: 9px; display: inline-block;
-}
-.brief .full { display: none; font-size: 12.5px; color: var(--ink-1); line-height: 1.65; margin-top: 9px; }
-.brief.open .full { display: block; }
-/* 07:15 post-open read. A refusal-family record is a FINDING: dim and neutral,
- * by ink tier and never by opacity (phase 9). */
-.brief.po-finding { background: var(--bg-0); }
-.brief .po-flags { display: flex; flex-direction: column; gap: 3px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin: 2px 0 8px; }
-.brief .po-flags .amb { color: var(--amber); }
-.brief .po-flags .dim { color: var(--ink-3); }
-.brief .po-state { font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
-.brief .po-stmt { font-size: 12px; color: var(--ink-3); line-height: 1.55; }
-.brief .po-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 3px 14px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 9px; }
-.brief .po-inputs b { color: var(--ink-0); font-weight: 500; }
-.brief .po-inputs .dim { color: var(--ink-3); }
-.tl { display: flex; flex-direction: column; gap: 7px; margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
-.tl .t { display: flex; gap: 10px; font-size: 11.5px; color: var(--ink-2); align-items: baseline; }
-.tl .t .tm { font-family: var(--mono); font-size: 10px; color: var(--ink-3); min-width: 46px; }
-.tl .t.done    { color: var(--ink-1); }
-.tl .t.done .tm { color: var(--bull); }
-/* Recessive by COLOR, not by opacity. `opacity: 0.5` composited this row down to
- * 2.15:1 against bg-1 — the least readable text on the site, on the states that
- * exist to explain why something is absent. ink-3 is the dim tier and clears AA;
- * the row is still distinguishable from `.done` (ink-1) and `.missing` (amber),
- * and every one of these rows carries its state in words too. */
-.tl .t.pend    { color: var(--ink-3); }
-.tl .t.missing { color: var(--amber); }
-.tl .t.missing .tm { color: var(--amber); }
-.tl .t .why { color: var(--ink-3); font-family: var(--mono); font-size: 10px; }
+/* ── the 07:15 record's inputs grid ── */
+.po-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px 14px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 9px; }
+.po-inputs span { overflow-wrap: anywhere; }
+.po-inputs b { color: var(--ink-0); font-weight: 500; }
 
 /* ── 6. sector heat ── */
 .heat { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -1103,7 +1072,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p25-1';
+const DD_BUILD = 'rebuilt-p25-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3286,7 +3255,7 @@ function isoDayDiff(fromIso, toIso) {
 
 /* ── 2. session brief ─────────────────────────────────────────────────────── */
 
-/* THE SESSION BRIEF IS A STACK, NOT A CARD.
+/* THE SESSION BRIEF IS FOUR SLOTS, ONE CARD EACH (phase 25; a stack plus a timeline before).
  *
  * The Worker writes FOUR narrative records into ONE per-PT-date `/daily`
  * payload — the 06:00 open (top-level `headline` + `open{}`), the 07:15
@@ -3295,9 +3264,8 @@ function isoDayDiff(fromIso, toIso) {
  * separate keys, so a later job never overwrites an earlier one and all three
  * persist to the rollover. Phases 2–7 read only the morning record, so the
  * midday and close narratives were fetched on every load and thrown away; the
- * timeline reported that they existed without ever showing them. Every slot
- * present for the CURRENT trading day now renders, in session order, each with
- * its own as-of.
+ * timeline reported that they existed without ever showing them. Every slot now
+ * has its own card, in session order, which shows the record or says its state.
  *
  * The three shapes differ and are NOT normalised away silently: the morning body
  * is `open.body`, the midday's is `midday.narrative`, the close's is `eod.body`,
@@ -3313,7 +3281,10 @@ const BRIEF_SLOTS = [
       subhead: (d.headline && d.open?.headline && d.open.headline !== d.headline)
         ? d.open.headline : '',
       body: d.open?.body || '',
-      ts: d.ts, complete: undefined, instr: d._instr, loading: d.loading === true,
+      ts: d.ts, complete: undefined, instr: d._instr,
+      /* `loading` stopped meaning "one is being written" on 2027-01-01: that Worker sends it
+       * whenever no briefing is stored, and no read starts one. `snapshotStale` marks it. */
+      loading: d.loading === true && !('snapshotStale' in d),
     }),
   },
   /* THE 07:15 POST-OPEN READ (trading_dash 345f9c3, `daily:postopen`). A SECOND
@@ -3367,7 +3338,7 @@ const BRIEF_SLOTS = [
  *     absence never does. That is the "a later slot must never overwrite an
  *     earlier one" rule, applied per slot rather than per payload.
  *   · A card served from the bank rather than the live payload SAYS SO, on the
- *     card and in the timeline. It is still a real brief with its real as-of —
+ *     card. It is still a real brief with its real as-of —
  *     but "we still hold this" and "the Worker still serves this" are different
  *     facts and must not render identically.
  *   · `?clock=` NEVER writes. A test clock must not be able to corrupt the bank.
@@ -3403,8 +3374,7 @@ const briefBankable = r => ({
 
 const fmtClockPt = ddStamp;
 
-/* One state machine, consumed by BOTH the stack and the timeline — the card and
- * its tick cannot disagree about a slot because they read the same record.
+/* One state machine for every slot's card.
  *
  * The trading day comes from `ptPartsOf(queueNow())`, the SAME clock the action
  * queue uses: one definition of the rollover on this page, and `?clock=` shifts
@@ -3476,49 +3446,81 @@ function briefSlotStates(d) {
   return out;
 }
 
+const TODAY_CARD_SLOT = { open: 'Before the open', postOpen: 'After the open', midday: 'Midday', eod: 'Close' };
+const todayCardClosed = reason => reason === 'nyse-holiday' ? 'NYSE holiday' : 'weekend';
+
 function renderBrief() {
   const el = document.getElementById('brief');
-  const b = document.getElementById('daily-badges');
-  if (b) b.innerHTML = state.dailyMeta ? renderBadges(state.dailyMeta, state.dailyFetchedAt, 'daily') : '';
-  if (state.errors.daily) { el.innerHTML = moduleFail(state.errors.daily, 'Session brief'); return; }
+  if (!el) return;
+  if (state.errors.daily) return todayCardPut(el, moduleFail(state.errors.daily, 'Session briefs'));
   const d = state.daily;
   if (!d) return;
-
-  const slots = briefSlotStates(d);
-  /* Rendered in session order. `undated` renders too — withholding a real brief
-   * is its own dishonesty — but it says on its face that its day is unconfirmed. */
-  const shown = slots.filter(s => s.st === 'today' || s.st === 'held' || s.st === 'undated');
-  el.innerHTML = (shown.length
-    ? `<div class="brief-stack">${shown.map(s => s.custom ? poBriefCard(s) : briefCard(s)).join('')}</div>`
-    : briefNoneCard(slots)) + briefTimeline(slots);
+  const slots = briefSlotStates(d), day = tradingDayStatusIso(slots[0].nowIso);
+  const has = s => s.st === 'today' || s.st === 'held' || s.st === 'undated';
+  const last = [...new Set(slots.filter(s => s.st === 'other-day').map(s => s.tsIso))];
+  /* A day with no session has no cards, unless something was written on it anyway. */
+  const html = !day.open && !slots.some(has)
+    ? `<div class="chbempty">No session today: ${todayCardClosed(day.reason)}${last.length ? ` · last briefs ${last.map(ddDay).join(', ')}` : ''}${slots.filter(s => s.st !== 'no-session' && s.st !== 'other-day').map(s => {
+        const w = todayCardBriefState(s, d); return ` · <span class="${w[1]}" title="${esc(ddText(w[2]))}">${s.cron} ${esc(w[0].charAt(0).toLowerCase() + w[0].slice(1))}</span>`; }).join('')}</div>`
+    : `<div class="tdgrid c4">${slots.map(s => todayCardBrief(s, d)).join('')}</div>`;
+  todayCardPut(el, html + (briefStoreWarn ? `<div class="chbwarn" title="${esc(briefStoreWarn)}">This browser cannot keep earlier briefs</div>` : ''));
 }
 
-function briefCard(s) {
-  const id = `brief-card-${s.key}`;
-  /* Two to three sentences visible; the rest expands. Split on sentence ends
-   * followed by a capital, so a decimal ("4.71%") does not cut the line. */
-  const sentences = String(s.body || '').split(/(?<=[.!?])\s+(?=[A-Z"'])/);
-  const visible = sentences.slice(0, 3).join(' ');
-  const rest = sentences.slice(3).join(' ');
-  const clock = fmtClockPt(s.ts);
-  const asOf = clock
-    ? `<span>as-of ${esc(clock)}</span>`
-    : `<span class="amb">as-of not published — this page cannot confirm which trading day this belongs to</span>`;
-  /* "we still hold this" and "the Worker still serves this" are different facts. */
-  const held = s.st === 'held'
-    ? `<span class="amb" title="the current /daily payload no longer carries this record — a later briefing run replaced the key. This is the copy this browser received earlier today, with its own as-of; nothing about it is regenerated.">held locally · not in the current /daily</span>`
-    : '';
+/** A slot's state as [line, class, reason]: one short line on the card, the full reason on
+ *  hover. null for a plain record of today. NO TWO STATES MAY SHARE BOTH line and reason. */
+function todayCardBriefState(s, d) {
+  const key = s.key, now = ptPartsOf(queueNow()).minutes, cal = s.daySource === 'calendar' ? ' per the NYSE calendar' : '';
+  switch (s.st) {
+    case 'pending': return [`Due ${s.cron} PT`, 'mu', `not yet ${s.cron} PT`];
+    case 'pending-retry': return ['Due by 07:30 PT', 'mu', 'past 07:15 PT with no record yet, inside the 07:15 / 07:30 PT firing window'
+      + (s.proven ? '' : '; this payload cannot show whether the Worker has the slot')];
+    case 'generating': return 'snapshotStale' in d
+      ? ['Not written yet', 'mu', `no record; the Worker still expects a scheduled run shortly (${key}Loading)`]
+      : ['Being written', 'mu', `the Worker reports ${key}Loading`];
+    case 'missing': return key === 'open' && /could not be read/.test(state.dailyMeta?.note || '')
+      ? ['Could not be read', 'amb', `the Worker says: ${state.dailyMeta.note}`]
+      : ['Not written', 'amb', `past ${s.cron} PT and the payload carries no ${key} record for ${s.nowIso}; only a scheduled run or a manual route writes one`];
+    case 'not-written': return ['Not written', 'amb', `this Worker publishes postOpen and serves null: neither the 07:15 nor the 07:30 PT firing wrote a record for ${s.nowIso}, or its read failed`];
+    case 'absent-unproven': return ['None, cause unknown', 'amb', 'past 07:35 PT on an envelope with no slot keys: an older Worker and an unwritten slot read the same here'];
+    case 'field-absent': return ['Not published', 'amb', 'this Worker sends no postOpen key: it predates the post-open read'];
+    case 'unknown-schema': return [`Not read: schema ${s.schemaSeen}`, 'amb', `this page reads schema ${PO_BRIEF_SCHEMA}; no field of the record is shown`];
+    case 'other-day': return [`${now < s.dueMin ? `Due ${s.cron} PT` : s.custom && now < PO_BRIEF_GRACE_MIN ? 'Due by 07:30 PT' : 'Not written'} · last written ${ddDay(s.tsIso)}`, 'amb', `the stored record belongs to ${s.tsIso}, so it is not shown as ${s.nowIso}'s`];
+    case 'no-session': return ['No session', 'mu', `${s.nowIso} is not a session: ${todayCardClosed(s.dayReason)}${cal}`];
+    case 'refused': return ['Could not be generated', 'amb', 'the payload carries eod.complete: false, the Worker’s own placeholder; it retries'];
+    case 'undated': return ['Day not confirmed', 'amb', s.mismatch ? `${s.mismatch}; cannot confirm it is ${s.nowIso}'s` : `no write time published, so this page cannot confirm it is ${s.nowIso}'s`];
+    case 'held': return ['Held in this browser', 'amb', 'the current /daily no longer carries this record: a later run replaced it. This is the copy received earlier today, unchanged'];
+    default: return null;
+  }
+}
+/** What a 07:15 record says about itself beyond its state. */
+const TODAY_CARD_PO = {
+  degraded: 'Some sources were down', truncated: 'Cut off, so discarded', refused: 'The Worker declined',
+  'generation-failed': 'Generation failed', inconsistent: 'Record flags disagree',
+};
+/** Sentence ends followed by a capital, so a decimal ("4.71%") does not cut a line. */
+const todayCardSentences = t => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z"'])/).filter(Boolean);
 
-  return `<div class="brief" id="${id}">
-    <div class="slot"><span class="nm">${esc(s.label)}</span><span>${s.cron} PT job</span>${asOf}${held}</div>
-    ${s.headline ? `<div class="head">${escD(s.headline)}</div>` : ''}
-    ${s.subhead ? `<div class="sub" style="margin-bottom:7px">${escD(s.subhead)}</div>` : ''}
-    ${visible ? `<div class="sub">${escD(visible)}</div>`
-      : `<div class="sub" style="color:var(--amber)">This record carries a headline and no body.</div>`}
-    ${rest ? `<div class="full">${escD(rest)}</div>
-              <span class="more" onclick="document.getElementById('${id}').classList.toggle('open')">full brief ▸</span>` : ''}
-    <div class="prov">${briefProv(s)}</div>
-  </div>`;
+/** One slot, one card. The points are the body's first two sentences, as published. */
+function todayCardBrief(s, d) {
+  const shown = s.st === 'today' || s.st === 'held' || s.st === 'undated';
+  const w = todayCardBriefState(s, d), lines = w ? [w] : [];
+  const po = shown && s.custom ? s.kind : null, story = shown && (!po || PO_BRIEF_NARRATIVE.has(po));
+  if (po && TODAY_CARD_PO[po]) {
+    const down = Array.isArray(s.inputs?.missingSources) ? s.inputs.missingSources.join('; ') : '';
+    lines.push([TODAY_CARD_PO[po], 'amb', po === 'inconsistent' ? s.detail : po === 'degraded' ? (down || 'the record names no missing source') : `reason: ${s.reason ?? 'null'}`]);
+  }
+  /* About the record on the wire, so never about a copy this browser held. */
+  if (s.key === 'open' && d.snapshotStale === true && shown && s.st !== 'held') lines.push([`written ${ddDay(s.ts) || 'date n/p'}`, 'amb', `the Worker marks this briefing stale: it is over 12 hours old${isNum(s.ts) ? `, written ${ddStamp(s.ts)}` : ''}`]);
+  const pts = story ? todayCardSentences(s.body).slice(0, 2) : [];
+  if (story && !pts.length) lines.push(['No text on this record', 'amb', 'the record carries no body']);
+  return `<article class="chbcard tdbrief${shown ? '' : ' off'}" data-slot="${s.key}" data-st="${esc(s.st)}${po ? '/' + esc(po) : ''}">
+    <div class="chbhd"><b class="tdtime">${s.cron}</b><span class="nm">${TODAY_CARD_SLOT[s.key]}</span></div>
+    ${lines.map(l => `<div class="tdline ${l[1]}" title="${esc(ddText(l[2]))}">${esc(l[0])}</div>`).join('')}
+    ${story && s.headline ? `<div class="tdhl">${escD(s.headline)}</div>` : ''}
+    ${pts.length ? `<ul class="tdpts">${pts.map(p => `<li>${escD(p)}</li>`).join('')}</ul>` : ''}
+    ${shown ? `<details class="chbdet" ${(state.briefOpen || []).includes(s.key) ? 'open' : ''} ontoggle="todayCardKeep('briefOpen','${s.key}',this.open)"><summary>Full brief</summary>
+      <div class="tdfull">${s.custom ? todayCardPoFull(s) : `${s.subhead ? `<p>${escD(s.subhead)}</p>` : ''}<p>${s.body ? escD(s.body) : 'This record carries a headline and no body.'}</p>
+      <div class="tdprov">${fmtClockPt(s.ts) ? `written ${esc(fmtClockPt(s.ts))}` : 'write time not published'} · ${briefProv(s)}</div>`}</div></details>` : ''}</article>`;
 }
 
 /* Provenance of the run that stamped THIS record. `_instr.phase` names the JOB —
@@ -3532,73 +3534,6 @@ function briefProv(s) {
   return `job <b>${esc(ins.phase || 'unnamed')}</b> · ${ins.measured === true
     ? `capCost ${ins.capCost}` : 'not instrumented (measured false)'}${
     ins.settledRejected ? ` · <span class="amb">${ins.settledRejected} rejected</span>` : ''}${flag}`;
-}
-
-/* Nothing renderable for today. This is a finding, not an empty card — and when
- * the payload still holds ANOTHER day's set, saying so is the whole point: that
- * set is exactly what a naive renderer would have shown as today's. */
-function briefNoneCard(slots) {
-  const other = slots.filter(s => s.st === 'other-day');
-  const nowIso = slots[0]?.nowIso || '—';
-  const ns = slots.find(s => s.st === 'no-session');
-  const why = ns
-    ? `PT date <b>${esc(ddDay(nowIso))}</b> is ${esc(ns.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure'
-        : 'a weekend')} — the briefing jobs gate on the same rule and do not run.`
-    : `No ${esc(ddDay(nowIso))} record has been written yet.`;
-  const held = other.length
-    ? ` The <code>/daily</code> payload still carries the ${other.map(s =>
-        `<b>${esc(ddDay(s.tsIso))}</b> ${esc(s.label.toLowerCase())}`).join(', ')} — held back deliberately:
-        a previous day's briefing under today's heading would be indistinguishable from the real thing.`
-    : '';
-  return `<div class="brief"><div class="head" style="font-style:normal;color:var(--amber)">
-    No brief for this trading day</div>
-    <div class="sub">${why}${held}</div></div>`;
-}
-
-/* The timeline is the one place a slot's STATE is reported, including the states
- * that render no card. Same records as the stack. */
-function briefTimeline(slots) {
-  const mk = (time, label, cls, detail) =>
-    `<div class="t ${cls}"><span class="tm">${time}</span><span>${escD(label)}${
-      detail ? ` <span class="why">${escD(detail)}</span>` : ''}</span></div>`;
-
-  const rows = slots.map(s => {
-    if (s.custom) return poBriefTimelineRow(s, mk);
-    switch (s.st) {
-      case 'today':
-        return mk(s.cron, s.label, 'done', `written ${fmtClockPt(s.ts)}`);
-      case 'held':
-        return mk(s.cron, `${s.label} — held locally`, 'done',
-          `written ${fmtClockPt(s.ts)}; the current /daily no longer carries it — a later briefing run replaced the key`);
-      case 'undated':
-        return mk(s.cron, `${s.label} — as-of not published`, 'missing',
-          `shown, but this page cannot confirm it is ${s.nowIso}'s`);
-      case 'other-day':
-        return mk(s.cron, `${s.label} — belongs to ${s.tsIso}`, 'missing',
-          `not rendered as ${s.nowIso}'s; the payload has not rolled over yet`);
-      case 'refused':
-        return mk(s.cron, `${s.label} — could not be generated`, 'missing',
-          'the payload carries eod.complete: false, the Worker’s own placeholder — it retries');
-      case 'generating':
-        return mk(s.cron, `${s.label} — generating`, 'pend', `the Worker reports ${s.key}Loading`);
-      case 'no-session':
-        return mk(s.cron, `${s.label} — no session`, 'pend',
-          `${s.nowIso} is ${s.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure' : 'a weekend'}`
-          + (s.daySource === 'calendar' ? ' per GET /api/calendar/holidays' : ''));
-      case 'pending':
-        return mk(s.cron, `${s.label} — pending`, 'pend', `not yet ${s.cron} PT`);
-      default:
-        return mk(s.cron, `${s.label} — none today`, 'missing',
-          `past ${s.cron} PT and the payload carries no ${s.key} record for ${s.nowIso}`);
-    }
-  });
-
-  rows.push(`<div class="t"><span class="tm"></span><span class="why">trading day ${
-    esc(ddDay(slots[0]?.nowIso) || '—')} from the shared PT queue clock${
-    TEST_CLOCK ? ' · ⏱ TEST CLOCK (bank not written)' : ''}${
-    briefStoreWarn ? ` · <span class="amb">slot bank unavailable (${esc(briefStoreWarn)}) — only what the current payload carries can be shown</span>` : ''}</span></div>`);
-
-  return `<div class="tl">${rows.join('')}</div>`;
 }
 
 /* ── 2b. the 07:15 post-open read ─────────────────────────────────────────── */
@@ -3821,125 +3756,20 @@ function poBriefProv(r) {
     ins.settledRejected ? ` · <span class="amb">${esc(ins.settledRejected)} rejected</span>` : ''}${shared}`;
 }
 
-const PO_BRIEF_FINDING_HEAD = {
-  refused: 'Worker declined — no post-open narrative today',
-  'generation-failed': 'Generation failed — the model call returned no usable narrative',
-  truncated: 'Truncated — the model’s answer hit the token cap and was discarded, not stored',
-};
-
-function poBriefCard(s) {
-  const id = `brief-card-${s.key}`;
-  const narrative = PO_BRIEF_NARRATIVE.has(s.kind);
-  const written = fmtClockPt(s.ts);
-  const writtenBit = written ? `<span>written ${esc(written)}</span>`
-    : `<span class="amb">write time not published</span>`;
-  const pxClock = fmtClockPt(s.dataAsOf);
-  const pxBit = s.dataAsOf === undefined
-    ? `<span class="amb">prices as-of not published</span>`
-    : s.dataAsOf === null
-      ? `<span class="amb">no prices — the record carries no cash-index print (dataAsOf null)</span>`
-      : pxClock
-        ? `<span title="dataAsOf is the FRESHEST cash-index quote time on the snapshot, not the run time — individual names may be older">${
-            narrative ? 'prices' : 'quote snapshot'} as of ${esc(pxClock)} (freshest index quote)</span>`
-        : `<span class="amb">dataAsOf unreadable (${esc(JSON.stringify(s.dataAsOf))})</span>`;
-  const held = s.st === 'held'
-    ? `<span class="amb" title="the current /daily payload does not carry this postOpen record at this ts. This is the copy this browser received earlier today, with its own as-of; nothing about it is regenerated.">held locally · not in the current /daily</span>`
-    : '';
-
-  const flags = [];
-  if (s.st === 'undated') flags.push(['amb', `day unconfirmed — ${s.mismatch}; this page cannot confirm it is ${s.nowIso}'s`]);
-  if (s.kind === 'inconsistent') flags.push(['amb', `record flags disagree — ${s.detail}; shown unconfirmed, neither flag preferred`]);
-  if (s.kind === 'degraded') {
-    const ms = s.inputs && Array.isArray(s.inputs.missingSources) ? s.inputs.missingSources : null;
-    flags.push(['amb', ms && ms.length
-      ? `degraded — sources down: ${ms.join('; ')}`
-      : `degraded — the record names no missing source (reason ${JSON.stringify(s.reason ?? null)})`]);
-  }
-  if (narrative || s.kind === 'inconsistent') flags.push(...poBriefBaselineNotes(s));
+/** The 07:15 record in full: its times, its flags, the whole text, its inputs, its provenance.
+ *  On a record that is not a narrative the body is the WORKER'S OWN statement of why there is
+ *  none, so it is quoted as a statement and never styled as a reading of the open. */
+function todayCardPoFull(s) {
+  const px = fmtClockPt(s.dataAsOf), story = PO_BRIEF_NARRATIVE.has(s.kind);
+  const times = `${fmtClockPt(s.ts) ? `written ${esc(fmtClockPt(s.ts))}` : 'write time not published'} · ${
+    s.dataAsOf === undefined ? 'prices as-of not published' : s.dataAsOf === null ? 'no prices: the record carries no cash-index print'
+      : px ? `<span title="the freshest cash-index quote, not the run time; single names may be older">prices as of ${esc(px)}</span>` : `dataAsOf unreadable (${esc(JSON.stringify(s.dataAsOf))})`}`;
+  const notes = [...(story || s.kind === 'inconsistent' ? poBriefBaselineNotes(s) : []), ...(story ? [] : [['', `reason: ${s.reason ?? 'null'}`]])];
   const retry = poBriefRetryNote(s);
-  const flagsHtml = flags.length
-    ? `<div class="po-flags">${flags.map(([c, t]) => `<span class="${c}">${escD(t)}</span>`).join('')}</div>` : '';
-
-  let main;
-  let rest = '';
-  if (narrative || s.kind === 'inconsistent') {
-    /* Three sentences visible, the rest expands — the same split as briefCard().
-     * An inconsistent record's body is shown dim: whether it is a narrative or
-     * the Worker's refusal statement is exactly what its flags fail to say. */
-    const sentences = String(s.body || '').split(/(?<=[.!?])\s+(?=[A-Z"'])/);
-    const visible = sentences.slice(0, 3).join(' ');
-    rest = sentences.slice(3).join(' ');
-    const cls = narrative ? 'sub' : 'po-stmt';
-    main = visible ? `<div class="${cls}">${escD(visible)}</div>`
-      : `<div class="${cls}" style="color:var(--amber)">This record carries no body.</div>`;
-  } else {
-    /* A REFUSED MEASUREMENT IS A FINDING (honesty rule 7): dim, neutral, the
-     * Worker's own reason and statement verbatim — never a blank. "The Worker
-     * declined" and "the model call failed" are different facts and the head
-     * says which. */
-    main = `<div class="po-state">${esc(PO_BRIEF_FINDING_HEAD[s.kind])}</div>
-      <div class="po-flags"><span>reason <b>${escD(s.reason == null ? 'null' : s.reason)}</b></span>${
-        retry ? `<span>${esc(retry)}</span>` : ''}</div>
-      ${s.body ? `<div class="po-stmt">The Worker’s statement: “${escD(s.body)}”</div>` : ''}`;
-  }
-  const retryFace = narrative && retry ? `<div class="po-flags"><span>${esc(retry)}</span></div>` : '';
-
-  return `<div class="brief${narrative ? '' : ' po-finding'}" id="${id}" data-po-kind="${esc(s.kind)}">
-    <div class="slot"><span class="nm">${esc(s.label)}</span><span>${s.cron} PT job</span>${writtenBit}${pxBit}${held}</div>
-    ${flagsHtml}${main}${retryFace}
-    <div class="full">${rest ? `<div>${escD(rest)}</div>` : ''}${poBriefInputs(s)}</div>
-    <span class="more" onclick="document.getElementById('${id}').classList.toggle('open')">${
-      rest ? 'full read · inputs ▸' : 'inputs ▸'}</span>
-    <div class="prov">${poBriefProv(s)}</div>
-  </div>`;
-}
-
-function poBriefTimelineRow(s, mk) {
-  const L = s.label;
-  const written = fmtClockPt(s.ts);
-  const kindLabel = {
-    complete: '', degraded: ' — degraded', truncated: ' — truncated, discarded',
-    refused: ' — Worker declined', 'generation-failed': ' — generation failed',
-    inconsistent: ' — record flags disagree',
-  };
-  switch (s.st) {
-    case 'today':
-    case 'held': {
-      const suffix = (kindLabel[s.kind] ?? '') + (s.st === 'held' ? ' — held locally' : '');
-      const cls = s.kind === 'complete' ? 'done' : 'missing';
-      const detail = [`written ${written}`,
-        s.kind === 'complete' || s.kind === 'degraded' ? null : `reason ${s.reason ?? 'null'}`,
-        s.st === 'held' ? 'the current /daily does not carry it at this ts' : null].filter(Boolean).join('; ');
-      return mk(s.cron, L + suffix, cls, detail);
-    }
-    case 'undated':
-      return mk(s.cron, `${L} — day unconfirmed`, 'missing', `shown; ${s.mismatch}`);
-    case 'other-day':
-      return mk(s.cron, `${L} — belongs to ${s.tsIso}`, 'missing',
-        `not rendered as ${s.nowIso}'s; ptDate and ts agree on ${s.tsIso}`);
-    case 'unknown-schema':
-      return mk(s.cron, `${L} — record schema ${s.schemaSeen}`, 'missing',
-        `this page reads schema ${PO_BRIEF_SCHEMA}; no field of it is rendered`);
-    case 'no-session':
-      return mk(s.cron, `${L} — no session`, 'pend',
-        `${s.nowIso} is ${s.dayReason === 'nyse-holiday' ? 'an NYSE full-day closure' : 'a weekend'}`
-        + (s.daySource === 'calendar' ? ' per GET /api/calendar/holidays' : ''));
-    case 'pending':
-      return mk(s.cron, `${L} — pending`, 'pend', `not yet ${s.cron} PT`);
-    case 'pending-retry':
-      return mk(s.cron, `${L} — pending`, 'pend',
-        `past ${s.cron} PT with no record yet — inside the 07:15 / 07:30 PT firing window${
-          s.proven ? '' : ' (no-snapshot envelope: this payload cannot show whether the Worker has the slot)'}`);
-    case 'not-written':
-      return mk(s.cron, `${L} — not written`, 'missing',
-        `this Worker publishes postOpen and serves null: no record for ${s.nowIso} — neither the 07:15 nor the 07:30 PT firing wrote one, or the Worker's KV read of it failed (both serve null)`);
-    case 'field-absent':
-      return mk(s.cron, `${L} — not published by this Worker`, 'missing',
-        'the /daily snapshot envelope carries no postOpen key — a Worker predating trading_dash 345f9c3');
-    default:   // absent-unproven
-      return mk(s.cron, `${L} — none, cause unknown`, 'missing',
-        `past 07:35 PT; this is the no-snapshot fallback envelope, which carries no slot keys on any Worker — an older Worker and an unwritten slot read identically here`);
-  }
+  if (retry) notes.push(['', retry]);
+  return `<p>${s.body ? (story ? escD(s.body) : `The Worker’s statement: “${escD(s.body)}”`) : 'This record carries no body.'}</p>
+    ${notes.map(([c, t]) => `<div class="tdprov ${c === 'amb' ? 'amb' : ''}">${escD(t)}</div>`).join('')}
+    ${poBriefInputs(s)}<div class="tdprov">${times} · ${poBriefProv(s)}</div>`;
 }
 
 /* ── 3. calendar ──────────────────────────────────────────────────────────── */
@@ -9621,6 +9451,7 @@ const state = {
   daily: null, dailyMeta: null, dailyFetchedAt: null,
   sectors: null, sectorsMeta: null, sectorsFetchedAt: null,
   openSector: null,
+  briefOpen: [],         // brief slots showing "Full brief"
   /* Queue expansion state. It lives here rather than as classes on the DOM
    * because renderQueue() replaces its whole subtree via innerHTML on the
    * 30-second staleness cycle, which silently collapsed every open cut list and
