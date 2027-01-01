@@ -1,0 +1,76 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Today mockup (made-up numbers)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0a0a0c}
+.pg{background:#0a0a0c;color:#f5f1eb;font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.4;min-height:100vh;font-variant-numeric:tabular-nums}
+.pg *{box-sizing:border-box}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px 56px}
+.hdr{display:flex;align-items:center;gap:20px;padding:13px 20px;border-bottom:1px solid #26262c}
+.brand{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600}
+.brand span{color:#f4b740}
+.nav{display:flex;gap:4px}
+.nav span{color:#8f8c87;font-size:13.5px;padding:7px 13px;border-radius:7px}
+.nav span.on{background:#1f1f24;color:#f5f1eb}
+.mock{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:#cdb0c8;border:1px solid #6d5568;border-radius:4px;padding:2px 6px}
+.sec{display:flex;align-items:baseline;gap:10px;margin:30px 0 12px}
+.sec h2{font-size:17px;font-weight:600;margin:0}
+.sec .n{color:#8f8c87;font-size:13px}
+.sec .asof{margin-left:auto;color:#8f8c87;font-size:11px;font-family:'JetBrains Mono',monospace}
+.grid{display:grid;gap:12px;align-items:start}
+.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.card{background:#111114;border:1px solid #26262c;border-radius:10px;padding:14px;display:grid;gap:10px;align-content:start}
+.card.buy{border-top:2px solid #23d18b}.card.sell{border-top:2px solid #f25f5c}.card.wait{border-top:2px solid #f4b740}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk{font-size:19px;font-weight:700;color:#f5f1eb}
+.nm{color:#8f8c87;font-size:12px}
+.px{font-size:16px;font-weight:600;text-align:right;white-space:nowrap}
+.up{color:#23d18b}.dn{color:#f25f5c}.am{color:#f4b740}.mu{color:#8f8c87}.cy{color:#5ec5ea}
+.pill{display:inline-flex;align-items:center;gap:6px;justify-self:start;border-radius:99px;padding:3px 11px;font-size:12.5px;font-weight:600;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);color:#f5f1eb;white-space:nowrap}
+.pill.soft{border-style:dashed;background:none}
+.pill.b{--c:#23d18b}.pill.s{--c:#f25f5c}.pill.w{--c:#f4b740}.pill.n{--c:#55555e}
+.lv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px;margin:0}
+.lv dt{color:#8f8c87}.lv dd{margin:0;text-align:right;font-weight:600}
+.seg{display:flex;gap:3px;align-items:center}
+.seg i{height:6px;flex:1;border-radius:2px;background:#2c2c33}
+.seg i.on{background:var(--c)}
+.ck{font-size:12px;color:#8f8c87;display:grid;gap:5px}
+details{border-top:1px solid #26262c;padding-top:9px}
+summary{cursor:pointer;font-size:12.5px;font-weight:600;color:#5ec5ea;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:' ▸'}details[open] summary::after{content:' ▾'}
+.dt{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12.5px;margin:10px 0 0}
+.dt dt{color:#8f8c87}.dt dd{margin:0;color:#c9c5bf}
+.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{font-weight:500;font-size:11.5px;color:#8f8c87;text-align:left;padding:6px 10px 6px 0}
+.tb td{border-top:1px solid #1e1e24;padding:9px 10px 9px 0;color:#c9c5bf}
+.tb td:first-child{font-weight:700;color:#f5f1eb;white-space:nowrap}
+.tb .r{text-align:right}
+.bar{position:relative;height:8px;border-radius:4px;min-width:90px;background:linear-gradient(90deg,rgba(35,209,139,.45) 0 12.5%,#2c2c33 12.5% 87.5%,rgba(242,95,92,.45) 87.5%)}
+.bar i{position:absolute;top:-3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#f5f1eb;border:2px solid #0a0a0c}
+.chip{display:inline-flex;gap:7px;align-items:baseline;background:#111114;border:1px solid #26262c;border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap}
+.chip b{color:#f5f1eb}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.fold{border-top:1px solid #26262c;padding:12px 0;font-size:14px;font-weight:600;color:#c9c5bf}
+.fold::after{content:' ▸';color:#8f8c87}
+.note{background:#17130a;border:1px solid #6b5320;color:#f4b740;border-radius:8px;padding:8px 12px;font-size:12px;margin-top:16px}
+</style>
+</head><body><div class="pg">
+<div class="hdr">
+  <div class="brand">decision<span>_</span>dash</div>
+  <div class="nav"><span class="on">Today</span><span>Names</span><span>Channels</span><span>Options</span><span>Diversify</span></div>
+  <span class="mock">MOCKUP · made-up numbers</span>
+</div>
+<div class="wrap">
+<div class="chips" style="padding:14px 0 0"><span class="pill w">Market mixed</span><span class="chip">VIX <b>15.9</b></span><span class="chip">10Y <b>4.21%</b></span><span class="chip">SPY <b class="up">above 200-day</b></span><span class="chip">CPI <b>in 13 days</b></span><span class="chip">Fed <b>in 27 days</b></span></div><div class="sec"><h2>Session briefs</h2><span class="asof">Dec 30</span></div><div class="grid g4"><div class="card"><div class="hd"><b class="m" style="font-size:13px;color:#f4b740">6:00</b><span class="nm">Before the open</span></div><div style="font-size:15px;font-weight:600;line-height:1.3">Quiet tape into year-end; chips lead</div><ul style="margin:0;padding-left:16px;color:#c9c5bf;font-size:13px;display:grid;gap:4px"><li>Futures flat, yields a touch lower</li><li>AVGO and ORCL sit at channel floors</li></ul><details><summary>Full brief</summary><div class="mu" style="font-size:12.5px;margin-top:8px">The full written brief opens here, with its source and time.</div></details></div><div class="card"><div class="hd"><b class="m" style="font-size:13px;color:#f4b740">7:15</b><span class="nm">After the open</span></div><div style="font-size:15px;font-weight:600;line-height:1.3">Open held; breadth better than the index</div><ul style="margin:0;padding-left:16px;color:#c9c5bf;font-size:13px;display:grid;gap:4px"><li>7 of 11 sectors green</li><li>COST pressing its ceiling</li></ul><details><summary>Full brief</summary><div class="mu" style="font-size:12.5px;margin-top:8px">The full written brief opens here, with its source and time.</div></details></div><div class="card"><div class="hd"><b class="m" style="font-size:13px;color:#f4b740">11:30</b><span class="nm">Midday</span></div><div style="font-size:15px;font-weight:600;line-height:1.3">Range day, volume light</div><ul style="margin:0;padding-left:16px;color:#c9c5bf;font-size:13px;display:grid;gap:4px"><li>No list name moved 3%</li><li>AVGO turned up off the floor</li></ul><details><summary>Full brief</summary><div class="mu" style="font-size:12.5px;margin-top:8px">The full written brief opens here, with its source and time.</div></details></div><div class="card" style="opacity:.55"><div class="hd"><b class="m" style="font-size:13px">1:15</b><span class="nm">Close</span></div><div class="mu" style="font-size:13px">Due 1:15 PT</div></div></div><div class="sec"><h2>Act on</h2><span class="n">5</span><span class="asof">prices 12:42 PT · 15-min delayed</span></div><div class="grid g3"><div class="card wait"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><span class="tk">NVDA</span><span class="pill w">DECIDE</span></div><span class="pill w soft" style="font-size:11.5px">Earnings tomorrow</span></div>
+  <dl class="lv"><dt>Deadline</dt><dd>Today 1:00 PT</dd><dt>Reports</dt><dd>Before the open</dd><dt>Holding</dt><dd>Feb 190 call</dd></dl>
+  <details><summary>Why</summary><div class="mu" style="font-size:12.5px;margin-top:8px">Reports before the open, so today's close is the last chance to act.</div></details></div><div class="card sell"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><span class="tk">SHOP</span><span class="pill s">SELL</span></div><span class="pill s soft" style="font-size:11.5px">Through stop</span></div>
+  <dl class="lv"><dt>Stop</dt><dd>148.20</dd><dt>Now</dt><dd>146.90</dd><dt>Verdict</dt><dd>BUY — plan stopped</dd></dl>
+  <details><summary>Why</summary><div class="mu" style="font-size:12.5px;margin-top:8px">Price closed through the tracked stop. The daily verdict is still BUY; the plan is stopped.</div></details></div><div class="card buy"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><span class="tk">AVGO</span><span class="pill b">BUY</span></div><span class="pill b soft" style="font-size:11.5px">Channel turn</span></div>
+  <dl class="lv"><dt>Buy zone</dt><dd>365 – 372</dd><dt>Target</dt><dd>388</dd><dt>Wrong below</dt><dd>358</dd><dt>Use</dt><dd>Feb 380 / 400 call spread</dd></dl>
+  <details><summary>Why</summary><div class="mu" style="font-size:12.5px;margin-top:8px">Turned up from the channel floor, 5 of 5 checks, and the daily verdict agrees.</div></details></div><div class="card buy"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><span class="tk">MSFT</span><span class="pill b">BUY</span></div><span class="pill b soft" style="font-size:11.5px">At level</span></div>
+  <dl class="lv"><dt>Trigger</dt><dd>holds 498</dd><dt>Stop</dt><dd>489</dd><dt>Use</dt><dd>Mar 510 call</dd></dl>
+  <details><summary>Why</summary><div class="mu" style="font-size:12.5px;margin-top:8px">Sitting on support with a BUY verdict.</div></details></div><div class="card wait"><div class="hd"><div style="display:flex;gap:10px;align-items:center"><span class="tk">COST</span><span class="pill w">WATCH</span></div><span class="pill w soft" style="font-size:11.5px">Near ceiling</span></div>
+  <dl class="lv"><dt>Sell zone</dt><dd>1,008 – 1,019</dd><dt>Wrong above</dt><dd>1,031</dd></dl>
+  <details><summary>Why</summary><div class="mu" style="font-size:12.5px;margin-top:8px">In the channel sell zone, no turn yet.</div></details></div></div><div class="grid g3" style="gap:28px;align-items:start"><div><div class="sec"><h2>Near a level</h2><span class="n">within 3%</span></div><table class="tb"><tbody><tr><td>MSFT</td><td><span class="up">▲ 0.6%</span> above support</td><td class="r">498</td></tr><tr><td>GOOGL</td><td><span class="dn">▼ 1.1%</span> below resistance</td><td class="r">312</td></tr><tr><td>JPM</td><td><span class="up">▲ 2.4%</span> above support</td><td class="r">288</td></tr></tbody></table></div><div><div class="sec"><h2>Your movers</h2><span class="n">±3%</span></div><table class="tb"><tbody><tr><td>PLTR</td><td class="r"><span class="up">+4.8%</span></td></tr><tr><td>HOOD</td><td class="r"><span class="dn">−5.2%</span></td></tr><tr><td>SHOP</td><td class="r"><span class="dn">−3.4%</span></td></tr></tbody></table></div><div><div class="sec"><h2>Coming up</h2></div><table class="tb"><tbody><tr><td>NVDA</td><td>Earnings · before open</td><td class="r">Thu</td></tr><tr><td>SCHD</td><td>Ex-dividend</td><td class="r">Mon</td></tr><tr><td>CPI</td><td></td><td class="r">Jan 13</td></tr><tr><td>Fed</td><td></td><td class="r">Jan 27</td></tr></tbody></table></div></div><div class="sec"><h2>Radar</h2><span class="n">off your list</span></div><div class="grid g5"><div class="card" style="gap:4px"><div class="hd"><span class="tk" style="font-size:16px">MU</span><b class="up">+6.1%</b></div><div class="nm">Micron · 3.2× volume</div></div><div class="card" style="gap:4px"><div class="hd"><span class="tk" style="font-size:16px">UBER</span><b class="up">+4.4%</b></div><div class="nm">Uber · 2.6× volume</div></div><div class="card" style="gap:4px"><div class="hd"><span class="tk" style="font-size:16px">GE</span><b class="dn">−3.9%</b></div><div class="nm">GE Aerospace · 2.4× volume</div></div><div class="card" style="gap:4px"><div class="hd"><span class="tk" style="font-size:16px">NFLX</span><b class="up">+3.1%</b></div><div class="nm">Netflix · 2.1× volume</div></div><div class="card" style="gap:4px"><div class="hd"><span class="tk" style="font-size:16px">CAT</span><b class="up">+2.8%</b></div><div class="nm">Caterpillar · 1.9× volume</div></div></div><div class="sec"><h2>Sectors</h2><span class="asof">12:42 PT</span></div><div style="display:grid;grid-template-columns:repeat(11,1fr);gap:4px"><div style="background:rgba(35,209,139,0.68);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Tech</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.8%</div></div><div style="background:rgba(35,209,139,0.46);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Comm</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.5%</div></div><div style="background:rgba(35,209,139,0.38);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Discretionary</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.4%</div></div><div style="background:rgba(35,209,139,0.30);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Industrials</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.3%</div></div><div style="background:rgba(35,209,139,0.23);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Financials</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.2%</div></div><div style="background:rgba(35,209,139,0.16);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Materials</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.1%</div></div><div style="background:#1f1f24;border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Health</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">+0.0%</div></div><div style="background:rgba(242,95,92,0.16);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Staples</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">-0.1%</div></div><div style="background:rgba(242,95,92,0.23);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Real estate</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">-0.2%</div></div><div style="background:rgba(242,95,92,0.38);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Utilities</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">-0.4%</div></div><div style="background:rgba(242,95,92,0.76);border-radius:6px;padding:14px 8px;text-align:center"><div style="font-size:12px;color:#f5f1eb">Energy</div><div style="font-size:15px;font-weight:700;color:#f5f1eb">-0.9%</div></div></div></div></div>
+</body></html>
