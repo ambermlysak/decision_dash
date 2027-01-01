@@ -283,6 +283,8 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 @media (min-width: 560px) { .tdgrid.c4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 680px) { .tdgrid.c3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1040px) { .tdgrid.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 560px) { .tdgrid.c5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .tdgrid.c5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @media (min-width: 900px) { .tdgrid.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tdbrief { border-top-width: 1px; border-top-color: var(--line); } .tdbrief.off { background: var(--bg-0); }
 .tdtime { font-family: var(--mono); font-size: 13px; color: var(--amber); } .tdbrief.off .tdtime { color: var(--ink-2); }
@@ -296,6 +298,12 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdq.pt .chblv dd { font-weight: 400; font-size: 12.5px; } .tdq .planflags, .tdq .planold { margin: 0; }
 .tdq .tag { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--line); color: var(--ink-2); }
 .tdgrp { margin: 18px 0 10px; font-size: 14px; font-weight: 600; color: var(--ink-1); } .tdgrp span { font-weight: 400; color: var(--ink-2); }
+.tdradar { display: block; border-top-width: 1px; border-top-color: var(--line); } .tdradar summary { cursor: pointer; list-style: none; } .tdradar summary::-webkit-details-marker { display: none; } .tdradar:hover { border-color: var(--ink-3); } .tdradar summary:focus-visible { outline: 2px solid var(--cyan); }
+.tdradar .tk { font-size: 16px; } .tdradar .nm, .tdbrief .nm { color: var(--ink-2); font-size: 12px; margin-top: 4px; } .tdbrief .nm { margin: 0; } .tdradar .tdprov { margin-bottom: 8px; }
+.tdheat { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 4px; }
+.tdtile { display: block; border: 0; border-radius: 6px; padding: 14px 6px; text-align: center; background: var(--bg-2); color: var(--ink-0); font-family: var(--sans); cursor: pointer; font-variant-numeric: tabular-nums; }
+.tdtile span { display: block; font-size: 12px; } .tdtile b { font-size: 15px; } .tdtile:hover, .tdtile:focus-visible, .tdtile[aria-expanded="true"] { outline: 2px solid var(--cyan); }
+.tdnote { color: var(--ink-3); font-size: 12px; margin-top: 8px; }
 .tdtop3 { display: block; margin-top: 12px; font-size: 13px; color: var(--ink-2); text-decoration: none; } .tdtop3 b { color: var(--ink-0); } .tdtop3:hover { color: var(--cyan); }
 .tdcut { margin-top: 12px; } .tdcut .tdchip { font-family: var(--sans); cursor: pointer; } .tdcut .tdchip:hover { border-color: var(--cyan); } .tdcut .tdgrid { margin-top: 10px; }
 .tdprov { font-family: var(--mono); font-size: 10.5px; line-height: 1.6; color: var(--ink-3); overflow-wrap: anywhere; margin-top: 6px; } .tdprov.amb { color: var(--amber); }
@@ -381,50 +389,11 @@ td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-
   color: var(--ink-3); font-style: italic; line-height: 1.7;
 }
 
-/* ── radar ── */
-.radar-row { padding: 9px 12px; }
-.rr-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-.rr-top .tk {
-  font-family: var(--mono); font-weight: 600; font-size: 12.5px; color: var(--cyan);
-  text-decoration: underline dotted; text-underline-offset: 3px;
-}
-.rr-why { font-family: var(--sans); font-size: 12px; color: var(--ink-1); flex: 1; min-width: 220px; line-height: 1.45; }
-.rr-right { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; font-family: var(--mono); font-size: 11px; }
-.lanechip {
-  font-family: var(--mono); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 2px 6px; border-radius: 3px; border: 1px solid var(--line);
-}
-.lanechip.mover  { color: var(--amber); border-color: rgba(244,183,64,0.35); background: var(--amber-soft); }
-.lanechip.sector { color: var(--violet); border-color: rgba(180,142,173,0.4); }
-
 /* ── the 07:15 record's inputs grid ── */
 .po-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px 14px; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 9px; }
 .po-inputs span { overflow-wrap: anywhere; }
 .po-inputs b { color: var(--ink-0); font-weight: 500; }
 
-/* ── 6. sector heat ── */
-.heat { display: flex; gap: 5px; flex-wrap: wrap; }
-.heat .h {
-  font-family: var(--mono); font-size: 10.5px; padding: 5px 9px; border-radius: 5px;
-  background: var(--bg-1); border: 1px solid var(--line); cursor: pointer; white-space: nowrap;
-}
-.heat .h:hover { border-color: var(--cyan); }
-.heat .h.on { border-color: var(--cyan); background: var(--cyan-soft); }
-.heat .h .s { color: var(--ink-2); margin-right: 5px; }
-.sector-pop {
-  background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px;
-  padding: 14px 16px; margin-top: 9px; font-size: 12.5px; color: var(--ink-1); line-height: 1.6;
-}
-.sector-pop .st { font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--ink-0); margin-bottom: 7px; }
-.sector-pop .pick { margin-top: 9px; font-size: 12px; }
-.sector-pop .pick .k {
-  font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.06em;
-  text-transform: uppercase; margin-right: 7px;
-}
-.sector-pop .pick .k.opp { color: var(--bull); }
-.sector-pop .pick .k.avd { color: var(--bear); }
-
-/* ── options tab ── */
 .qm {
   font-family: var(--mono); font-size: 11px; color: var(--cyan);
   border: 1px solid rgba(94,197,234,0.4); border-radius: 50%;
@@ -739,11 +708,6 @@ th .sortdir { font-family: var(--mono); font-size: 10px; color: var(--cyan); }
   background: var(--bg-2); border: 1px dashed var(--line); color: var(--ink-1); cursor: pointer;
 }
 .suggest .s:hover { border-color: var(--cyan); border-style: solid; }
-.divevents {
-  background: var(--bg-1); border: 1px solid var(--line); border-left: 2px solid var(--violet);
-  border-radius: 8px; padding: 9px 12px; font-family: var(--mono); font-size: 11px;
-  color: var(--ink-1); margin-top: 10px; line-height: 1.7;
-}
 .evtag {
   font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 5px;
   border-radius: 3px; border: 1px solid var(--line); margin-right: 5px;
@@ -933,8 +897,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
       <div><div class="chbsec"><h2>Your movers</h2><span class="n" id="movers-n"></span></div>
         <div id="movers"><span class="loading">loading…</span></div></div>
       <div><div class="chbsec"><h2>Coming up</h2><span class="n" id="calendar-n"></span><span class="tdown" data-tdown="calendar"></span></div>
-        <div id="calendar"><span class="loading">loading…</span></div>
-        <div id="div-events-today"></div></div>
+        <div id="calendar"><span class="loading">loading…</span></div></div>
     </div>
 
     <div class="chbsec"><h2>Radar</h2><span class="n" id="radar-count"></span><span class="tdown" data-tdown="radar"></span></div>
@@ -1081,7 +1044,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p25-3';
+const DD_BUILD = 'rebuilt-p25-5';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -2390,7 +2353,7 @@ function chanBoardTags(meta, at) {
   return t;
 }
 /** The session this row's reading should be from: a scan row's is the last scan due. */
-const chanBoardDue = x => x.scan ? chanBoardScanSession() : chanBoardSession();
+const chanBoardDue = x => x.scan ? chanBoardScanSession() : chanBoardSessionAt(PT_MORNING_END + 20);   // 20 min: delayed prices reach the daily bar late (Amber, 2027-01-01)
 const chanBoardReadTxt = x => x.ch.stretch?.asOf && x.ch.stretch.asOf !== chanBoardDue(x) ? ` · read ${esc(ddDay(x.ch.stretch.asOf))}` : '';
 /** What this row's own copy says that the tab's header does not. '' when nothing differs. */
 function chanBoardDiffs(x) {
@@ -3187,6 +3150,16 @@ function todayCardOwn(key) {
     if (m && (m.stale === true || (m.asOfClose && m.asOfClose !== chanBoardSessionAt(TODAY_CARD_MACRO_MIN))))
       say(`trend ${ddDay(m.asOfClose) || 'date n/p'}${m.stale === true ? ' · stale' : ''}`, 'the stance and the SPY trend come from a daily-close record');
   }
+  if (key === 'sectors' && todayCardSectorList()) {   // always: the percents are the record's
+    const p = state.sectors, day = todayCardSectorDay(p.ts);
+    say(`${day ? `${ddDay(day)} session · ` : ''}written ${ddStamp(p.ts) || 'time not published'}${todayCardSectorStale(p) ? ' · stale' : ''}`, 'the percents were saved with the sector read; they are not live prices');
+  }
+  if (key === 'calendar') { aged('dates ', state.econMeta, state.snapFetchedAt); aged('Diversify ', state.income?._meta, state.incomeFetchedAt); }
+  if (key === 'radar' && state.radar?._meta) {
+    const day = state.radar.ptDate, now = ptPartsOf(queueNow()).iso;
+    if (day && day !== now && day !== chanBoardSession()) say(`list ${ddDay(day)}`, 'one list is made per day; this one is from another session');
+    aged('', state.radar._meta, state.radarFetchedAt);
+  }
   if (key === 'brief') aged('', state.dailyMeta, state.dailyFetchedAt);
   return out.join(' · ');
 }
@@ -3788,11 +3761,30 @@ function todayCardPoFull(s) {
  * `earningsDate` is a display string ("Aug 26, '26") and `daysToEarnings` is
  * relative to a fetch time we would have to re-derive. Names without it are
  * counted and named rather than dropped silently. */
+function todayCardTable(el, rows, empty, opt = {}) {
+  if (!el) return;
+  const more = state.todayMore || (state.todayMore = {}), cut = !more[opt.key] && rows.length > TODAY_CARD_ROWS ? TODAY_CARD_ROWS : rows.length;
+  for (const r of rows) tableAssertRow(r.cells, opt.cols, 'TODAY_CARD_ROW_CELL_MISMATCH', r.key);
+  el.dataset.all = rows.map(r => r.key).join();   // every row, shown or folded
+  const n = document.getElementById(opt.key + '-n'); if (n) n.textContent = rows.length || '';
+  todayCardPut(el, (rows.length ? `<table class="chbtab"><tbody>${rows.slice(0, cut).map(r => `<tr${r.tip ? ` title="${esc(ddText(r.tip))}"` : ''}>${r.cells.map((c, i) => `<td${i && i === opt.cols - 1 ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>${
+    cut < rows.length ? `<button class="chbmore" onclick="state.todayMore['${opt.key}']=true;renderToday()">${rows.length - cut} more ▸</button>` : ''}`
+    : `<div class="chbempty">${empty}</div>`) + (opt.note ? `<div class="tdnote">${opt.note}</div>` : ''));
+}
+const TODAY_CARD_ROWS = 8;   // rows shown before "N more"
+const todayCardTk = t => `<a class="tk" href="#ticker/${encodeURIComponent(t)}">${esc(t)}</a>`;
+/** Inside a week, the weekday; past it, the date. */
+function todayCardWhen(iso, today) {
+  const n = today ? isoDayDiff(today, iso) : null;
+  return `<span title="${esc(ddDay(iso))}">${n === 0 ? 'Today' : n > 0 && n < 7 ? deadlineLabel(iso).slice(0, 3) : esc(ddDay(iso))}</span>`;
+}
+
+/** The calendar's next five, then the Diversify events that reach Today. An ex-dividend the
+ *  five already list is one fact and prints once. */
 function renderCalendar() {
   const el = document.getElementById('calendar');
-  const cb = document.getElementById('cal-badges');
-  if (cb) cb.innerHTML = state.econMeta ? renderBadges(state.econMeta, state.snapFetchedAt || Date.now(), 'econ') : '';
-  if (state.errors.econ && !state.stocks) { el.innerHTML = moduleFail(state.errors.econ, 'Calendar'); return; }
+  if (!el) return;
+  if (state.errors.econ && !state.stocks) { todayCardPut(el, moduleFail(state.errors.econ, 'Coming up')); return; }
   if (!state.econ && !state.stocks) return;
 
   const today = state.econ?.asOf || null;
@@ -3826,36 +3818,26 @@ function renderCalendar() {
   items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.kind === 'macro' ? -1 : 1));
   const next5 = items.filter(i => !today || i.date >= today).slice(0, 5);
 
-  if (!next5.length) {
-    el.innerHTML = `<div class="empty-state">No events in the returned horizon touch your names.</div>`;
-    return;
+  const SES = { bmo: 'before the open', amc: 'after the close' };
+  const rows = next5.map(i => i.kind === 'macro'
+    ? { key: i.title, tip: i.note || '', cells: [escD(i.title), `${esc(i.type || 'event')}${i.impact ? ' · ' + esc(i.impact.toLowerCase()) : ''}`, todayCardWhen(i.date, today)] }
+    : i.kind === 'exdiv' ? { key: i.ticker, tip: 'own the shares before this date to receive the payment', cells: [todayCardTk(i.ticker), 'Ex-dividend', todayCardWhen(i.date, today)] }
+    : { key: i.ticker, tip: i.session === undefined ? 'this row carries no earningsSession field: an older Worker' : i.session === 'bmo' || i.session === 'amc' ? '' : `the Worker could not classify the session from ${i.ts}; assume the prior close is the deadline`,
+      cells: [todayCardTk(i.ticker), `Earnings · ${SES[i.session] || (i.session === undefined ? 'time not published' : 'time unknown, assume before the open')}${i.isEstimate === true ? ' · <span title="Yahoo flags this date as an estimate">est.</span>' : ''}`, todayCardWhen(i.date, today)] });
+  const listed = new Set(next5.filter(i => i.kind === 'exdiv').map(i => i.ticker));
+  for (const { ticker, event, row } of divEvents()) {
+    if (event === 'exDivUpcoming' && listed.has(ticker)) continue;
+    const say = event === 'payoutHigh' ? `Payout ${isNum(row.payoutRatio) ? row.payoutRatio.toFixed(1) + '%' : 'high'}`
+      : event === 'inAddZone' ? `${fmt(row.price)}, at or below your ${fmt(row.addBelow)}`
+      : event === 'exDivUpcoming' ? 'Ex-dividend' : event === 'cut' ? `Distribution cut${isNum(row.cutPct) ? ` ${row.cutPct}%` : ''}` : esc(event);
+    rows.push({ key: ticker + ':' + event, tip: 'from Diversify', cells: [todayCardTk(ticker), say, event === 'exDivUpcoming' && row.exDivDate ? todayCardWhen(row.exDivDate, today) : absent('this event has no date')] });
   }
-
-  const rows = next5.map(i => {
-    const days = today ? isoDayDiff(today, i.date) : null;
-    const when = days == null ? esc(ddDay(i.date))
-      : days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days}d`;
-    if (i.kind === 'macro') {
-      return `<div class="lv evt${i.impact === 'HIGH' ? ' hot' : ''}" title="${esc(i.note || '')}">
-        <b>${esc(when)}</b> · ${escD(i.title)}
-        <span class="tag">${esc(i.type || 'event')}${i.impact ? ' · ' + esc(i.impact.toLowerCase()) : ''}</span></div>`;
-    }
-    if (i.kind === 'exdiv') {
-      return `<div class="lv evt" title="${esc('ex-dividend date from your Diversify sleeve — own the shares before this date to receive the payment')}">
-        <b>${esc(when)}</b> · <span class="tk" onclick="goTicker('${esc(i.ticker)}')">${esc(i.ticker)}</span> ex-dividend
-        <span class="tag">sleeve</span></div>`;
-    }
-    return `<div class="lv evt${days != null && days <= 7 ? ' hot' : ''}">
-      <b>${esc(when)}</b> · <span class="tk" onclick="goTicker('${esc(i.ticker)}')">${esc(i.ticker)}</span> earnings
-      ${sessionTag(i)} ${estimateTag(i)}</div>`;
-  }).join('');
-
   const notes = [];
-  if (noTs) notes.push(`${noTs} watchlist name${noTs === 1 ? '' : 's'} omitted — no earningsTs on the row to place them on a date.`);
-  if (sessionFieldAbsent) notes.push(`${sessionFieldAbsent} row${sessionFieldAbsent === 1 ? '' : 's'} carry no earningsSession field — the deployed Worker predates it.`);
-
-  el.innerHTML = `<div class="strip col">${rows}</div>${
-    notes.length ? `<div class="empty-state" style="margin-top:8px">${notes.map(esc).join('<br />')}</div>` : ''}`;
+  if (state.errors.econ) notes.push('Fed and economic dates unavailable');
+  if (state.errors.income) notes.push('Diversify unavailable');
+  if (noTs) notes.push(`${noTs} name${noTs === 1 ? '' : 's'} left out: no report time`);
+  if (sessionFieldAbsent) notes.push(`${sessionFieldAbsent} with no session timing from this Worker`);
+  todayCardTable(el, rows, 'Nothing ahead in the dates returned', { key: 'calendar', cols: 3, note: notes.join(' · ') });
 }
 
 /** BMO/AMC. Three distinct answers, and a fourth for the field not existing. */
@@ -3899,44 +3881,28 @@ function etDateOf(iso) {
 
 function renderLevels() {
   const el = document.getElementById('levels');
-  if (!state.stocks) { if (state.errors.shared) el.innerHTML = moduleFail(state.errors.shared, 'Levels watch'); return; }
+  if (!state.stocks) { if (state.errors.shared) todayCardPut(el, moduleFail(state.errors.shared, 'Near a level')); return; }
   const rows = Object.values(state.stocks)
     .filter(s => isNum(s.levelPct) && s.levelKind && Math.abs(s.levelPct) <= AT_LEVEL_PCT)
     .sort((a, b) => Math.abs(a.levelPct) - Math.abs(b.levelPct));
-
-  el.innerHTML = rows.length
-    ? `<div class="strip">${rows.map(s => {
-        const isSup = s.levelKind === 'support';
-        const above = s.levelAbove === true;
-        const cls = isSup ? (above ? 'lvl-hold' : 'lvl-break') : (above ? 'lvl-break-up' : 'lvl-cap');
-        return `<div class="lv" title="${esc(
-          `Price $${fmt(s.price)} is ${s.levelPct.toFixed(1)}% ${above ? 'above' : 'below'} ${s.levelKind} $${fmt(s.levelPrice)}.`)}">
-          <span class="tk" onclick="goTicker('${esc(s.symbol)}')">${esc(s.symbol)}</span>
-          <span class="${cls}">${above ? '▲' : '▼'} ${s.levelPct.toFixed(1)}%</span>
-          <span style="color:var(--ink-3)">${isSup ? 'sup' : 'res'} ${esc(fmt(s.levelPrice))}</span></div>`;
-      }).join('')}</div>`
-    : `<div class="empty-state">No watchlist name is within ${AT_LEVEL_PCT}% of its key level right now.
-       ${Object.keys(state.stocks).length} names checked.</div>`;
+  todayCardTable(el, rows.map(s => {
+    const sup = s.levelKind === 'support', above = s.levelAbove === true;
+    return { key: s.symbol, tip: `price ${fmt(s.price)}`, cells: [todayCardTk(s.symbol),
+      `<span class="${sup ? (above ? 'lvl-hold' : 'lvl-break') : (above ? 'lvl-break-up' : 'lvl-cap')}">${above ? '▲' : '▼'} ${Math.abs(s.levelPct).toFixed(1)}%</span> ${above ? 'above' : 'below'} ${esc(s.levelKind)}`, esc(fmt(s.levelPrice) ?? 'n/p')] };
+  }), `None within ${AT_LEVEL_PCT}% · ${Object.keys(state.stocks).length} checked`, { key: 'levels', cols: 3 });
 }
 
 function renderMovers() {
   const el = document.getElementById('movers');
-  if (!state.stocks) { if (state.errors.shared) el.innerHTML = moduleFail(state.errors.shared, 'Your movers'); return; }
+  if (!state.stocks) { if (state.errors.shared) todayCardPut(el, moduleFail(state.errors.shared, 'Your movers')); return; }
   /* Null is guarded before the comparison: a row with no changePct is not a
    * row that moved 0%, and must not be filtered as though it were. */
-  const rows = Object.values(state.stocks)
-    .filter(s => isNum(s.changePct) && Math.abs(s.changePct) >= 3)
+  const all = Object.values(state.stocks), noChange = all.filter(s => !isNum(s.changePct)).length;
+  const rows = all.filter(s => isNum(s.changePct) && Math.abs(s.changePct) >= 3)
     .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
-  const noChange = Object.values(state.stocks).filter(s => !isNum(s.changePct)).length;
-
-  el.innerHTML = rows.length
-    ? `<div class="strip">${rows.map(s => `<div class="lv">
-        <span class="tk" onclick="goTicker('${esc(s.symbol)}')">${esc(s.symbol)}</span>
-        <span class="${s.changePct > 0 ? 'up' : 'dn'}">${s.changePct > 0 ? '▲ +' : '▼ '}${s.changePct.toFixed(2)}%</span>
-        <span style="color:var(--ink-3)">${esc(fmt(s.price))}</span></div>`).join('')}</div>`
-      + (noChange ? `<div class="empty-state" style="margin-top:8px">${noChange} name${noChange === 1 ? '' : 's'} carry no changePct and were not assessed.</div>` : '')
-    : `<div class="empty-state">No watchlist name has moved ±3% or more.
-       ${Object.keys(state.stocks).length - noChange} names assessed${noChange ? `, ${noChange} with no changePct` : ''}.</div>`;
+  todayCardTable(el, rows.map(s => ({ key: s.symbol, tip: `price ${fmt(s.price)}`,
+    cells: [todayCardTk(s.symbol), `<span class="${s.changePct > 0 ? 'up' : 'dn'}">${s.changePct > 0 ? '▲ +' : '▼ '}${s.changePct.toFixed(2)}%</span>`] })),
+    `None moved 3% · ${all.length - noChange} checked`, { key: 'movers', cols: 2, note: noChange ? `${noChange} not checked: no day change` : '' });
 }
 
 /* ── Radar: off-watchlist discovery ───────────────────────────────────────── */
@@ -3946,114 +3912,44 @@ function renderMovers() {
  * a tab switch — a discovery list that changed every time you looked at it
  * would not be a list of the day's candidates. */
 function renderRadar() {
-  const el = document.getElementById('radar');
-  const count = document.getElementById('radar-count');
-  const note = document.getElementById('radar-note');
-  const badges = document.getElementById('radar-badges');
+  const el = document.getElementById('radar'), count = document.getElementById('radar-count');
   if (!el) return;
-  if (badges) badges.innerHTML = state.radar?._meta ? renderBadges(state.radar._meta, state.radarFetchedAt, 'radar') : '';
-
-  if (state.errors.radar) {
-    const e = state.errors.radar;
-    /* A 404 here means the deployed Worker predates /api/radar — field-absent,
-     * its own named state, not "no candidates". */
-    el.innerHTML = e.kind === 'http' && e.status === 404
-      ? `<div class="empty-state">This Worker does not publish <code>/api/radar</code> yet — the endpoint
-         returned 404. That is a missing endpoint, not an empty radar: nothing can be said about today's
-         candidates from here.</div>`
-      : moduleFail(e, 'Radar');
-    if (count) count.textContent = '· unavailable';
-    if (note) note.innerHTML = '';
-    return;
-  }
-  const r = state.radar;
+  const say = (t, tip) => { if (count) count.textContent = ''; todayCardPut(el, `<div class="chbempty" title="${esc(ddText(tip || ''))}">${t}</div>`); };
+  const e = state.errors.radar, r = state.radar;
+  /* A 404 is an older Worker: a missing endpoint, not "no candidates". */
+  if (e) return e.kind === 'http' && e.status === 404 ? say('Not published by this Worker', '/api/radar answered 404') : todayCardPut(el, moduleFail(e, 'Radar'));
   if (!r) return;
+  /* A refusal says the gates could not be applied, which is not "nothing cleared them". */
+  if (r.refused === true || (r.candidates == null && r.reason)) return say(`Refused today: ${escD(r.reason || 'no reason given')}`, 'the Worker could not apply its gates');
+  if (!Array.isArray(r.candidates)) return say('Could not be read: no candidate list', `keys on the payload: ${Object.keys(r).join(', ')}`);
 
-  /* The refusal shape: the Worker declined to produce a list and said why. */
-  if (r.refused === true || (r.candidates == null && r.reason)) {
-    el.innerHTML = `<div class="empty-state">Radar refused to publish today — <b>${escD(r.reason || 'no reason given')}</b>.
-      A refusal is a finding: it says the gates could not be applied, which is different from nothing clearing them.</div>`;
-    if (count) count.textContent = '· refused';
-    if (note) note.innerHTML = '';
-    return;
-  }
-  if (!Array.isArray(r.candidates)) {
-    el.innerHTML = `<div class="empty-state">The payload carries no <code>candidates</code> array
-      (keys: <code>${esc(Object.keys(r).join(', '))}</code>). Nothing is rendered rather than an
-      empty list — an absent field and an empty list are different claims.</div>`;
-    if (count) count.textContent = '· malformed';
-    return;
-  }
-
-  const cands = r.candidates;
-  const g = r.gates || {};
-
-  /* Sources that failed. `complete: false` means the list is real but partial,
-   * and the payload names which source is down — rendered WITH the candidates
-   * that did clear, never instead of them. */
-  const down = (r.sources || []).filter(s => s && s.ok === false);
-  const incomplete = r.complete === false;
-
-  const rows = cands.length ? cands.map(c => {
-    const chg = isNum(c.chgPct) ? c.chgPct : null;
-    const adopted = state.asked?.includes(c.ticker);
-    const busy = radarUi.adopting === c.ticker;
-    const err = radarUi.errors[c.ticker];
-    return `<div class="lv radar-row">
-      <div class="rr-top">
-        <a class="tk" href="#ticker/${encodeURIComponent(c.ticker)}"
-           title="${esc(c.ticker + (c.name ? ' — ' + c.name : ''))} → its ticker page">${esc(c.ticker)}</a>
-        <span class="rr-why">${escD(c.why || '')}</span>
-        <span class="rr-right">
-          <span class="lanechip ${c.lane === 'sector' ? 'sector' : 'mover'}"
-                title="${esc('source: ' + (c.source || 'not published') + (c.sector ? ' · ' + c.sector : '')
-                  + (g.moverSlots != null ? ` · slots: ${g.moverSlots} mover / ${g.sectorSlots} sector` : ''))}">${esc(c.lane || 'n/p')}</span>
-          <span class="m10">${isNum(c.price) ? fmt(c.price) : absent('price not published')}</span>
-          ${chg == null ? absent('chgPct not published')
-            : `<span class="${chg > 0 ? 'up' : chg < 0 ? 'dn' : 'flat'}">${chg > 0 ? '▲ +' : chg < 0 ? '▼ ' : '■ '}${chg.toFixed(2)}%</span>`}
-          ${adopted
-            ? `<span class="m10 up" title="${esc('already on the watchlist — it is in the shared sweep both dashboards read')}">✓ on watchlist</span>`
-            : `<button class="btn" onclick="adoptTicker('${esc(c.ticker)}')" ${busy ? 'disabled' : ''}
-                 title="${esc('reads the CURRENT server list, appends this name and saves it. Adoption grows the sweep universe BOTH dashboards share — this watchlist seeds the crons, the batch endpoints and the scan exclusions.')}">${busy ? 'adding…' : '+ watch'}</button>`}
-        </span>
-      </div>
-      ${err ? `<div class="m10 dn" style="margin-top:4px">add failed: ${esc(err)}</div>` : ''}
-      ${radarUi.adopted[c.ticker] ? `<div class="m10 up" style="margin-top:4px">${esc(radarUi.adopted[c.ticker])}</div>` : ''}
-    </div>`;
-  }).join('') : '';
-
-  el.innerHTML = (cands.length
-      ? `<div class="strip col">${rows}</div>`
-      : `<div class="empty-state">Nothing cleared the gates today${isNum(r.considered) ? ` — ${r.considered} names considered` : ''}.
-         That is a finding, not a gap: the gates are cap > $${((g.minMarketCap ?? 0) / 1e9).toFixed(0)}B,
-         price > $${g.minPrice ?? '—'}, avg $-volume > $${((g.minAvgDollarVolume ?? 0) / 1e6).toFixed(0)}M
-         and a listed chain with ≥ ${g.minChainOpenInterest ?? '—'} OI.</div>`)
-    + (incomplete
-      ? `<div class="empty-state" style="margin-top:8px;border-color:rgba(244,183,64,0.4);color:var(--amber)">
-         <b>Partial list</b> — the Worker reports <code>complete: false</code>.
-         ${down.length ? `Down: ${down.map(s => `<b>${esc(s.name)}</b>${s.reason ? ` (${escD(s.reason)})` : ''}`).join(', ')}.` : 'No source was named as failing.'}
-         The candidates above are the ones that did clear; names that a down source would have supplied are simply not here.</div>`
-      : '')
-    + (r.funnel ? `<div class="qcut" id="radar-funnel" style="margin-top:8px">
-        <span class="toggle" onclick="document.getElementById('radar-funnel').classList.toggle('open')">of ${
-          isNum(r.considered) ? r.considered : '—'} considered — show the funnel ▸</span>
-        <div class="list">${Object.entries(r.funnel).map(([k, v]) =>
-          `<span class="c" style="font-family:var(--mono);font-size:10px;background:var(--bg-2);border:1px solid var(--line);border-radius:4px;padding:3px 7px">${esc(k)} <b>${esc(String(v))}</b></span>`).join('')}
-          ${(r.sources || []).map(s => `<span class="c" style="font-family:var(--mono);font-size:10px;background:var(--bg-2);border:1px solid ${s.ok === false ? 'var(--bear)' : 'var(--line)'};border-radius:4px;padding:3px 7px">${esc(s.name)} ${s.ok === false ? '<b class="dn">down</b>' : `<b>${esc(String(s.rows ?? '—'))}</b> rows`}</span>`).join('')}
-        </div></div>` : '');
-
-  if (count) count.textContent = `· ${cands.length} candidate${cands.length === 1 ? '' : 's'} today`
-    + (isNum(r.considered) ? ` of ${r.considered} considered` : '')
-    + (isNum(r.excludedCount) ? ` · ${r.excludedCount} watchlist names excluded` : '');
-
-  if (note) note.innerHTML = `banked for PT <b>${esc(ddDay(r.ptDate) || 'date n/p')}</b>${
-    isNum(r.ts) ? ` at ${esc(fmtClock(r.ts))}` : ''}${r.cached ? ' · served from the day\'s banked copy' : ''}
-    — one radar per PT date, so this list does not change as you switch tabs.
-    ${g.max != null ? `Cap ${g.max}/day (${g.moverSlots} mover · ${g.sectorSlots} sector), ranked by ${escD(g.rankedBy || 'n/p')}.` : ''}
-    ${g.excludedFrom ? `Names already in <code>${esc(g.excludedFrom)}</code> are excluded by construction.` : ''}`;
+  const cands = r.candidates, down = (r.sources || []).filter(s => s && s.ok === false);
+  if (count) count.textContent = cands.length || '';
+  todayCardPut(el, (cands.length ? `<div class="tdgrid c5">${cands.map(todayCardRadar).join('')}</div>`
+      : `<div class="chbempty">None cleared the gates${isNum(r.considered) ? ` · ${r.considered} considered` : ''}</div>`)
+    + (r.complete === false ? `<div class="tdline amb" style="margin-top:8px">Partial list: ${down.length ? down.map(s => `${esc(s.name)} down${s.reason ? ` (${escD(s.reason)})` : ''}`).join(', ') : 'no source named'}</div>` : ''));
 }
 
-const radarUi = { adopting: null, errors: {}, adopted: {} };
+/** One candidate. The Worker's own one-line why and the add sit behind the click. */
+function todayCardRadar(c) {
+  const sym = esc(c.ticker), chg = isNum(c.chgPct) ? c.chgPct : null, listed = state.asked?.includes(c.ticker);
+  const busy = Boolean(radarUi.adopting) || Boolean(wlMutation), err = radarUi.errors[c.ticker], ok = radarUi.adopted[c.ticker];
+  const add = listed ? '<div class="tdline up">✓ on the watchlist</div>'
+    : radarUi.ask === c.ticker ? `<div class="csask"><div class="wlconsent">${TODAY_CARD_ADD}</div>
+        <button class="btn" ${busy ? 'disabled' : ''} onclick="adoptTicker('${sym}')">${radarUi.adopting === c.ticker ? 'adding…' : `add ${sym}`}</button>
+        <button class="linkbtn" ${busy ? 'disabled' : ''} onclick="radarUi.ask=null;renderRadar()">cancel</button></div>`
+    : `<div><button class="linkbtn" ${busy ? 'disabled' : ''} onclick="radarUi.ask='${sym}';renderRadar()">+ watch</button></div>`;
+  return `<details class="chbcard tdradar" data-radar="${sym}" ${(state.radarOpen || []).includes(c.ticker) ? 'open' : ''} ontoggle="todayCardKeep('radarOpen','${sym}',this.open)">
+    <summary><div class="chbhd"><a class="tk" href="#ticker/${encodeURIComponent(c.ticker)}">${sym}</a><b class="${chg > 0 ? 'up' : chg < 0 ? 'dn' : ''}">${chg == null ? absent('chgPct not published') : fmtPct(chg, 1)}</b></div>
+      <div class="nm">${c.name ? esc(c.name) : absent('no name on this row', 'name n/p')} · ${isNum(c.rvol) ? `${c.rvol}× volume` : absent('rvol not published', 'volume n/p')}</div></summary>
+    <div class="tdfull"><p>${escD(c.why || 'no reason published')}</p><div class="tdprov">${esc(c.lane || 'lane n/p')}${c.sector ? ', ' + esc(c.sector) : ''} · price ${isNum(c.price) ? esc(fmt(c.price)) : 'n/p'} · ${esc(c.source || 'source n/p')}</div>
+      ${add}${err ? `<div class="tdline dn">add failed: ${esc(err)}</div>` : ''}${ok ? `<div class="tdline up">${esc(ok)}</div>` : ''}</div></details>`;
+}
+/* This path makes no /api/quote check: the Radar row already proves the symbol trades. */
+const TODAY_CARD_ADD = `Adds the symbol to the <b>shared</b> watchlist, read by both dashboards and the scheduled jobs.
+  Loading its row then spends one verdict (<b>one Claude call</b>) if none is stored. Nothing spends before you click add.`;
+
+const radarUi = { ask: null, adopting: null, errors: {}, adopted: {} };
 
 /* ═══ THE ONE WATCHLIST WRITE PATH (phase 19) ═══════════════════════════════
  * Three callers — the Radar adopt, the Names add, the Names remove — and ONE
@@ -4185,69 +4081,60 @@ async function adoptTicker(sym) {
     console.warn('[radar] adopt %s failed · %s', sym, e.message);
   } finally {
     radarUi.adopting = null;
+    radarUi.ask = null;
     renderRadar();
   }
 }
 
 /* ── 6. sector heat ───────────────────────────────────────────────────────── */
 
-/* Reads ONLY the cached snapshot. `?refresh=1` — and a cold `/market/sectors`
- * with no params — can spend a Claude call, and nothing on page load is allowed
- * to spend. An empty cache therefore renders as an empty cache. */
+/* THE PERCENTS ARE PART OF THE GENERATED RECORD, not a price feed (Amber, 2027-01-01): the
+ * 06:00 PT job saves them with the text, before the open, so they are usually the PREVIOUS
+ * session's moves. The section therefore always names the session and the write time. This
+ * page sends ?cached=1 only; nothing here can spend. */
+const TODAY_CARD_SECTOR = { XLK: 'Tech', XLF: 'Financials', XLE: 'Energy', XLV: 'Health', XLY: 'Discretionary', XLP: 'Staples', XLI: 'Industrials', XLB: 'Materials', XLRE: 'Real estate', XLC: 'Comm', XLU: 'Utilities' };
+const TODAY_CARD_HEAT = 50;   // % of the hue at the day's largest move: the most that keeps the text at AA
+const todayCardSectorStale = p => p.stale === true || (!('stale' in p) && isNum(p.ts) && isNum(p._meta?.ttlSeconds) && Date.now() - p.ts > p._meta.ttlSeconds * 1000);
+/** The session a record's percents belong to: its own day once that session had opened. */
+function todayCardSectorDay(ts) {
+  if (!isNum(ts) || ts <= 0) return null;
+  const p = ptPartsOf(ts);
+  return tradingDayStatusIso(p.iso).open && p.minutes >= PT_MORNING_END ? p.iso : prevTradingDayIso(p.iso);
+}
+const todayCardSectorList = () => { const p = state.sectors; return p && p.empty !== true && Array.isArray(p.sectors) && p.sectors.length ? p.sectors : null; };
+
 function renderSectors() {
-  const el = document.getElementById('sectors');
-  const det = document.getElementById('sector-detail');
-  const b = document.getElementById('sectors-badges');
-  if (b) b.innerHTML = state.sectorsMeta ? renderBadges(state.sectorsMeta, state.sectorsFetchedAt, 'sectors') : '';
-
-  if (state.errors.sectors) { el.innerHTML = moduleFail(state.errors.sectors, 'Sector heat'); det.innerHTML = ''; return; }
-  const p = state.sectors;
+  const el = document.getElementById('sectors'), det = document.getElementById('sector-detail');
+  if (!el) return;
+  if (state.errors.sectors) { todayCardPut(el, moduleFail(state.errors.sectors, 'Sectors')); todayCardPut(det, ''); return; }
+  const p = state.sectors, list = todayCardSectorList();
   if (!p) return;
-
-  const list = Array.isArray(p.sectors) ? p.sectors : null;
-  if (p.empty === true || !list || !list.length) {
-    el.innerHTML = `<div class="empty-state">No sector snapshot is banked yet${
-      p._meta?.note ? ` — the Worker says: ${escD(p._meta.note)}` : ''}.<br />
-      This page reads <code>?cached=1</code> only. Refreshing the sector board spends a Claude call
-      against the daily ceiling, so nothing here triggers it on load — the strip stays empty until
-      the 4-hourly cron banks one.</div>`;
-    det.innerHTML = '';
+  if (!list) {
+    const why = p.reason || p._meta?.note || '';
+    todayCardPut(el, `<div class="chbempty" title="${esc(ddText(why))}">${/could not be read/.test(why) ? 'The stored sector read could not be read'
+      : 'No sector read stored: the 06:00 PT briefing job or an explicit refresh writes it'}</div>`);
+    todayCardPut(det, '');
     return;
   }
-
-  el.innerHTML = `<div class="heat">${list.map((s, i) => {
-    const c = s.changePct;
-    const cls = !isNum(c) ? 'dim' : c > 0 ? 'up' : c < 0 ? 'dn' : 'flat';
-    const txt = !isNum(c) ? '—' : `${c > 0 ? '+' : ''}${c.toFixed(1)}`;
-    return `<div class="h${state.openSector === i ? ' on' : ''}" onclick="toggleSector(${i})"
-      title="${esc(s.sector || '')}${isNum(c) ? '' : ' — changePct not present in the payload'}">
-      <span class="s">${esc(s.etf || s.sector || '?')}</span><b class="${cls}">${esc(txt)}</b></div>`;
-  }).join('')}</div>`;
+  const max = Math.max(0, ...list.filter(s => isNum(s.changePct)).map(s => Math.abs(s.changePct)));
+  const tiles = list.map((s, i) => ({ s, i })).sort((a, b) => (b.s.changePct ?? -Infinity) - (a.s.changePct ?? -Infinity) || a.i - b.i);
+  todayCardPut(el, `<div class="tdheat">${tiles.map(({ s, i }) => {
+    const c = isNum(s.changePct) ? s.changePct : null, k = c && max ? Math.abs(c) / max * TODAY_CARD_HEAT : 0;
+    return `<button class="tdtile" aria-expanded="${state.openSector === i}" title="${esc(`${s.sector || s.etf}${s.etf ? ` (${s.etf})` : ''}${c == null ? ': no percent on this record' : ''}`)}" onclick="toggleSector(${i})"${
+      k ? ` style="background:color-mix(in srgb, var(--${c > 0 ? 'bull' : 'bear'}) ${k.toFixed(1)}%, var(--bg-2))"` : ''}><span>${esc(TODAY_CARD_SECTOR[s.etf] || s.sector || s.etf || '?')}</span><b>${c == null ? '—' : fmtPct(c, 1)}</b></button>`;
+  }).join('')}</div>`);
   renderSectorDetail();
 }
 
-/* The popover reads the payload already in hand — clicking costs no fetch. */
+/* The detail reads the payload already in hand: a click costs no fetch. */
 function renderSectorDetail() {
-  const det = document.getElementById('sector-detail');
-  const list = state.sectors?.sectors;
-  const i = state.openSector;
+  const det = document.getElementById('sector-detail'), s = todayCardSectorList()?.[state.openSector];
   if (!det) return;
-  if (i == null || !Array.isArray(list) || !list[i]) { det.innerHTML = ''; return; }
-  const s = list[i];
-  const pick = (k, cls, label) => {
-    const v = s[k];
-    if (!v || (!v.ticker && !v.reason)) {
-      return `<div class="pick"><span class="k ${cls}">${label}</span><span class="dim">not published for this sector</span></div>`;
-    }
-    return `<div class="pick"><span class="k ${cls}">${label}</span>${
-      v.ticker ? `<span class="tk lv" style="border:0;background:none;padding:0" onclick="goTicker('${esc(v.ticker)}')">${esc(v.ticker)}</span> — ` : ''}${escD(v.reason || '')}</div>`;
-  };
-  det.innerHTML = `<div class="sector-pop">
-    <div class="st">${esc(s.sector || s.etf || 'Sector')} ${s.etf ? `<span class="m10">${esc(s.etf)}</span>` : ''}</div>
-    ${s.summary ? esc(s.summary) : `<span class="dim">no summary published for this sector</span>`}
-    ${pick('opportunity', 'opp', 'Opportunity')}
-    ${pick('avoid', 'avd', 'Avoid')}
-  </div>`;
+  if (!s) { todayCardPut(det, ''); return; }
+  const pick = (k, t) => { const v = s[k]; return [t, v && (v.ticker || v.reason) ? `${v.ticker ? todayCardTk(v.ticker) + ' — ' : ''}${escD(v.reason || '')}` : absent('not published for this sector')]; };
+  todayCardPut(det, `<div class="chbcard tdbrief" style="margin-top:12px"><div class="chbhd"><b class="tdhl">${esc(s.sector || s.etf || 'Sector')}</b><span class="nm">${esc(s.etf || '')}</span></div>
+    ${todayCardSectorStale(state.sectors) ? `<div class="tdline amb">written ${esc(ddStamp(state.sectors.ts) || 'date n/p')}</div>` : ''}
+    <div class="tdfull" style="margin:0">${s.summary ? escD(s.summary) : '<span class="dim">no summary published for this sector</span>'}</div>${todayCardDl([pick('opportunity', 'Opportunity'), pick('avoid', 'Avoid')], 'chbdt')}</div>`);
 }
 
 function toggleSector(i) {
@@ -6030,8 +5917,29 @@ function toggleCutCard(sym) {
   renderQueue();
 }
 
+/** The tab's one collapsed section. Six short paragraphs; the last is this run's own facts. */
+function todayCardFold() {
+  const el = document.getElementById('today-fold');
+  if (!el || !state.stocks) return;
+  const q = buildQueue(), cs = calendarSource(), R = state.radar || {}, g = R.gates || {};
+  const names = l => l.map(r => esc(r.sym)).join(', ');
+  const hold = q.scored.filter(r => r.tier == null && r.recRank === 0), none = q.scored.filter(r => r.tier == null && r.recRank == null);
+  const body = [
+    `<b>Act on.</b> In order: earnings deadlines today, reports to react to, a beat the market sold, a price at or through its level or stop, then within ${AT_LEVEL_PCT}% of a level. Those always show. The strongest remaining BUY and SELL verdicts fill up to ${QUEUE_CAP} cards. The options play takes no card's place.`,
+    `<b>Prices.</b> One reading, 15 minutes delayed. A card says where that price is against the level, never when it got there. “Near a level” is within ${AT_LEVEL_PCT}%; “Your movers” is 3% or more.`,
+    '<b>Deadlines.</b> 13:00 PT, the market close: the day before a report that comes before the open, the same day for one after the close. When the timing is unknown the earlier one is assumed.',
+    '<b>Briefs and sectors.</b> Written by scheduled jobs at 06:00, 07:15, 11:30 and 13:15 PT, never by opening this page. The two points are the first two sentences. Sector percents are saved by the 06:00 job, so they usually show the session before; the strongest colour is that set\'s largest move.',
+    `<b>Radar.</b> One list a day of names off your watchlist${g.max != null ? `, at most ${g.max} (${g.moverSlots} movers, ${g.sectorSlots} sector picks): over $${((g.minMarketCap ?? 0) / 1e9).toFixed(0)}B in size, $${g.minPrice ?? '—'} a share, $${((g.minAvgDollarVolume ?? 0) / 1e6).toFixed(0)}M traded a day and ${g.minChainOpenInterest ?? '—'} open options` : ''}.${
+      R.funnel ? ` ${isNum(R.considered) ? R.considered : '—'} considered; removed by ${Object.entries(R.funnel).filter(([k, v]) => k !== 'selected' && v).map(([k, v]) => `${esc(k)} ${esc(String(v))}`).join(', ') || 'nothing'}.` : ''}`,
+    `<b>This run.</b> ${q.core.length} by clock, level or stop, ${q.fills.length} of ${q.fillPool.length} verdict fills. Next session ${esc(ddDay(q.nextIso))}, by ${cs.ok ? `the NYSE calendar (through ${esc(ddDay(cs.through) ?? 'n/p')})` : `<span class="amb">${escD(cs.reason)}</span>`}.${
+      hold.length ? ` HOLD, so not ranked: ${names(hold)}.` : ''}${none.length ? ` No verdict on file: ${names(none)}.` : ''} ${escD(printTapeNote(q).replace(/^print/, 'Print'))}.`,
+  ];
+  todayCardPut(el, chanBoardFold('today', 'How this page works', body));
+}
+
 function renderToday() {
   todayCardReage();
+  todayCardFold();
   renderQueue();
   renderRegime();
   renderBrief();
@@ -9181,24 +9089,6 @@ function divSetAddBelow(t, raw) {
   });
 }
 
-/* ── Today integration: quiet, and ABSENT when there is nothing ───────────── */
-
-function renderDivEventsOnToday() {
-  const host = document.getElementById('div-events-today');
-  if (!host) return;
-  const evs = divEvents();
-  if (!evs.length) { host.innerHTML = ''; return; }   // absence is the quiet state
-  const label = { cut: 'cut', payoutHigh: 'payout', inAddZone: 'add zone', exDivUpcoming: 'ex-div' };
-  host.innerHTML = `<div class="divevents"><span class="m10">from your sleeve — this tab is otherwise quiet</span><br />
-    ${evs.map(({ ticker, event, row }) => {
-      const detail = event === 'payoutHigh' ? (isNum(row.payoutRatio) ? `${row.payoutRatio.toFixed(1)}% payout` : 'payout high')
-        : event === 'inAddZone' ? `${fmt(row.price)} at or below your ${fmt(row.addBelow)}`
-        : event === 'exDivUpcoming' ? `ex-div ${esc(ddDay(row.exDivDate))}${isNum(row.exDivDaysAway) ? ` in ${row.exDivDaysAway}d` : ''}`
-        : event === 'cut' ? `distribution cut${isNum(row.cutPct) ? ` ${row.cutPct}%` : ''}` : event;
-      return `<span class="evtag ${esc(event)}">${esc(label[event] || event)}</span><a class="tk" style="color:var(--cyan)" href="#ticker/${encodeURIComponent(ticker)}">${esc(ticker)}</a> ${detail}`;
-    }).join('<br />')}</div>`;
-}
-
 /* exDivUpcoming names join Today's calendar as dated events. */
 function divCalendarItems() {
   return divRows()
@@ -9226,7 +9116,6 @@ async function loadIncome(reason) {
     state.errors.income = e;
   }
   renderDiversify();
-  renderDivEventsOnToday();
   renderCalendar();
 }
 
@@ -9263,6 +9152,8 @@ const state = {
   daily: null, dailyMeta: null, dailyFetchedAt: null,
   sectors: null, sectorsMeta: null, sectorsFetchedAt: null,
   openSector: null,
+  radarOpen: [],         // Radar cards showing their why and the add
+  todayMore: {},         // Today tables showing past their first rows
   briefOpen: [],         // brief slots showing "Full brief"
   /* Queue expansion state. It lives here rather than as classes on the DOM
    * because renderQueue() replaces its whole subtree via innerHTML on the
