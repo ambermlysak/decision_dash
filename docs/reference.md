@@ -5,7 +5,8 @@ Field-by-field detail moved out of `CLAUDE.md` on 2026-12-31, word for word. `CL
 ## Design contract: full text
 
 1. **Surfaces:** five tabs — **Today** (regime line · action queue · levels watch
-   · Radar · session-brief stack + timeline (06:00 → 07:15 → 11:30 → 13:15) · calendar · your-movers · sector heat strip),
+   · Radar · session briefs (06:00 → 07:15 → 11:30 → 13:15) · calendar · your-movers · sector heatmap; *order and form
+   amended by Amber 2026-12-31, phase 25: see* Today cards *below*),
    **Names**, **Channels**, **Options**, **Diversify** — *amended from four by Amber
    2026-12-17, phase 21: Channels renders the Worker's channel detector* — plus the per-ticker page (hero decision
    block + **5** collapsed evidence groups: Technicals / Fundamentals /
@@ -1382,6 +1383,106 @@ only when it is not the current one. **A decision deadline alone carries its wee
 - Display only: `ptPartsOf`, `etDateOf`, `etIsoOf` and `isoAddDays` still return ISO for keys, sorting,
   comparing and URLs. Hovers that quote a raw field, and console lines, keep the raw value.
 
+## Today cards (phase 25)
+
+- **Order:** top line, market line, Session briefs, Act on, Near a level / Your movers / Coming up, Radar,
+  Sectors, *How this page works* (one fold, six short paragraphs, the last being this run's own facts).
+- **Top line** (`todayCardTop()`): the batch's fetch date and time, the last session, every payload's source tag
+  once. `todayCardOwn()` gives a section its own time only when its data is from another session or past its TTL.
+- **Market line:** stance pill, VIX, 10Y, SPY against its 200-day, days to CPI, days to Fed. The VIX term
+  structure is VIX's hover. Futures and the PPI/PCE countdown are no longer shown.
+- **Brief states** (`todayCardBriefState()`; the reason is the line's hover):
+
+| state | the card says |
+|---|---|
+| `today` | headline and two points; the 07:15 record has no headline field, so points only |
+| 06:00 record with `snapshotStale: true` | adds *written <date>*, amber |
+| `pending` | *Due 11:30 PT* |
+| `pending-retry` (07:15 to 07:35) | *Due by 07:30 PT* |
+| `missing`, `not-written` | *Not written*, with different reasons |
+| 06:00 missing and the Worker says it could not be read | *Could not be read* |
+| `absent-unproven` | *None, cause unknown* |
+| `field-absent` | *Not published* |
+| `generating` | *Being written*; on a Worker that sends `snapshotStale`, *Not written yet* |
+| `refused` (`eod.complete === false`) | *Could not be generated* |
+| `other-day` | *Not written* or *Due …*, then *last written <date>* |
+| `undated` | *Day not confirmed*, with the record |
+| `held` | *Held in this browser*, with the record |
+| `unknown-schema` | *Not read: schema N* |
+| `no-session` | one line replaces the four cards: *No session today: weekend* or *NYSE holiday* |
+| 07:15 `degraded` | *Some sources were down*, with the record |
+| 07:15 `truncated` / `refused` / `generation-failed` | *Cut off, so discarded* / *The Worker declined* / *Generation failed* |
+| 07:15 `inconsistent` | *Record flags disagree* |
+| a record with no body | *No text on this record* |
+
+- **The points are the body's first two sentences**, cut at a sentence end followed by a capital. *Full brief* holds
+  the whole text, the 07:15 record's inputs and flags, the write time and the source line.
+- **`loading` changed meaning on 2027-01-01.** That Worker sends `loading: true` whenever no briefing is stored and
+  starts nothing. `snapshotStale` in the payload is how this page tells the two Workers apart.
+- **Act on:** `todayCardQueue()` and `todayCardPrint()` draw `buildQueue()`'s rows in its order. Open *Why* panels live
+  in `state.queueOpenSyms` and `state.printTapeOpenSyms`. A cut chip opens as the same card; its *Why* click folds it.
+- **Coming up** is the calendar's five items plus the Diversify events. An ex-dividend already in the five is not
+  repeated.
+- **Radar's add** was one click until phase 25; it is now *+ watch*, the spend wording, then *add*.
+- **Sectors:** `/api/market/sectors?cached=1`. The percents were saved with the text by the 06:00 PT job, so they are
+  normally the previous session's. `todayCardSectorDay()` names the write day only if that session had opened by then.
+  Colour runs to 50% of the hue at that record's largest absolute move; worst measured text contrast 5.15:1
+  (full green), 7.13:1 (full red). Tiles sort best to worst; a missing percent is last, with a dash.
+- **Channels:** watchlist rows are expected to carry today's bar from 06:50 PT, 20 minutes after the open (Amber,
+  2027-01-01). The top line's *last session* still changes at 06:30.
+
+### Spend rules in full
+
+*Moved from CLAUDE.md on 2027-01-01, unchanged except that `/api/daily` and the sector route no longer spend on a plain GET.*
+
+- **AI spend on load — the rule and its ONE exception (amended phase 9).** The
+  rule was "nothing on any page spends a Claude call on load". It is now:
+  **nothing spends on load, EXCEPT the ticker page, which generates a verdict
+  when the store holds no record for the current trading day.** That one path is
+  `POST /api/ai/synthesis/:ticker` from `maybeAutoVerdict()`. Everything else —
+  `/api/earnings`, `/market/sectors` uncached — stays button-only and is never
+  wired to load. The exception is bounded by four guardrails, all tested:
+  one attempt per ticker per page session (`verdictAutoTried`), one in-flight
+  generation per ticker (`verdictJobs` — rapid re-loads join it rather than
+  spending again), never on an unknown state (a network or 5xx failure on the
+  store read renders the error and spends nothing), and no auto-retry after a
+  failure — the button is the retry path.
+- **`?facts=1` is the SPEND-FREE probe, and it sits BEHIND the cache check.**
+  On a cached ticker it returns the whole banked payload (`cached: true`,
+  analysis included); on an uncached one it gathers the upstream facts and
+  returns `analysis: null, factsOnly: true` **without reaching the model**. Use
+  it to establish cache state before clicking anything — that is how NVDA was
+  confirmed a hit and LLY confirmed a miss without spending. It also means
+  `factsOnly` is a THIRD cache state: it carries no `cached` flag yet spends
+  nothing, so reporting a bare missing `cached` as "this spent a call" would
+  assert a charge that never happened.
+
+- **trading_dash, 2027-01-01:** `GET /api/daily` only reads, and carries `snapshotStale`. The sector read is generated by
+  the morning job or `?refresh=1`, kept two days and marked stale after four hours. This repo never sends `?refresh=1`.
+  Whether that Worker is deployed was not checked from here.
+
+## Contrast: why the ink tiers are what they are
+
+*Moved from CLAUDE.md on 2027-01-01, unchanged.*
+
+`--ink-3` is the most-used ink on the site (49 CSS references) and sat under even
+the 3:1 large-text floor. It powers `.dim`, every `.why` provenance string and
+every "not published" reason — exactly the text that explains why a number is
+missing. Unreadable, that text is the blank cell honesty rule 2 forbids.
+
+**This is a DARK theme: raising contrast means moving the grays LIGHTER.** The
+tiers keep ~1.4–1.55× contrast steps, so muted still reads as muted. Four tiers
+were kept rather than consolidated — they carry distinct roles and the token
+names are part of this contract.
+
+**Never dim text with `opacity`.** It composites against the background and
+silently halves contrast: `.tl .t.pend` at `opacity: 0.5` measured **2.15:1**,
+the least readable text on the site, on the states whose whole job is to explain
+an absence. Dim by choosing a lower ink tier. `opacity` on a *row* of already-AA
+text is fine above ~0.72 (`.optrow.dimrow`, `.optcell.faded` measure 6.17:1);
+below that it fails. Disabled controls (`.btn:disabled` at 0.5) are exempt —
+WCAG 1.4.3 excludes inactive UI components.
+
 ## Queue clock facts (phase 3)
 
 - **The action queue is a pure function of the shared store plus a PT clock**
@@ -1605,6 +1706,9 @@ only when it is not the current one. **A decision deadline alone carries its wee
 
 ## Session-brief facts (phases 8, 17)
 
+> **Drawn differently since phase 25** (Amber, 2026-12-31): four fixed cards and no timeline. Where a line below says
+> *stack*, *timeline*, *footer* or `.po-finding`, the state is the same and its wording is in *Today cards* above.
+
 - **FOUR slots, in session order: 06:00 open → 07:15 post-open read → 11:30
   pulse → 13:15 close.** Phases 8–16 built and measured the stack with three;
   where a fact below names only three, it was measured then.
@@ -1705,6 +1809,23 @@ only when it is not the current one. **A decision deadline alone carries its wee
     record dated after the test clock is not guarded against.
 
 ### Serving the batch from a fixture
+
+*Moved from CLAUDE.md on 2027-01-01, unchanged:*
+
+- **VERIFYING THE TICKER PAGE IN A BROWSER CAN SPEND, so the harness blocks the
+  spend paths** (phase 18). `maySpend`-gated paths fire on ordinary loads:
+  `maybeAutoVerdict()` POSTs `/api/ai/synthesis` for any ticker with no record
+  for the current trading day, and `/api/watchlist/batch` queues
+  `refreshTickerAnalysis` for any requested name with no recommendation.
+  Measured 2026-11-27: opening KO, JPM and SCHD each attempted
+  `POST /api/ai/synthesis` on load. A "no spend" verification therefore fails
+  `/api/ai/*`, `/api/earnings*` and `/api/watchlist/batch` in the browser
+  (CDP `Fetch.failRequest`) — the request is counted, never sent. Note that the
+  failed batch stops the shared sweep, so request counts taken this way are
+  comparable to each other, not to a production load.
+  Serving the batch from a labelled fixture is the alternative. → docs/reference.md,
+  Serving the batch from a fixture
+
 
 Phase 19 served the batch from a FIXTURE instead of blocking it (`scratchpad/p18/rows.mjs`: deterministic
 rows over the real 40 tickers, `_meta.source` labelled FIXTURE, never sent to the Worker). Names renders at
@@ -1859,4 +1980,8 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 22. **No live scan row with a chart or checks has rendered** (phase 24). The 2026-12-31 record held one row (OKTA) and carried neither `series` nor `checks`; it shows *checks after the next scan* and *chart after the next scan*. Verified on fixtures only. The same holds for a live `turn_confirmed` watchlist card and for live ceiling-side cards.
 23. **The site header is wider than a phone.** At a 390px viewport it needs 819px, so phones lay the whole page out at 819px and scale it down. It predates phase 21; the Channels board itself fits 390px.
 24. **Noticed in phase 24, not changed:** README says Names has 6 columns (it has 7) and lists three session briefs (there are four); `chanStage4Html()` keeps a scan-row branch (`_chanScan`) that nothing reaches now.
-25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention. Also (phase 24.8): prices run 15 minutes late, so for a while after 06:30 PT the bars can still end on the previous session, and *bars through* will then show on many stocks.
+25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load to a Worker older than trading_dash's 2027-01-01 change, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention. *Closed 2027-01-01:* the "bars through" rows just after the open; see *Today cards*.
+26. **No live sector percents (phase 25).** The heatmap draws the saved record, normally the previous session's moves,
+    and says so. Live percents need the Worker to publish quotes for the eleven sector funds on a route that cannot spend.
+27. **Seen on fixtures only (phase 25):** every brief state except a written record and one from another day,
+    `snapshotStale: true`, and a populated sector record. No live Worker response with `snapshotStale` has been read here.

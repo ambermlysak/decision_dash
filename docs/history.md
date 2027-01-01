@@ -340,6 +340,28 @@ the scan with the last one due. Deadlines got their weekday back.
 - Deadlines: APLD *Thu Jan 7, 13:00 PT*; TSM *Wed Jan 13, 13:00 PT*.
 - Queue cards, sorts, group counts and request lists were the same as in 24.7.
 
+## Phase 25 — Today as cards (2026-12-31 to 2027-01-01)
+
+Amber asked for Today to read like the Channels board: levels first, reasoning behind a click, no explanatory text
+beside headers. Layout from `mockup-today.html` (made-up numbers). `buildQueue()` was not touched.
+
+**Decisions (Amber, 2026-12-31):** briefs move to the top, four across, and the timeline goes; the queue becomes cards;
+sector chips become a heatmap; one date and one set of source tags per tab. **2027-01-01:** the saved sector percents
+were found to be normally the previous session's, and Amber chose a dated heatmap over waiting for a Worker change.
+
+**Checks, on saved responses, spend blocked:**
+- Queue cards (ticker, kind, tier, order, state chip), cut chips and the top-3 line: the same before and after at six
+  clocks (Dec 31 05:45, 10:00, 14:30; Jan 7 10:00; Jan 13 14:30; Jan 14 10:00). `buildQueue()` is byte-identical.
+- Near a level 3, movers 1, Radar 5, calendar 5: the same. Diversify events 6: three ex-dividends were already in the
+  calendar five, so 3 rows were added.
+- Visible words with everything collapsed: 1,058 before and 421 after on a cold load without a print tape or sector record;
+  2,009 and 1,166 with print-tape and sector fixtures. Visible ISO dates 0.
+- Cold load: the same 15 requests before and after, none to `/api/ai/*` or `/api/earnings*`, none with `refresh=1`.
+- 17 brief fixtures: no card rendered empty.
+
+**Found while building:** a heat strength of 65% put full green at 3.61:1; the first fixture missed it because its
+largest move was red. Removing an old stylesheet comment left a stray `*/` that disabled the rule after it.
+
 ## Specified, never built
 
 Recorded 2026-11-27. Each was confirmed absent on that date: no commit in

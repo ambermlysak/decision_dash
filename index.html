@@ -266,11 +266,6 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdcols { display: grid; gap: 0 28px; align-items: start; } .tdcols > div { min-width: 0; }
 @media (min-width: 1000px) { .tdcols { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 td.chnm { font-family: var(--mono); font-size: 11px; color: var(--ink-1); white-space: normal; line-height: 1.45; }
-/* A cut chip expands IN PLACE into the same full card the queue renders: it
- * takes the whole row of the wrapping flex line, so the surrounding chips keep
- * their order rather than reflowing around it. */
-
-*/
 /* A FAILED ELIGIBILITY SCAN IS A FAILURE STATE, NOT A QUIET DAY. Amber, above
  * the cards, never an empty group. */
 .ptbanner {

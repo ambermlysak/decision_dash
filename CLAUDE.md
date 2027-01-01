@@ -18,11 +18,11 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status:** phases 0–24 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
+**Status:** phases 0–25 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
 
 **`mockup.html` is the HISTORICAL design reference, not a spec.** It was the
 visual argument for the rebuild and it diverges from as-built wherever reality
-won. Read it for layout intent; do not treat a disagreement with the running app
+won (`mockup-cards.html` and `mockup-today.html` are the same for Channels and Today). Read it for layout intent; do not treat a disagreement with the running app
 as a bug in the app. The known divergences:
 
 | mockup shows | as-built | why |
@@ -59,14 +59,14 @@ break it.
 These decisions are settled (rationale in `DESIGN.md`). Do not relitigate them
 silently; flag if a task conflicts.
 
-1. **Surfaces:** five tabs (Today, Names, Channels, Options, Diversify) plus the ticker page: hero and 5 collapsed evidence groups (Technicals / Fundamentals / Positioning / Street & story / Record). No Midday tab, momentum scanner, IPO calendar, market-wide ≥10% movers, or sector prose on the main surface. (amended 2026-12-17) → docs/reference.md, Design contract
+1. **Surfaces:** five tabs (Today, Names, Channels, Options, Diversify) plus the ticker page: hero and 5 collapsed evidence groups (Technicals / Fundamentals / Positioning / Street & story / Record). No Midday tab, momentum scanner, IPO calendar, market-wide ≥10% movers, or sector prose on the main surface; a sector's text opens on a click. Today, top to bottom: top line, market line, Session briefs, Act on, three small tables, Radar, Sectors, one fold. (amended 2026-12-31) → docs/reference.md, Design contract
 2. **The action queue is time-aware** (morning plan, intraday state, post-close result) and assembled client-side from payloads already fetched. Only `print-tape` cards render a verdict the Worker measured. (git 2026-09-01) → docs/reference.md, Design contract
 3. **One verdict store:** every surface renders `analysis:{TICKER}` with its as-of, one record per trading day. The plan persists across days in `plan:{TICKER}`. Never derive one from the other; a stopped plan beside a BUY is valid. (amended 2026-12-16) → docs/reference.md, Design contract
 4. **Earnings timing:** BMO → the deadline was the prior session's close; AMC → that day's close; `unknown` → assume the earlier one and label the assumption. Estimated dates render `est.` (git 2026-11-27) → docs/reference.md, Design contract
-5. **Radar:** market cap > $10B, price > $20, listed options with real OI, a dollar-volume floor; at most 5 a day (3 mover + 2 sector), each with a mechanical one-line why and one-click add. (git 2026-08-19) → docs/reference.md, Design contract
+5. **Radar:** market cap > $10B, price > $20, listed options with real OI, a dollar-volume floor; at most 5 a day (3 mover + 2 sector), each a card with its mechanical one-line why and a two-step add behind a click. (amended 2026-12-31) → docs/reference.md, Design contract
 6. **Diversify is quiet:** categories are assigned by the user, never inferred. It reaches Today only on events (ex-div ≤ 7d, a cut, payout > 90%, price in an add zone) and never feeds the queue. No AI verdicts. Coverage is counts, never percentages. (git 2026-08-19) → docs/reference.md, Design contract
 7. **Click-through is universal and internal,** by hash links. Exactly one old-terminal link survives, on the ticker page; add no others and do not remove it. (git 2026-08-19) → docs/reference.md, Design contract
-8. **Methodology prose never sits above data;** legends live in a `?` modal, except on Channels, where two collapsed sections below the data replace it. (amended 2026-12-31) → docs/reference.md, Design contract
+8. **Methodology prose never sits above data;** legends live in a `?` modal, except on Channels (two collapsed sections below the data) and Today (one). (amended 2026-12-31) → docs/reference.md, Design contract
 9. **Names edits the shared watchlist:** Radar adopt, add and remove all go through `wlMutate()`. Add confirms the symbol on `/api/quote` and says it spends one verdict; remove is a two-step confirm. (amended 2026-11-27) → docs/reference.md, Design contract
 10. **Names is 7 columns:** Ticker · Verdict · Key level · Trend · Channel · Earnings · Options. Attention order is the default; verdict filters and column sorting exist, and a filter always states how many rows it hides. (amended 2026-12-17) → docs/reference.md, Design contract
 
@@ -110,27 +110,21 @@ least once:
 
 ## Spend, serving and probe rules
 
-- **AI spend on load — the rule and its ONE exception (amended phase 9).** The
-  rule was "nothing on any page spends a Claude call on load". It is now:
-  **nothing spends on load, EXCEPT the ticker page, which generates a verdict
-  when the store holds no record for the current trading day.** That one path is
-  `POST /api/ai/synthesis/:ticker` from `maybeAutoVerdict()`. Everything else —
-  `/api/earnings`, `/market/sectors` uncached — stays button-only and is never
-  wired to load. The exception is bounded by four guardrails, all tested:
-  one attempt per ticker per page session (`verdictAutoTried`), one in-flight
-  generation per ticker (`verdictJobs` — rapid re-loads join it rather than
-  spending again), never on an unknown state (a network or 5xx failure on the
-  store read renders the error and spends nothing), and no auto-retry after a
-  failure — the button is the retry path.
-- **`?facts=1` is the SPEND-FREE probe, and it sits BEHIND the cache check.**
-  On a cached ticker it returns the whole banked payload (`cached: true`,
-  analysis included); on an uncached one it gathers the upstream facts and
-  returns `analysis: null, factsOnly: true` **without reaching the model**. Use
-  it to establish cache state before clicking anything — that is how NVDA was
-  confirmed a hit and LLY confirmed a miss without spending. It also means
-  `factsOnly` is a THIRD cache state: it carries no `cached` flag yet spends
-  nothing, so reporting a bare missing `cached` as "this spent a call" would
-  assert a charge that never happened.
+- **AI spend on load: nothing spends on load, EXCEPT the ticker page,** which
+  generates a verdict when the store holds no record for the current trading day
+  (`maybeAutoVerdict()` → `POST /api/ai/synthesis/:ticker`). `/api/earnings` and
+  any `?refresh=1` stay button-only, never wired to load. Four tested guardrails:
+  one attempt per ticker per page session (`verdictAutoTried`), one in flight per
+  ticker (`verdictJobs`), never on an unknown state (a failed store read spends
+  nothing), no auto-retry after a failure. → docs/reference.md, Spend rules in full
+- **A plain GET of `/api/daily` or `/api/market/sectors` cannot spend** (trading_dash
+  2027-01-01, once deployed). Scheduled jobs or a manual route write them, and a
+  missing brief is a normal state. An older Worker can still start a briefing on
+  that GET. → docs/reference.md, Spend rules in full
+- **`?facts=1` on `/api/earnings` is the spend-free probe, BEHIND the cache check:**
+  cached returns the whole payload; uncached returns `analysis: null, factsOnly:
+  true` without reaching the model. `factsOnly` is a third cache state: never
+  report it as a spent call. → docs/reference.md, Spend rules in full
 - `/api/analysis/:ticker` **404s for any ticker with no stored record** (every
   off-watchlist name) and carries **no `_meta`** — just
   `rating/confidence/recommendation/drivers/summary/ts`. A 404 here is the
@@ -288,13 +282,23 @@ least once:
 ## As built: session brief
 
 - Four slots, in PT: 06:00 open, 07:15 post-open read, 11:30 pulse, 13:15 close. → docs/reference.md, Session-brief facts
-- Every slot published today renders as its own card, in order, with its own PT as-of. → docs/reference.md, Session-brief facts
+- Always four cards, one per slot: the record, or its state in one short line with the reason on hover. No timeline (Amber, 2026-12-31). → docs/reference.md, Today cards
 - The brief uses the queue's clock; never add a second one. → docs/reference.md, Session-brief facts
-- A record from another PT date shows on the timeline, never as a card. → docs/reference.md, Session-brief facts
+- A record from another PT date never shows its content: its card reads *Not written* or *Due*, with the date last written. → docs/reference.md, Today cards
 - The `dd:brief-slots` bank keeps the newest `ts` per slot for one PT date; `?clock=` never writes it. → docs/reference.md, Session-brief facts
-- `held locally` appears only when the bank and the wire differ; do not "fix" it. → docs/reference.md, Session-brief facts
+- *Held in this browser* appears only when the bank and the wire differ; do not "fix" it. → docs/reference.md, Session-brief facts
 - A slot that has not run renders as a named state. Test `complete === false`, never `!complete`. → docs/reference.md, Session-brief facts
 - The 07:15 slot gates on schema, reads `_instr.phase` and `complete` together, and never feeds the queue. → docs/reference.md, Session-brief facts
+
+## As built: Today
+
+- Every name added for Today is `todayCard…`; cards draw `buildQueue()`'s rows and decide nothing (Amber, 2026-12-31). → docs/reference.md, Today cards
+- Card faces show levels, stop, structure, deadline; the call, E[R], rank and provenance sit behind *Why* (Amber, 2026-12-31). → docs/reference.md, Today cards
+- Top line: date, time and source tags once; a section shows its own only when from another session or stale (Amber, 2026-12-31). → docs/reference.md, Today cards
+- Market line is chips, no sentence; briefs show a headline and the body's first two sentences (Amber, 2026-12-31). → docs/reference.md, Today cards
+- The sector heatmap is drawn from the saved record and ALWAYS names its session and write time; its percents are not live (Amber, 2027-01-01). → docs/reference.md, Today cards
+- `loading: true` on `/api/daily` means "being written" only when `snapshotStale` is absent (older Worker). → docs/reference.md, Today cards
+- Heat strength stops at 50%: full green at 65% measured 3.61:1. → docs/reference.md, Today cards
 
 ## Render rules
 
@@ -328,23 +332,10 @@ worst case measured on `bg-3`:
 | `--ink-2` | `#a9a6b5` | 7.23:1 | muted labels, nav — **was `#888591`, 4.77:1** |
 | `--ink-3` | `#858391` | 4.64:1 | metadata, provenance, `.dim` — **was `#5a5862`, 2.47:1** |
 
-`--ink-3` is the most-used ink on the site (49 CSS references) and sat under even
-the 3:1 large-text floor. It powers `.dim`, every `.why` provenance string and
-every "not published" reason — exactly the text that explains why a number is
-missing. Unreadable, that text is the blank cell honesty rule 2 forbids.
+Dark theme: raising contrast means moving the grays LIGHTER. Keep the four tiers. → docs/reference.md, Contrast
 
-**This is a DARK theme: raising contrast means moving the grays LIGHTER.** The
-tiers keep ~1.4–1.55× contrast steps, so muted still reads as muted. Four tiers
-were kept rather than consolidated — they carry distinct roles and the token
-names are part of this contract.
-
-**Never dim text with `opacity`.** It composites against the background and
-silently halves contrast: `.tl .t.pend` at `opacity: 0.5` measured **2.15:1**,
-the least readable text on the site, on the states whose whole job is to explain
-an absence. Dim by choosing a lower ink tier. `opacity` on a *row* of already-AA
-text is fine above ~0.72 (`.optrow.dimrow`, `.optcell.faded` measure 6.17:1);
-below that it fails. Disabled controls (`.btn:disabled` at 0.5) are exempt —
-WCAG 1.4.3 excludes inactive UI components.
+**Never dim text with `opacity`:** it silently halves contrast (measured 2.15:1). Choose a lower ink tier. On a *row*
+of AA text it is fine above ~0.72. Disabled controls are exempt. → docs/reference.md, Contrast
 Fonts: Fraunces (display serif), Geist (body), JetBrains Mono (numbers/labels).
 Status is never conveyed by color alone.
 
@@ -373,7 +364,9 @@ Numbers are permanent. Closed: 1, 2 and 16 (→ docs/history.md, Known gaps: clo
 - **22.** No live scan row with a chart or checks had rendered when phase 24 shipped. → docs/reference.md, Known gaps
 - **23.** The site header is wider than a phone (819px at 390). → docs/reference.md, Known gaps
 - **24.** Small leftovers noticed in phase 24: two stale README lines and a dead branch in `chanStage4Html()`. → docs/reference.md, Known gaps
-- **25.** Chart axis labels; `/api/daily` can spend on load. → docs/reference.md, Known gaps
+- **25.** Chart axis labels use the library's style; an undeployed Worker can still spend on `/api/daily`. → docs/reference.md, Known gaps
+- **26.** No live sector percents: that needs a Worker field. → docs/reference.md, Known gaps
+- **27.** The phase 25 brief, stale and sector states were seen on fixtures only. → docs/reference.md, Known gaps
 
 ## Never built, and next
 
@@ -411,19 +404,11 @@ me first, not after.**
 
 ## Verification standard
 
-- **VERIFYING THE TICKER PAGE IN A BROWSER CAN SPEND, so the harness blocks the
-  spend paths** (phase 18). `maySpend`-gated paths fire on ordinary loads:
-  `maybeAutoVerdict()` POSTs `/api/ai/synthesis` for any ticker with no record
-  for the current trading day, and `/api/watchlist/batch` queues
-  `refreshTickerAnalysis` for any requested name with no recommendation.
-  Measured 2026-11-27: opening KO, JPM and SCHD each attempted
-  `POST /api/ai/synthesis` on load. A "no spend" verification therefore fails
-  `/api/ai/*`, `/api/earnings*` and `/api/watchlist/batch` in the browser
-  (CDP `Fetch.failRequest`) — the request is counted, never sent. Note that the
-  failed batch stops the shared sweep, so request counts taken this way are
-  comparable to each other, not to a production load.
-  Serving the batch from a labelled fixture is the alternative. → docs/reference.md,
-  Serving the batch from a fixture
+- **Verifying in a browser can spend, so the harness blocks the spend paths:** fail
+  `/api/ai/*`, `/api/earnings*`, `?refresh=1` and `/api/watchlist/batch` in the browser
+  (CDP `Fetch.failRequest`), or serve the batch from a labelled fixture. A failed
+  batch stops the shared sweep, so such request counts compare only with each other.
+  → docs/reference.md, Serving the batch from a fixture
 
 Same bar as trading_dash, abbreviated:
 
