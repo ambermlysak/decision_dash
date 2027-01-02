@@ -244,6 +244,7 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 @media (min-width: 900px) { .tdgrid.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tdbrief { border-top-width: 1px; border-top-color: var(--line); } .tdbrief.off { background: var(--bg-0); }
 .tdtime { font-family: var(--mono); font-size: 13px; color: var(--amber); } .tdbrief.off .tdtime { color: var(--ink-2); }
+.tdwhen { display: inline-flex; gap: 8px; align-items: baseline; } .tddate { font-size: 12px; font-weight: 600; color: var(--amber); border: 1px solid var(--amber); border-radius: 5px; padding: 0 6px; } .tdnosess { margin-bottom: 10px; }
 .tdhl { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink-0); }
 .tdpts { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-1); }
 .tdline { font-size: 13px; color: var(--ink-2); } .tdline.amb { color: var(--amber); } .mu { color: var(--ink-2); }
@@ -955,7 +956,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p26-1';
+const DD_BUILD = 'rebuilt-p26-2';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3254,12 +3255,13 @@ const BRIEF_SLOTS = [
  *
  * Making the Worker merge instead of replace is a trading_dash task and is not
  * this repo's to make. What this page can do is keep the slots it has already
- * seen for the CURRENT trading day, so a brief that really was published does
- * not disappear from the stack when the Worker rewrites the key.
+ * seen, for today and for the last session, so a brief that really was published
+ * does not disappear when the Worker rewrites the key.
  *
  * The rules that keep this honest:
- *   · Only a record with content, a real ts, and today's PT date is ever banked.
- *     Nothing is synthesized, nothing is carried across the rollover.
+ *   · Only a record with content, a real ts, and a PT date of today or of the most
+ *     recent session before today is ever banked. Nothing is synthesized, and the two
+ *     days never mix: a last-session record only ever shows under its own date.
  *   · NEWEST ts WINS per slot. A revision of a slot replaces the banked copy; an
  *     absence never does. That is the "a later slot must never overwrite an
  *     earlier one" rule, applied per slot rather than per payload.
@@ -3272,21 +3274,29 @@ const BRIEF_SLOTS = [
 const BRIEF_STORE_KEY = 'dd:brief-slots';
 let briefStoreWarn = null;      // named state when storage is unavailable
 
-function briefStoreRead(todayIso) {
-  try {
-    const raw = localStorage.getItem(BRIEF_STORE_KEY);
-    if (!raw) return {};
-    const o = JSON.parse(raw);
-    /* THE ROLLOVER RESET — one stored day at a time. A bank stamped with any
-     * other PT date is dropped whole, never merged forward. */
-    if (!o || o.ptDate !== todayIso) return {};
-    return (o.slots && typeof o.slots === 'object') ? o.slots : {};
-  } catch (e) { briefStoreWarn = e.message; return {}; }
+/** Stored briefs by PT date. The single-day shape this page saved before reads the same. */
+function briefStoreDays() {
+  const o = JSON.parse(localStorage.getItem(BRIEF_STORE_KEY) || 'null') || {};
+  const days = o.days && typeof o.days === 'object' ? { ...o.days } : {};
+  if (o.ptDate && o.slots && typeof o.slots === 'object') days[o.ptDate] = o.slots;
+  return days;
 }
-function briefStoreWrite(todayIso, slots) {
+/** What this browser holds for today and for the last session, as two separate sets. */
+function briefStoreRead(todayIso, lastIso) {
+  try {
+    const days = briefStoreDays();
+    return { today: days[todayIso] || {}, last: days[lastIso] || {} };
+  } catch (e) { briefStoreWarn = e.message; return { today: {}, last: {} }; }
+}
+/* Four dates are kept, though only two are ever read: until the NYSE calendar arrives a
+ * holiday counts as a session, and a write at that moment must not drop the real one. */
+function briefStoreWrite(todayIso, slots, lastIso, last) {
   if (TEST_CLOCK) return;       // a test clock never mutates real state
-  try { localStorage.setItem(BRIEF_STORE_KEY, JSON.stringify({ ptDate: todayIso, slots })); }
-  catch (e) { briefStoreWarn = e.message; }
+  try {
+    const days = { ...briefStoreDays(), [todayIso]: slots, [lastIso]: last };
+    const keep = Object.keys(days).filter(k => Object.keys(days[k] || {}).length).sort().slice(-4);
+    localStorage.setItem(BRIEF_STORE_KEY, JSON.stringify({ days: Object.fromEntries(keep.map(k => [k, days[k]])) }));
+  } catch (e) { briefStoreWarn = e.message; }
 }
 /* Only the fields that render are banked — an `_instr` blob is not a narrative. */
 const briefBankable = r => ({
@@ -3323,14 +3333,28 @@ function briefSlotStates(d) {
    * which the queue footnote and phase line name. */
   const dayStatus = tradingDayStatusIso(now.iso);
   const weekend = !dayStatus.open;
-  const bank = briefStoreRead(now.iso);
+  /* THE LAST SESSION'S BRIEF (Amber, 2027-01-01): a slot with no record for today shows the
+   * most recent session's, under that session's date. That session only, never older. */
+  const lastIso = prevTradingDayIso(now.iso);
+  const { today: bank, last: lastBank } = briefStoreRead(now.iso, lastIso);
   let banked = false;
+  const HAS = ['today', 'held', 'undated'];
+  const withLast = (slot, wire, kind) => {
+    const k = slot.key, prior = lastBank[k];
+    if (wire && (!prior || !isNum(prior.ts) || wire.ts > prior.ts)) { lastBank[k] = wire; banked = true; }
+    const rec = lastBank[k];
+    slot.dayOpen = dayStatus.open;
+    if (!rec || HAS.includes(slot.st) || (slot.custom && rec.schema !== PO_BRIEF_SCHEMA)) return slot;
+    const base = BRIEF_SLOTS.find(x => x.key === k);
+    return { ...slot, last: { ...base, ...rec, ...(kind ? kind(rec) : {}), tsIso: lastIso, nowIso: now.iso, onWire: Boolean(wire && wire.ts === rec.ts) } };
+  };
 
   const out = BRIEF_SLOTS.map(s => {
     if (s.custom) {
       const po = poBriefState(s, d, now, bank, dayStatus);
       if (po.bankedNow) banked = true;
-      return po;
+      const p = d.postOpen && d.postOpen.schema === PO_BRIEF_SCHEMA ? d.postOpen : null;
+      return withLast(po, p && poBriefDay(p).iso === lastIso ? poBriefBankable(p) : null, poBriefKind);
     }
     const r = s.pick(d) || {};
     const hasContent = Boolean(r.headline || r.body);
@@ -3362,13 +3386,14 @@ function briefSlotStates(d) {
     /* The date reported must be the date of the record SHOWN, not of whatever
      * the payload happened to carry for this slot. */
     const shownIso = show && isNum(show.ts) && show.ts > 0 ? ptPartsOf(show.ts).iso : tsIso;
-    return { ...s, ...r, ...(show || {}), st, tsIso: shownIso, nowIso: now.iso,
+    return withLast({ ...s, ...r, ...(show || {}), st, tsIso: shownIso, nowIso: now.iso,
              /* Carried so the no-session copy can say WHICH closure it is —
               * "a weekend" and "an NYSE holiday" are different facts. */
-             dayReason: dayStatus.reason, daySource: dayStatus.source };
+             dayReason: dayStatus.reason, daySource: dayStatus.source },
+      hasContent && r.complete !== false && tsIso === lastIso ? briefBankable(r) : null);
   });
 
-  if (banked) briefStoreWrite(now.iso, bank);
+  if (banked) briefStoreWrite(now.iso, bank, lastIso, lastBank);
   return out;
 }
 
@@ -3382,13 +3407,8 @@ function renderBrief() {
   const d = state.daily;
   if (!d) return;
   const slots = briefSlotStates(d), day = tradingDayStatusIso(slots[0].nowIso);
-  const has = s => s.st === 'today' || s.st === 'held' || s.st === 'undated';
-  const last = [...new Set(slots.filter(s => s.st === 'other-day').map(s => s.tsIso))];
-  /* A day with no session has no cards, unless something was written on it anyway. */
-  const html = !day.open && !slots.some(has)
-    ? `<div class="chbempty">No session today: ${todayCardClosed(day.reason)}${last.length ? ` · last briefs ${last.map(ddDay).join(', ')}` : ''}${slots.filter(s => s.st !== 'no-session' && s.st !== 'other-day').map(s => {
-        const w = todayCardBriefState(s, d); return ` · <span class="${w[1]}" title="${esc(ddText(w[2]))}">${s.cron} ${esc(w[0].charAt(0).toLowerCase() + w[0].slice(1))}</span>`; }).join('')}</div>`
-    : `<div class="tdgrid c4">${slots.map(s => todayCardBrief(s, d)).join('')}</div>`;
+  const html = (day.open ? '' : `<div class="chbempty tdnosess">No session today: ${todayCardClosed(day.reason)}</div>`)
+    + `<div class="tdgrid c4">${slots.map(s => todayCardBrief(s, d)).join('')}</div>`;
   todayCardPut(el, html + (briefStoreWarn ? `<div class="chbwarn" title="${esc(briefStoreWarn)}">This browser cannot keep earlier briefs</div>` : ''));
 }
 
@@ -3410,7 +3430,7 @@ function todayCardBriefState(s, d) {
     case 'absent-unproven': return ['None, cause unknown', 'amb', 'past 07:35 PT on an envelope with no slot keys: an older Worker and an unwritten slot read the same here'];
     case 'field-absent': return ['Not published', 'amb', 'this Worker sends no postOpen key: it predates the post-open read'];
     case 'unknown-schema': return [`Not read: schema ${s.schemaSeen}`, 'amb', `this page reads schema ${PO_BRIEF_SCHEMA}; no field of the record is shown`];
-    case 'other-day': return [`${now < s.dueMin ? `Due ${s.cron} PT` : s.custom && now < PO_BRIEF_GRACE_MIN ? 'Due by 07:30 PT' : 'Not written'} · last written ${ddDay(s.tsIso)}`, now < s.dueMin && !(key === 'open' && d.snapshotStale === true) ? 'mu' : 'amb', `the stored record belongs to ${s.tsIso}, so it is not shown as ${s.nowIso}'s`];
+    case 'other-day': return [`${!s.dayOpen ? 'No session' : now < s.dueMin ? `Due ${s.cron} PT` : s.custom && now < PO_BRIEF_GRACE_MIN ? 'Due by 07:30 PT' : 'Not written'}${s.last && s.last.tsIso === s.tsIso ? '' : ` · last written ${ddDay(s.tsIso)}`}`, now < s.dueMin || !s.dayOpen ? 'mu' : 'amb', `no record for ${s.nowIso}; the stored one belongs to ${s.tsIso}`];
     case 'no-session': return ['No session', 'mu', `${s.nowIso} is not a session: ${todayCardClosed(s.dayReason)}${cal}`];
     case 'refused': return ['Could not be generated', 'amb', 'the payload carries eod.complete: false, the Worker’s own placeholder; it retries'];
     case 'undated': return ['Day not confirmed', 'amb', s.mismatch ? `${s.mismatch}; cannot confirm it is ${s.nowIso}'s` : `no write time published, so this page cannot confirm it is ${s.nowIso}'s`];
@@ -3426,27 +3446,32 @@ const TODAY_CARD_PO = {
 /** Sentence ends followed by a capital, so a decimal ("4.71%") does not cut a line. */
 const todayCardSentences = t => String(t || '').split(/(?<=[.!?])\s+(?=[A-Z"'])/).filter(Boolean);
 
-/** One slot, one card. The points are the body's first two sentences, as published. */
+/** One slot, one card. The points are the body's first two sentences, as published. With no
+ *  record for today it is the last session's brief, and then ALWAYS under that date. */
 function todayCardBrief(s, d) {
-  const shown = s.st === 'today' || s.st === 'held' || s.st === 'undated';
-  const w = todayCardBriefState(s, d), lines = w ? [w] : [];
-  const po = shown && s.custom ? s.kind : null, story = shown && (!po || PO_BRIEF_NARRATIVE.has(po));
+  const own = s.st === 'today' || s.st === 'held' || s.st === 'undated', past = !own && Boolean(s.last);
+  const v = past ? s.last : s, shown = own || past;
+  /* On a day with no session the line above the cards already says so for all four. */
+  const w = past && !s.dayOpen && (s.st === 'no-session' || (s.st === 'other-day' && s.tsIso === v.tsIso)) ? null : todayCardBriefState(s, d);
+  const lines = w ? [w] : [];
+  const po = shown && v.custom ? v.kind : null, story = shown && (!po || PO_BRIEF_NARRATIVE.has(po));
   if (po && TODAY_CARD_PO[po]) {
-    const down = Array.isArray(s.inputs?.missingSources) ? s.inputs.missingSources.join('; ') : '';
-    lines.push([TODAY_CARD_PO[po], 'amb', po === 'inconsistent' ? s.detail : po === 'degraded' ? (down || 'the record names no missing source') : `reason: ${s.reason ?? 'null'}`]);
+    const down = Array.isArray(v.inputs?.missingSources) ? v.inputs.missingSources.join('; ') : '';
+    lines.push([TODAY_CARD_PO[po], 'amb', po === 'inconsistent' ? v.detail : po === 'degraded' ? (down || 'the record names no missing source') : `reason: ${v.reason ?? 'null'}`]);
   }
   /* About the record on the wire, so never about a copy this browser held. */
-  if (s.key === 'open' && d.snapshotStale === true && shown && s.st !== 'held') lines.push([`written ${ddDay(s.ts) || 'date n/p'}`, 'amb', `the Worker marks this briefing stale: it is over 12 hours old${isNum(s.ts) ? `, written ${ddStamp(s.ts)}` : ''}`]);
-  const pts = story ? todayCardSentences(s.body).slice(0, 2) : [];
+  if (s.key === 'open' && d.snapshotStale === true && own && s.st !== 'held') lines.push([`written ${ddDay(s.ts) || 'date n/p'}`, 'amb', `the Worker marks this briefing stale: it is over 12 hours old${isNum(s.ts) ? `, written ${ddStamp(s.ts)}` : ''}`]);
+  const pts = story ? todayCardSentences(v.body).slice(0, 2) : [];
   if (story && !pts.length) lines.push(['No text on this record', 'amb', 'the record carries no body']);
-  return `<article class="chbcard tdbrief${shown ? '' : ' off'}" data-slot="${s.key}" data-st="${esc(s.st)}${po ? '/' + esc(po) : ''}">
-    <div class="chbhd"><b class="tdtime">${s.cron}</b><span class="nm">${TODAY_CARD_SLOT[s.key]}</span></div>
+  const from = past && !v.onWire ? '<div class="tdprov">kept in this browser; the Worker no longer serves it</div>' : '';
+  return `<article class="chbcard tdbrief${own ? '' : ' off'}" data-slot="${s.key}" data-st="${esc(s.st)}${po ? '/' + esc(po) : ''}"${past ? ` data-past="${esc(v.tsIso)}"` : ''}>
+    <div class="chbhd"><span class="tdwhen"><b class="tdtime">${s.cron}</b>${past ? `<b class="tddate" title="the last session's brief, not today's">${esc(ddDay(v.tsIso))}</b>` : ''}</span><span class="nm">${TODAY_CARD_SLOT[s.key]}</span></div>
     ${lines.map(l => `<div class="tdline ${l[1]}" title="${esc(ddText(l[2]))}">${esc(l[0])}</div>`).join('')}
-    ${story && s.headline ? `<div class="tdhl">${escD(s.headline)}</div>` : ''}
+    ${story && v.headline ? `<div class="tdhl">${escD(v.headline)}</div>` : ''}
     ${pts.length ? `<ul class="tdpts">${pts.map(p => `<li>${escD(p)}</li>`).join('')}</ul>` : ''}
     ${shown ? `<details class="chbdet" ${(state.briefOpen || []).includes(s.key) ? 'open' : ''} ontoggle="todayCardKeep('briefOpen','${s.key}',this.open)"><summary>Full brief</summary>
-      <div class="tdfull">${s.custom ? todayCardPoFull(s) : `${s.subhead ? `<p>${escD(s.subhead)}</p>` : ''}<p>${s.body ? escD(s.body) : 'This record carries a headline and no body.'}</p>
-      <div class="tdprov">${fmtClockPt(s.ts) ? `written ${esc(fmtClockPt(s.ts))}` : 'write time not published'} · ${briefProv(s)}</div>`}</div></details>` : ''}</article>`;
+      <div class="tdfull">${v.custom ? todayCardPoFull(v) : `${v.subhead ? `<p>${escD(v.subhead)}</p>` : ''}<p>${v.body ? escD(v.body) : 'This record carries a headline and no body.'}</p>
+      <div class="tdprov">${fmtClockPt(v.ts) ? `written ${esc(fmtClockPt(v.ts))}` : 'write time not published'} · ${briefProv(v)}</div>`}${from}</div></details>` : ''}</article>`;
 }
 
 /* Provenance of the run that stamped THIS record. `_instr.phase` names the JOB —
