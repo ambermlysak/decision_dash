@@ -260,6 +260,7 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdheat { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 4px; }
 .tdtile { display: block; border: 0; border-radius: 6px; padding: 14px 6px; text-align: center; background: var(--bg-2); color: var(--ink-0); font-family: var(--sans); cursor: pointer; font-variant-numeric: tabular-nums; }
 .tdtile span { display: block; font-size: 12px; } .tdtile b { font-size: 15px; } .tdtile:hover, .tdtile:focus-visible, .tdtile[aria-expanded="true"] { outline: 2px solid var(--cyan); }
+.tdrow .tk { font-weight: 700; color: var(--ink-0); } .tdrow:hover .tk { color: var(--cyan); } .tdrow td:first-child::after { content: ' ▸'; color: var(--ink-3); font-size: 11px; } .tdrow[aria-expanded="true"] td:first-child::after { content: ' ▾'; }
 .tdnote { color: var(--ink-3); font-size: 12px; margin-top: 8px; }
 .tdtop3 { display: block; margin-top: 12px; font-size: 13px; color: var(--ink-2); text-decoration: none; } .tdtop3 b { color: var(--ink-0); } .tdtop3:hover { color: var(--cyan); }
 .tdcut { margin-top: 12px; } .tdcut .tdchip { font-family: var(--sans); cursor: pointer; } .tdcut .tdchip:hover { border-color: var(--cyan); } .tdcut .tdgrid { margin-top: 10px; }
@@ -956,7 +957,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p26-2';
+const DD_BUILD = 'rebuilt-p26-3';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3735,12 +3736,33 @@ function todayCardTable(el, rows, empty, opt = {}) {
   if (!el) return;
   const more = state.todayMore || (state.todayMore = {}), cut = !more[opt.key] && rows.length > TODAY_CARD_ROWS ? TODAY_CARD_ROWS : rows.length;
   for (const r of rows) tableAssertRow(r.cells, opt.cols, 'TODAY_CARD_ROW_CELL_MISMATCH', r.key);
+  const id = r => opt.key + ':' + r.key, open = r => Boolean(r.sym) && (state.todayRowOpen || []).includes(id(r));
+  const q = rows.some(open) ? buildQueue() : null;
+  const attrs = r => r.sym ? ` class="row tdrow" tabindex="0" aria-expanded="${open(r)}" onclick="todayCardRow(event,'${esc(id(r))}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();todayCardRow(event,'${esc(id(r))}')}"` : '';
   el.dataset.all = rows.map(r => r.key).join();   // every row, shown or folded
   const n = document.getElementById(opt.key + '-n'); if (n) n.textContent = rows.length || '';
-  todayCardPut(el, (rows.length ? `<table class="chbtab"><tbody>${rows.slice(0, cut).map(r => `<tr${r.tip ? ` title="${esc(ddText(r.tip))}"` : ''}>${r.cells.map((c, i) => `<td${i && i === opt.cols - 1 ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>${
+  todayCardPut(el, (rows.length ? `<table class="chbtab"><tbody>${rows.slice(0, cut).map(r => `<tr${attrs(r)}${r.tip ? ` title="${esc(ddText(r.tip))}"` : ''}>${r.cells.map((c, i) => `<td${i && i === opt.cols - 1 ? ' class="r"' : ''}>${c}</td>`).join('')}</tr>${
+      open(r) ? `<tr class="chbexp"><td colspan="${opt.cols}">${todayCardOf(r.sym, q)}</td></tr>` : ''}`).join('')}</tbody></table>${
     cut < rows.length ? `<button class="chbmore" onclick="state.todayMore['${opt.key}']=true;renderToday()">${rows.length - cut} more ▸</button>` : ''}`
     : `<div class="chbempty">${empty}</div>`) + (opt.note ? `<div class="tdnote">${opt.note}</div>` : ''));
 }
+/** A row's card, opened beneath it (Amber, 2027-01-01). Drawn by the SAME functions as Act
+ *  on: a stock shown there gets that card or cards, any other the card its own row makes.
+ *  Nothing joins the queue. "Why" has its own open list, so the two copies do not fight. */
+function todayCardOf(sym, q) {
+  const own = q.selected.find(r => r.sym === sym), pt = [...q.ptRows, ...q.ptRest].filter(r => r.sym === sym), row = own || q.scored.find(r => r.sym === sym);
+  const cards = [...pt.map(r => todayCardPrint(r, { list: 'rowWhySyms' })), ...(own || !pt.length ? [row ? todayCardQueue(row, q, { list: 'rowWhySyms', out: !own }) : absent('no watchlist row for this stock', 'no card')] : [])];
+  return `<div class="tdgrid">${own && own.tier <= 2 ? cards.reverse().join('') : cards.join('')}</div>`;
+}
+/* A link inside the row keeps its own job. */
+function todayCardRow(ev, id) {
+  if (ev?.target?.closest?.('a')) return;
+  todayCardKeep('todayRowOpen', id, !(state.todayRowOpen || []).includes(id));
+  renderLevels(); renderMovers(); renderCalendar();
+}
+/** The stock in a row that opens: plain text, because the row is the control and the card
+ *  carries the ticker link. */
+const todayCardRowTk = t => state.stocks?.[t] ? `<b class="tk">${esc(t)}</b>` : todayCardTk(t);
 const TODAY_CARD_ROWS = 8;   // rows shown before "N more"
 const todayCardTk = t => `<a class="tk" href="#ticker/${encodeURIComponent(t)}">${esc(t)}</a>`;
 /** Inside a week, the weekday; past it, the date. */
@@ -3786,21 +3808,22 @@ function renderCalendar() {
   for (const d of divCalendarItems()) items.push({ date: d.date, kind: 'exdiv', ticker: d.ticker });
 
   items.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.kind === 'macro' ? -1 : 1));
+  const has = t => state.stocks?.[t] ? t : null;   // only a watchlist stock has a card to open
   const next5 = items.filter(i => !today || i.date >= today).slice(0, 5);
 
   const SES = { bmo: 'before the open', amc: 'after the close' };
   const rows = next5.map(i => i.kind === 'macro'
     ? { key: i.title, tip: i.note || '', cells: [escD(i.title), `${esc(i.type || 'event')}${i.impact ? ' · ' + esc(i.impact.toLowerCase()) : ''}`, todayCardWhen(i.date, today)] }
-    : i.kind === 'exdiv' ? { key: i.ticker, tip: 'own the shares before this date to receive the payment', cells: [todayCardTk(i.ticker), 'Ex-dividend', todayCardWhen(i.date, today)] }
-    : { key: i.ticker, tip: i.session === undefined ? 'this row carries no earningsSession field: an older Worker' : i.session === 'bmo' || i.session === 'amc' ? '' : `the Worker could not classify the session from ${i.ts}; assume the prior close is the deadline`,
-      cells: [todayCardTk(i.ticker), `Earnings · ${SES[i.session] || (i.session === undefined ? 'time not published' : 'time unknown, assume before the open')}${i.isEstimate === true ? ' · <span title="Yahoo flags this date as an estimate">est.</span>' : ''}`, todayCardWhen(i.date, today)] });
+    : i.kind === 'exdiv' ? { key: i.ticker + ':exdiv', sym: has(i.ticker), tip: 'own the shares before this date to receive the payment', cells: [todayCardRowTk(i.ticker), 'Ex-dividend', todayCardWhen(i.date, today)] }
+    : { key: i.ticker, sym: has(i.ticker), tip: i.session === undefined ? 'this row carries no earningsSession field: an older Worker' : i.session === 'bmo' || i.session === 'amc' ? '' : `the Worker could not classify the session from ${i.ts}; assume the prior close is the deadline`,
+      cells: [todayCardRowTk(i.ticker), `Earnings · ${SES[i.session] || (i.session === undefined ? 'time not published' : 'time unknown, assume before the open')}${i.isEstimate === true ? ' · <span title="Yahoo flags this date as an estimate">est.</span>' : ''}`, todayCardWhen(i.date, today)] });
   const listed = new Set(next5.filter(i => i.kind === 'exdiv').map(i => i.ticker));
   for (const { ticker, event, row } of divEvents()) {
     if (event === 'exDivUpcoming' && listed.has(ticker)) continue;
     const say = event === 'payoutHigh' ? `Payout ${isNum(row.payoutRatio) ? row.payoutRatio.toFixed(1) + '%' : 'high'}`
       : event === 'inAddZone' ? `${fmt(row.price)}, at or below your ${fmt(row.addBelow)}`
       : event === 'exDivUpcoming' ? 'Ex-dividend' : event === 'cut' ? `Distribution cut${isNum(row.cutPct) ? ` ${row.cutPct}%` : ''}` : esc(event);
-    rows.push({ key: ticker + ':' + event, tip: 'from Diversify', cells: [todayCardTk(ticker), say, event === 'exDivUpcoming' && row.exDivDate ? todayCardWhen(row.exDivDate, today) : absent('this event has no date')] });
+    rows.push({ key: ticker + ':' + event, sym: has(ticker), tip: 'from Diversify', cells: [todayCardRowTk(ticker), say, event === 'exDivUpcoming' && row.exDivDate ? todayCardWhen(row.exDivDate, today) : absent('this event has no date')] });
   }
   const notes = [];
   if (state.errors.econ) notes.push('Fed and economic dates unavailable');
@@ -3857,7 +3880,7 @@ function renderLevels() {
     .sort((a, b) => Math.abs(a.levelPct) - Math.abs(b.levelPct));
   todayCardTable(el, rows.map(s => {
     const sup = s.levelKind === 'support', above = s.levelAbove === true;
-    return { key: s.symbol, tip: `price ${fmt(s.price)}`, cells: [todayCardTk(s.symbol),
+    return { key: s.symbol, sym: s.symbol, tip: `price ${fmt(s.price)}`, cells: [todayCardRowTk(s.symbol),
       `<span class="${sup ? (above ? 'lvl-hold' : 'lvl-break') : (above ? 'lvl-break-up' : 'lvl-cap')}">${above ? '▲' : '▼'} ${Math.abs(s.levelPct).toFixed(1)}%</span> ${above ? 'above' : 'below'} ${esc(s.levelKind)}`, esc(fmt(s.levelPrice) ?? 'n/p')] };
   }), `None within ${AT_LEVEL_PCT}% · ${Object.keys(state.stocks).length} checked`, { key: 'levels', cols: 3 });
 }
@@ -3870,8 +3893,8 @@ function renderMovers() {
   const all = Object.values(state.stocks), noChange = all.filter(s => !isNum(s.changePct)).length;
   const rows = all.filter(s => isNum(s.changePct) && Math.abs(s.changePct) >= 3)
     .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
-  todayCardTable(el, rows.map(s => ({ key: s.symbol, tip: `price ${fmt(s.price)}`,
-    cells: [todayCardTk(s.symbol), `<span class="${s.changePct > 0 ? 'up' : 'dn'}">${s.changePct > 0 ? '▲ +' : '▼ '}${s.changePct.toFixed(2)}%</span>`] })),
+  todayCardTable(el, rows.map(s => ({ key: s.symbol, sym: s.symbol, tip: `price ${fmt(s.price)}`,
+    cells: [todayCardRowTk(s.symbol), `<span class="${s.changePct > 0 ? 'up' : 'dn'}">${s.changePct > 0 ? '▲ +' : '▼ '}${s.changePct.toFixed(2)}%</span>`] })),
     all.length > noChange ? `None moved 3% · ${all.length - noChange} checked` : 'No day changes published', { key: 'movers', cols: 2, note: noChange ? `${noChange} not checked: no day change` : '' });
 }
 
@@ -4655,17 +4678,17 @@ function todayCardQueue(row, q, opts = {}) {
   ];
   const why = [
     ['Call', call], ['Why', escD(row.why)], todayCardEr(row.best),
-    ['Rank', `tier ${row.tier} (${row.chanPromoted ? 'promoted: high-confidence channel turn, ranked last in tier 4' : TIER_LABELS[row.tier]})${row.recRank != null ? ` · recRank ${row.recRank}` : ''}`],
+    ['Rank', `${row.tier == null ? 'not ranked' : `tier ${row.tier} (${row.chanPromoted ? 'promoted: high-confidence channel turn, ranked last in tier 4' : TIER_LABELS[row.tier]})`}${row.recRank != null ? ` · recRank ${row.recRank}` : ''}`],
     ...todayCardChanWhy(row),
     ['Verdict', `analysis record${isNum(s.analysisTs) ? `, as of ${esc(fmtClock(s.analysisTs))}` : ', as-of not published'}${planEraProv(s) ? ' · ' + planEraProv(s) : ''}`],
     ['Level', `watchlist batch, fetched ${esc(fmtClock(state.fetchedAt))}${state.meta?.delayed ? ' (source 15-min delayed)' : ''}`],
     row.earnIso ? ['Earnings', `${esc(ddDay(row.earnIso))} · session ${esc(String(row.sess ?? 'field-absent'))}${row.assumed ? `, timing ${row.assumed === 'field-absent' ? 'not published' : 'unknown'}, treated as BMO` : ''}${est ? ' · flagged estimate' : ''} (earningsTs ${esc(ddStamp(s.earningsTs) || s.earningsTs || 'n/p')})`] : null,
     row.best ? ['Structure', `/api/long/batch row${state.longMeta?.asOf ? `, as of ${escD(state.longMeta.asOf)}` : ''}`] : null,
-    opts.cut ? ['Place', 'below the fill cap'] : null,
+    opts.cut || (opts.out && row.tier != null) ? ['Place', 'below the fill cap'] : opts.out ? ['Place', 'not in Act on'] : null,
   ];
-  return `<article class="chbcard tdq ${row.rating === 'BUY' ? 'buy' : row.rating === 'SELL' ? 'sell' : 'wait'}" data-sym="${esc(row.sym)}" data-kind="${esc(row.kind)}" data-tier="${row.tier}">
+  return `<article class="chbcard tdq ${row.rating === 'BUY' ? 'buy' : row.rating === 'SELL' ? 'sell' : 'wait'}" data-sym="${esc(row.sym)}" data-kind="${esc(row.kind ?? '')}" data-tier="${row.tier ?? ''}">
     ${todayCardHd(row.sym, act[0], act[1], queueStateChip(row, q))}${planFlags(s)}${planOldNote(s)}
-    ${todayCardDl(face, 'chblv')}${todayCardWhy('queueOpenSyms', row.sym, why, opts.cut)}</article>`;
+    ${todayCardDl(face, 'chblv')}${todayCardWhy(opts.list || 'queueOpenSyms', row.sym, why, opts.cut)}</article>`;
 }
 
 function renderQueue() {
@@ -5413,7 +5436,7 @@ function printTapeChip(rec, win) {
 }
 
 /** One print-vs-tape card: a different card kind from todayCardQueue(), with its own facts. */
-function todayCardPrint(row) {
+function todayCardPrint(row, opts) {
   const rec = row.rec, win = row.win;
   /* THE SCHEMA GATE IS THE FIRST THING, before a single field is read. Reading
    * an off-schema record's numbers and then deciding not to render them would
@@ -5594,7 +5617,7 @@ function todayCardPrint(row) {
     ${todayCardHd(rec.ticker, 'PRINT vs TAPE', 'v', chip, sessTag)}
     <div class="tdline" title="${escD(ptStageWhy(rec))}">${stage === 'divergent' ? 'Double beat, and the tape sold it.' : stage === 'candidate' ? 'EPS beat, and the tape sold it. Revenue half still open.' : escD(ptStageWhy(rec))}</div>
     ${todayCardDl([...l1, ...l2, ['Guidance', l3], l4, todayCardUse(rec.ticker, row.best)], 'chblv')}
-    ${todayCardWhy('printTapeOpenSyms', rec.ticker, [todayCardEr(row.best), ...src.map(lab)])}</article>`;
+    ${todayCardWhy(opts?.list || 'printTapeOpenSyms', rec.ticker, [todayCardEr(row.best), ...src.map(lab)])}</article>`;
 }
 
 /** The failed-pass lines, and THERE ARE TWO OF THEM because a failed scan means
@@ -9120,6 +9143,8 @@ const state = {
   daily: null, dailyMeta: null, dailyFetchedAt: null,
   sectors: null, sectorsMeta: null, sectorsFetchedAt: null,
   openSector: null,
+  todayRowOpen: [],      // "table:row" keys of the Today rows showing their card
+  rowWhySyms: [],        // those cards showing "Why"
   radarOpen: [],         // Radar cards showing their why and the add
   todayMore: {},         // Today tables showing past their first rows
   briefOpen: [],         // brief slots showing "Full brief"
