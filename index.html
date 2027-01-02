@@ -957,7 +957,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p26-3';
+const DD_BUILD = 'rebuilt-p26-4';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3063,7 +3063,12 @@ function todayCardOwn(key) {
     if (m && (m.stale === true || (m.asOfClose && m.asOfClose !== chanBoardSessionAt(TODAY_CARD_MACRO_MIN))))
       say(`stance ${ddDay(m.asOfClose) || 'date n/p'}${m.stale === true ? ' · stale' : ''}`, 'the stance comes from a daily-close record');
   }
-  if (key === 'sectors' && todayCardSectorList()) {   // always: the percents are the record's
+  if (key === 'sectors' && todayCardTiles().from === 'live') {
+    const day = todayCardTileDay(todayCardTiles().list);
+    if (day) out.push(`<span class="${day[1] ? '' : 'mu'}" title="${esc(day[2])}">${esc(day[0])}</span>`);
+    aged('quotes ', state.snapMeta, state.snapFetchedAt);
+  }
+  if (key === 'sectors' && todayCardTiles().from === 'read') {   // always: the percents are the record's
     const p = state.sectors, day = todayCardSectorDay(p.ts);
     say(`${day ? `${ddDay(day)} session · ` : ''}written ${ddStamp(p.ts) || 'time not published'}${todayCardSectorStale(p) ? ' · stale' : ''}`, 'the percents were saved with the sector read; they are not live prices');
   }
@@ -4081,10 +4086,10 @@ async function adoptTicker(sym) {
 
 /* ── 6. sector heat ───────────────────────────────────────────────────────── */
 
-/* THE PERCENTS ARE PART OF THE GENERATED RECORD, not a price feed (Amber, 2027-01-01): the
- * 06:00 PT job saves them with the text, before the open, so they are usually the PREVIOUS
- * session's moves. The section therefore always names the session and the write time. This
- * page sends ?cached=1 only; nothing here can spend. */
+/* TILE PERCENTS COME FROM THE SNAPSHOT's `sectors` (Amber, 2027-01-01): price data, each with
+ * the session it belongs to. The generated read at /market/sectors is commentary; its own
+ * percents were read before the open, so they are used only when the snapshot has none, and
+ * then under their own date. This page sends ?cached=1 only; nothing here can spend. */
 const TODAY_CARD_SECTOR = { XLK: 'Tech', XLF: 'Financials', XLE: 'Energy', XLV: 'Health', XLY: 'Discretionary', XLP: 'Staples', XLI: 'Industrials', XLB: 'Materials', XLRE: 'Real estate', XLC: 'Comm', XLU: 'Utilities' };
 const TODAY_CARD_HEAT = 50;   // % of the hue at the day's largest move: full green at 65% measured 3.61:1, under AA
 const todayCardSectorStale = p => p.stale === true || (!('stale' in p) && isNum(p.ts) && isNum(p._meta?.ttlSeconds) && Date.now() - p.ts > p._meta.ttlSeconds * 1000);
@@ -4096,42 +4101,70 @@ function todayCardSectorDay(ts) {
 }
 const todayCardSectorList = () => { const p = state.sectors; return p && p.empty !== true && Array.isArray(p.sectors) && p.sectors.length ? p.sectors : null; };
 
+/** The tiles and where they came from: 'live' (snapshot), 'read' (generated record) or null. */
+function todayCardTiles() {
+  const live = state.sectorMoves, read = todayCardSectorList();
+  if (Array.isArray(live)) return { from: 'live', list: live.map(s => ({ sym: s.symbol, name: s.name, pct: isNum(s.changePct) ? s.changePct : null, reason: s.reason || 'no reason published', day: s.sessionDate || null, ses: s.sessionState || null })) };
+  if (read) return { from: 'read', list: read.map(s => ({ sym: s.etf, name: s.sector, pct: isNum(s.changePct) ? s.changePct : null, reason: 'no percent on this record', day: null, ses: null })) };
+  return { from: null, list: [] };
+}
+/** The live tiles' one label: [text, amber, hover]. The oldest session speaks for the set,
+ *  and says how many tiles are from another. null when every move is the running session's. */
+function todayCardTileDay(list) {
+  const rank = { previous: 0, closed: 1, current: 2 }, dated = list.filter(t => t.ses in rank && t.pct != null);
+  if (!dated.length) return null;
+  const old = dated.reduce((a, b) => rank[b.ses] < rank[a.ses] || (rank[b.ses] === rank[a.ses] && String(b.day) < String(a.day)) ? b : a);
+  const diff = dated.filter(t => t.ses !== old.ses || t.day !== old.day);
+  if (old.ses === 'current' && !diff.length) return null;
+  const say = old.ses === 'closed' ? 'close' : 'session';
+  return [`${ddDay(old.day) || 'date n/p'} ${say}${diff.length ? ` · ${diff.length} tile${diff.length === 1 ? '' : 's'} differ${diff.length === 1 ? 's' : ''}` : ''}`, todayCardMoveOld(old.ses),
+    diff.length ? `from another session: ${diff.map(t => `${TODAY_CARD_SECTOR[t.sym] || t.sym} ${ddDay(t.day)}`).join(', ')}` : 'the session these moves belong to'];
+}
+
 function renderSectors() {
   const el = document.getElementById('sectors'), det = document.getElementById('sector-detail');
   if (!el) return;
-  if (state.errors.sectors) { todayCardPut(el, moduleFail(state.errors.sectors, 'Sectors')); todayCardPut(det, ''); return; }
-  const p = state.sectors, list = todayCardSectorList();
-  if (!p) return;
-  if (!list) {
-    const why = p.reason || p._meta?.note || '';
-    todayCardPut(el, `<div class="chbempty" title="${esc(ddText(why))}">${/could not be read/.test(why) ? 'The stored sector read could not be read'
-      : 'No sector read stored: the 06:00 PT briefing job or an explicit refresh writes it'}</div>`);
-    todayCardPut(det, '');
-    return;
+  const { from, list } = todayCardTiles(), E = state.errors, p = state.sectors;
+  const line = (t, why) => { todayCardPut(el, `<div class="chbempty" title="${esc(ddText(why || ''))}">${t}</div>`); todayCardPut(det, ''); };
+  if (!from) {
+    if (!todayDone) return;
+    if (E.snapshot) return todayCardPut(el, moduleFail(E.snapshot, 'Sectors'));
+    if (E.sectors) return todayCardPut(el, moduleFail(E.sectors, 'Sectors'));
+    const why = p?.reason || p?._meta?.note || '';
+    return line(/could not be read/.test(why) ? 'The stored sector read could not be read' : 'No sector moves from this Worker, and no sector read stored', why);
   }
-  const max = Math.max(0, ...list.filter(s => isNum(s.changePct)).map(s => Math.abs(s.changePct)));
-  const tiles = list.map((s, i) => ({ s, i })).sort((a, b) => (b.s.changePct ?? -Infinity) - (a.s.changePct ?? -Infinity) || a.i - b.i);
-  todayCardPut(el, `<div class="tdheat">${tiles.map(({ s, i }) => {
-    const c = isNum(s.changePct) ? s.changePct : null, k = c && max ? Math.abs(c) / max * TODAY_CARD_HEAT : 0;
-    return `<button class="tdtile" aria-expanded="${state.openSector === i}" title="${esc(`${s.sector || s.etf}${s.etf ? ` (${s.etf})` : ''}${c == null ? ': no percent on this record' : ''}`)}" onclick="toggleSector(${i})"${
-      k ? ` style="background:color-mix(in srgb, var(--${c > 0 ? 'bull' : 'bear'}) ${k.toFixed(1)}%, var(--bg-2))"` : ''}><span>${esc(TODAY_CARD_SECTOR[s.etf] || s.sector || s.etf || '?')}</span><b>${c == null ? '—' : fmtPct(c, 1)}</b></button>`;
+  if (from === 'live' && list.every(t => t.pct == null)) {
+    const why = [...new Set(list.map(t => t.reason))];
+    return line(`No sector moves: ${list.length ? escD(why[0]) : 'the list is empty'}`, why.join('; '));
+  }
+  const max = Math.max(0, ...list.filter(t => t.pct != null).map(t => Math.abs(t.pct)));
+  const tiles = list.map((t, i) => ({ ...t, i })).sort((a, b) => (b.pct ?? -Infinity) - (a.pct ?? -Infinity) || a.i - b.i);
+  todayCardPut(el, `<div class="tdheat">${tiles.map(t => {
+    const k = t.pct && max ? Math.abs(t.pct) / max * TODAY_CARD_HEAT : 0;
+    return `<button class="tdtile" aria-expanded="${state.openSector === t.sym}" title="${esc(`${t.name || t.sym} (${t.sym})${t.pct == null ? ': ' + ddText(t.reason) : ''}${t.day ? ', ' + ddDay(t.day) : ''}`)}" onclick="toggleSector('${esc(t.sym)}')"${
+      k ? ` style="background:color-mix(in srgb, var(--${t.pct > 0 ? 'bull' : 'bear'}) ${k.toFixed(1)}%, var(--bg-2))"` : ''}><span>${esc(TODAY_CARD_SECTOR[t.sym] || t.name || t.sym || '?')}</span><b>${t.pct == null ? '—' : fmtPct(t.pct, 1)}</b></button>`;
   }).join('')}</div>`);
   renderSectorDetail();
 }
 
-/* The detail reads the payload already in hand: a click costs no fetch. */
+/* The written commentary, matched by fund symbol. A click costs no fetch. */
 function renderSectorDetail() {
-  const det = document.getElementById('sector-detail'), s = todayCardSectorList()?.[state.openSector];
+  const det = document.getElementById('sector-detail'), { from, list } = todayCardTiles(), t = list.find(x => x.sym === state.openSector);
   if (!det) return;
-  if (!s) { todayCardPut(det, ''); return; }
-  const pick = (k, t) => { const v = s[k]; return [t, v && (v.ticker || v.reason) ? `${v.ticker ? todayCardTk(v.ticker) + ' — ' : ''}${escD(v.reason || '')}` : absent('not published for this sector')]; };
-  todayCardPut(det, `<div class="chbcard tdbrief" style="margin-top:12px"><div class="chbhd"><b class="tdhl">${esc(s.sector || s.etf || 'Sector')}</b><span class="nm">${esc(s.etf || '')}</span></div>
-    ${todayCardSectorStale(state.sectors) ? `<div class="tdline amb">written ${esc(ddStamp(state.sectors.ts) || 'date n/p')}</div>` : ''}
-    <div class="tdfull" style="margin:0">${s.summary ? escD(s.summary) : '<span class="dim">no summary published for this sector</span>'}</div>${todayCardDl([pick('opportunity', 'Opportunity'), pick('avoid', 'Avoid')], 'chbdt')}</div>`);
+  if (!t) { todayCardPut(det, ''); return; }
+  const p = state.sectors, s = todayCardSectorList()?.find(x => x.etf === t.sym);
+  const head = `<div class="chbhd"><b class="tdhl">${esc(t.name || t.sym)}</b><span class="nm">${esc(t.sym)}</span></div>`;
+  const card = body => todayCardPut(det, `<div class="chbcard tdbrief" style="margin-top:12px">${head}${body}</div>`);
+  if (!s) return card(`<div class="tdline" title="${esc(ddText(state.errors.sectors?.message || p?.reason || ''))}">${state.errors.sectors ? 'The written read could not be loaded' : todayCardSectorList() ? 'Nothing written for this sector' : 'No written read stored'}</div>`);
+  /* Dated whenever it is old, or written about another session than the tile's move. */
+  const dated = todayCardSectorStale(p) || from === 'read' || todayCardSectorDay(p.ts) !== t.day;
+  const pick = (k, lab) => { const v = s[k]; return [lab, v && (v.ticker || v.reason) ? `${v.ticker ? todayCardTk(v.ticker) + ' — ' : ''}${escD(v.reason || '')}` : absent('not published for this sector')]; };
+  card(`${dated ? `<div class="tdline amb">written ${esc(ddStamp(p.ts) || 'date n/p')}</div>` : ''}
+    <div class="tdfull" style="margin:0">${s.summary ? escD(s.summary) : '<span class="dim">no summary published for this sector</span>'}</div>${todayCardDl([pick('opportunity', 'Opportunity'), pick('avoid', 'Avoid')], 'chbdt')}`);
 }
 
-function toggleSector(i) {
-  state.openSector = state.openSector === i ? null : i;
+function toggleSector(sym) {
+  state.openSector = state.openSector === sym ? null : sym;
   renderSectors();
 }
 
@@ -5917,9 +5950,9 @@ function todayCardFold() {
   const hold = q.scored.filter(r => r.tier == null && r.recRank === 0), none = q.scored.filter(r => r.tier == null && r.recRank == null);
   const body = [
     `<b>Act on.</b> In order: earnings deadlines today, reports to react to, a beat the market sold, a price at or through its level or stop, then within ${AT_LEVEL_PCT}% of a level. Those always show. The strongest remaining BUY and SELL verdicts fill up to ${QUEUE_CAP} cards. The options play takes no card's place.`,
-    `<b>Prices.</b> One reading, 15 minutes delayed. A card says where that price is against the level, never when it got there. “Near a level” is within ${AT_LEVEL_PCT}%; “Your movers” is 3% or more.`,
+    `<b>Prices.</b> One reading, 15 minutes delayed. A card says where that price is against the level, never when it got there. “Near a level” is within ${AT_LEVEL_PCT}%; “Your movers” is 3% or more. A row opens that stock's card. The market line compares SPY and QQQ with their average closes over 50 and 200 sessions; futures show only before the open.`,
     '<b>Deadlines.</b> 13:00 PT, the market close: the day before a report that comes before the open, the same day for one after the close. When the timing is unknown the earlier one is assumed.',
-    '<b>Briefs and sectors.</b> Written by scheduled jobs at 06:00, 07:15, 11:30 and 13:15 PT, never by opening this page. The two points are the first two sentences. Sector percents are saved by the 06:00 job, so they usually show the session before; the strongest colour is that set\'s largest move.',
+    '<b>Briefs and sectors.</b> Briefs are written by scheduled jobs at 06:00, 07:15, 11:30 and 13:15 PT, never by opening this page. A slot with nothing today shows the last session\'s, with its date. The two points are the first two sentences. Sector tiles are the funds\' price moves, dated when they are not today\'s running session; the strongest colour is the largest move. The text behind a tile comes from the 06:00 job.',
     `<b>Radar.</b> One list a day of names off your watchlist${g.max != null ? `, at most ${g.max} (${g.moverSlots} movers, ${g.sectorSlots} sector picks): over $${((g.minMarketCap ?? 0) / 1e9).toFixed(0)}B in size, $${g.minPrice ?? '—'} a share, $${((g.minAvgDollarVolume ?? 0) / 1e6).toFixed(0)}M traded a day and ${g.minChainOpenInterest ?? '—'} open options` : ''}.${
       R.funnel ? ` ${isNum(R.considered) ? R.considered : '—'} considered; removed by ${Object.entries(R.funnel).filter(([k, v]) => k !== 'selected' && v).map(([k, v]) => `${esc(k)} ${esc(String(v))}`).join(', ') || 'nothing'}.` : ''}`,
     `<b>This run.</b> ${q.core.length} by clock, level or stop, ${q.fills.length} of ${q.fillPool.length} verdict fills. Next session ${esc(ddDay(q.nextIso))}, by ${cs.ok ? `the NYSE calendar (through ${esc(ddDay(cs.through) ?? 'n/p')})` : `<span class="amb">${escD(cs.reason)}</span>`}.${
