@@ -231,7 +231,7 @@ table.chbtab { width: 100%; border-collapse: collapse; font-size: 13.5px; font-v
 .tdown:empty { display: none; }
 .tdchips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .tdchip { display: inline-flex; gap: 7px; align-items: baseline; background: var(--bg-1); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tdchip b { color: var(--ink-0); font-weight: 600; } .tdchip b.up { color: var(--bull); } .tdchip b.dn { color: var(--bear); }
+.tdchip .tdval { white-space: normal; } .tdchip b { color: var(--ink-0); font-weight: 600; } .tdchip b.up { color: var(--bull); } .tdchip b.dn { color: var(--bear); }
 .tdpill { display: inline-flex; align-items: center; border-radius: 99px; padding: 3px 11px; font-size: 12.5px; font-weight: 600; color: var(--ink-0); border: 1.5px solid var(--c, var(--ink-3)); background: var(--cs, none); white-space: nowrap; }
 .tdpill.b { --c: var(--bull); --cs: var(--bull-soft); } .tdpill.s { --c: var(--bear); --cs: var(--bear-soft); } .tdpill.w { --c: var(--amber); --cs: var(--amber-soft); } .tdpill.v { --c: var(--violet); }
 .tdpill.soft { border-style: dashed; background: none; font-size: 11.5px; white-space: normal; }
@@ -955,7 +955,7 @@ tr.xrow > td { background: var(--bg-1); padding: 12px 14px; }
  * different questions. `window.DD_BUILD` answers the second from the console:
  * curl can confirm the bytes on the wire, only the page itself can confirm the
  * bundle actually executing. Bumped by hand with each shipped phase. */
-const DD_BUILD = 'rebuilt-p25-6';
+const DD_BUILD = 'rebuilt-p26-1';
 window.DD_BUILD = DD_BUILD;
 /* The VISIBLE build stamp is rendered from DD_BUILD, never typed into markup.
  * It was hardcoded as `verdict-p11-1` and nothing ever wrote to it, so the
@@ -3059,7 +3059,7 @@ function todayCardOwn(key) {
     aged('quotes ', state.snapMeta, state.snapFetchedAt);
     const m = state.macro;
     if (m && (m.stale === true || (m.asOfClose && m.asOfClose !== chanBoardSessionAt(TODAY_CARD_MACRO_MIN))))
-      say(`trend ${ddDay(m.asOfClose) || 'date n/p'}${m.stale === true ? ' · stale' : ''}`, 'the stance and the SPY trend come from a daily-close record');
+      say(`stance ${ddDay(m.asOfClose) || 'date n/p'}${m.stale === true ? ' · stale' : ''}`, 'the stance comes from a daily-close record');
   }
   if (key === 'sectors' && todayCardSectorList()) {   // always: the percents are the record's
     const p = state.sectors, day = todayCardSectorDay(p.ts);
@@ -3110,8 +3110,20 @@ function renderRegime() {
   quote('^VIX', 'VIX', p => p.toFixed(1), isNum(ts) ? ` · term spread ${ts.toFixed(2)}, 5-session smoothed (${m.gates?.sign || 'sign convention not published'})` : ' · term spread not published');
   quote('^TNX', '10Y', p => p.toFixed(2) + '%');
 
+  /* Before the open, the index futures. Same fields as before phase 25. */
+  const pt = ptPartsOf(queueNow());
+  if (tradingDayStatusIso(pt.iso).open && sessionPhase(pt) === 'morning') for (const [tk, k] of [['ES=F', 'S&P futures'], ['NQ=F', 'Nasdaq futures']]) {
+    const f = SNAP(state.snapshot, tk), c = f && isNum(f.changePct) ? f.changePct : null;
+    chip(k, c != null ? `<b class="${c > 0 ? 'up' : c < 0 ? 'dn' : ''}">${fmtPct(c, 2)}</b>`
+      : !state.snapshot && !E.snapshot ? '<b>…</b>' : absent(E.snapshot ? `the quotes could not be read: ${E.snapshot.message}` : `${tk} has no day change in the quotes`, 'n/p'),
+      f && isNum(f.price) ? `${tk} ${fmt(f.price)}` : '');
+  }
+
+  /* SPY and QQQ against their averages (Amber, 2027-01-01). The old daily-close SPY chip
+   * stays for a Worker that sends no `trend`, or when the quotes could not be read. */
   const ma = m?.gates?.trendSlow ?? 200;
-  chip('SPY', m && isNum(m.spySpread) ? `<b class="${m.spySpread > 0 ? 'up' : m.spySpread < 0 ? 'dn' : ''}">${m.spySpread > 0 ? 'above' : m.spySpread < 0 ? 'below' : 'at'} ${ma}-day</b>`
+  if (state.trend !== undefined) for (const k of ['SPY', 'QQQ']) chip(k, ...todayCardTrend(k));
+  else chip('SPY', m && isNum(m.spySpread) ? `<b class="${m.spySpread > 0 ? 'up' : m.spySpread < 0 ? 'dn' : ''}">${m.spySpread > 0 ? 'above' : m.spySpread < 0 ? 'below' : 'at'} ${ma}-day</b>`
     : m || sharedDone ? absent(m ? 'macro.spySpread is not on this payload' : 'no macro record', 'n/p') : '<b>…</b>',
     m && isNum(m.spySpread) ? `${fmtPct(m.spySpread, 2)} from its ${ma}-day average, ${m.asOfClose} close` : '');
 
@@ -3124,6 +3136,28 @@ function renderRegime() {
       e ? `${e.title}, ${e.date}${e.note ? ' · ' + e.note : ''}` : '');
   }
   todayCardPut(el, out.join('') + `<span class="tdown" data-tdown="market">${todayCardOwn('market')}</span>`);
+}
+
+/** One index chip: [value, hover]. Worded only from the shipped above50 / above200; null is
+ *  unknown, never "below". Outside a running session it carries its session's date. */
+function todayCardTrend(sym) {
+  const t = Array.isArray(state.trend) ? state.trend.find(x => x && x.symbol === sym) : null;
+  if (!t) return [absent(`${sym} is not in the snapshot's trend list`, 'n/p'), ''];
+  const why = t.reason || 'no reason published';
+  const side = v => v === true ? 'above' : v === false ? 'below' : null, a = side(t.above50), b = side(t.above200);
+  const word = (s, n) => s ? `<b class="${s === 'above' ? 'up' : 'dn'}">${s} ${n}-day</b>` : absent(why, `${n}-day n/p`);
+  const rel = a && a === b ? `<b class="${a === 'above' ? 'up' : 'dn'}">${a} 50-day and 200-day</b>` : `${word(a, 50)}, ${word(b, 200)}`;
+  const day = t.sessionState === 'current' ? '' : ` · <span class="${todayCardMoveOld(t.sessionState) ? 'amb' : ''}">${t.sessionDate ? esc(ddDay(t.sessionDate)) : absent(why, 'date n/p')}</span>`;
+  const avg = (n, v) => `${n}-day ${isNum(v) ? fmt(v) : 'n/p'}`;
+  return [`<span class="tdval"><b>${isNum(t.price) ? esc(fmt(t.price)) : absent(why, 'price n/p')}</b> · ${rel}${day}</span>`,
+    `${isNum(t.changePct) ? fmtPct(t.changePct, 2) + ' on the session' : 'session change not published'} · ${avg(50, t.sma50)} · ${avg(200, t.sma200)}${t.smaThrough ? ` · averages through ${t.smaThrough}` : ''}${t.reason ? ` · ${t.reason}` : ''}${
+      Array.isArray(t.droppedNoClose) && t.droppedNoClose.length ? ` · days with no close: ${t.droppedNoClose.join(', ')}` : ''}`];
+}
+/** An earlier session's move, on a trading day once today's should be in: 20 minutes after
+ *  the open, the allowance the Channels bars get. */
+function todayCardMoveOld(sessionState) {
+  const pt = ptPartsOf(queueNow());
+  return sessionState === 'previous' && tradingDayStatusIso(pt.iso).open && pt.minutes >= PT_MORNING_END + 20;
 }
 
 /** The next calendar event passing `test`, counted from the Worker's own ET today. */
@@ -9656,7 +9690,8 @@ function loadToday(reason) {
   todayInflight = (async () => {
     await Promise.all([
       one('snapshot', '/market/snapshot', d => {
-        state.snapshot = d.snapshot || null; state.snapMeta = d._meta || null; state.snapFetchedAt = Date.now();
+        state.snapshot = d.snapshot || null; state.trend = d.trend; state.sectorMoves = d.sectors;   // undefined = an older Worker
+        state.snapMeta = d._meta || null; state.snapFetchedAt = Date.now();
       }),
       one('econ', '/market/econ-calendar?limit=12', d => {
         state.econ = d; state.econMeta = d._meta || null;
