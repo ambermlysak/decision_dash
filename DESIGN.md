@@ -82,6 +82,10 @@ Time-aware — same surface, reordered by session phase:
   > deadline) and everything that explains it opens under *Why*. The sector heatmap
   > uses saved percents, so it always names the session they belong to.
   >
+  > **Phase 26 (Amber, 2027-01-01):** the sector tiles now show live moves from the
+  > snapshot, the market line compares SPY and QQQ with their averages, an empty brief
+  > slot shows the last session's under its date, and a table row opens its card.
+  >
   > **AS BUILT — the `print-tape` card, phase 14, and it is the one card kind
   > this document did not anticipate.** The Worker now banks an
   > earnings-divergence record per watchlist name per report day

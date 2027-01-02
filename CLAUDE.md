@@ -18,7 +18,7 @@ presentation layer around one principle — **verdict first, with the trigger le
 and the invalidation level, evidence on demand**. `DESIGN.md` is the design
 rationale and cut list.
 
-**Status:** phases 0–25 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
+**Status:** phases 0–26 are shipped. Live at <https://ambermlysak.github.io/decision_dash/>. → docs/history.md, Build plan
 
 **`mockup.html` is the HISTORICAL design reference, not a spec.** It was the
 visual argument for the rebuild and it diverges from as-built wherever reality
@@ -118,9 +118,8 @@ least once:
   ticker (`verdictJobs`), never on an unknown state (a failed store read spends
   nothing), no auto-retry after a failure. → docs/reference.md, Spend rules in full
 - **A plain GET of `/api/daily` or `/api/market/sectors` cannot spend** (trading_dash
-  2027-01-01, once deployed). Scheduled jobs or a manual route write them, and a
-  missing brief is a normal state. An older Worker can still start a briefing on
-  that GET. → docs/reference.md, Spend rules in full
+  2027-01-01, seen deployed that day). Scheduled jobs or a manual route write them;
+  a missing brief is a normal state. → docs/reference.md, Spend rules in full
 - **`?facts=1` on `/api/earnings` is the spend-free probe, BEHIND the cache check:**
   cached returns the whole payload; uncached returns `analysis: null, factsOnly:
   true` without reaching the model. `factsOnly` is a third cache state: never
@@ -284,21 +283,21 @@ least once:
 - Four slots, in PT: 06:00 open, 07:15 post-open read, 11:30 pulse, 13:15 close. → docs/reference.md, Session-brief facts
 - Always four cards, one per slot: the record, or its state in one short line with the reason on hover. No timeline (Amber, 2026-12-31). → docs/reference.md, Today cards
 - The brief uses the queue's clock; never add a second one. → docs/reference.md, Session-brief facts
-- A record from another PT date never shows its content: its card reads *Not written* or *Due*, with the date last written. → docs/reference.md, Today cards
-- The `dd:brief-slots` bank keeps the newest `ts` per slot for one PT date; `?clock=` never writes it. → docs/reference.md, Session-brief facts
+- A slot with nothing today shows the LAST SESSION's brief in full, always with an amber date label; older is only *last written <date>* (Amber, 2027-01-01; reverses "never as a card"). → docs/reference.md, Today cards
+- The `dd:brief-slots` bank keeps four PT dates and reads two: today and the last session. `?clock=` never writes it. → docs/reference.md, Today cards
 - *Held in this browser* appears only when the bank and the wire differ; do not "fix" it. → docs/reference.md, Session-brief facts
 - A slot that has not run renders as a named state. Test `complete === false`, never `!complete`. → docs/reference.md, Session-brief facts
 - The 07:15 slot gates on schema, reads `_instr.phase` and `complete` together, and never feeds the queue. → docs/reference.md, Session-brief facts
 
 ## As built: Today
 
-- Every name added for Today is `todayCard…`; cards draw `buildQueue()`'s rows and decide nothing (Amber, 2026-12-31). → docs/reference.md, Today cards
+- New Today names are `todayCard…`; cards draw `buildQueue()`'s rows and decide nothing (Amber, 2026-12-31). → docs/reference.md, Today cards
 - Card faces show levels, stop, structure, deadline; the call, E[R], rank and provenance sit behind *Why* (Amber, 2026-12-31). → docs/reference.md, Today cards
 - Top line: date, time and source tags once; a section shows its own only when from another session or stale (Amber, 2026-12-31). → docs/reference.md, Today cards
-- Market line is chips, no sentence; briefs show a headline and the body's first two sentences (Amber, 2026-12-31). → docs/reference.md, Today cards
-- The sector heatmap is drawn from the saved record and ALWAYS names its session and write time; its percents are not live (Amber, 2027-01-01). → docs/reference.md, Today cards
+- Market line is chips: SPY and QQQ worded only from `trend`'s `above50`/`above200` (null is n/p, never "below"); futures only before the open (Amber, 2027-01-01). → docs/reference.md, Today cards
+- Sector tiles come from the snapshot's `sectors`, dated by `sessionState`; the generated read is commentary and a fallback (Amber, 2027-01-01). → docs/reference.md, Today cards
+- A row in Near a level, Your movers or Coming up opens that stock's card through the Act on renderers; no count changes (Amber, 2027-01-01). → docs/reference.md, Today cards
 - `loading: true` on `/api/daily` means "being written" only when `snapshotStale` is absent (older Worker). → docs/reference.md, Today cards
-- Heat strength stops at 50%: full green at 65% measured 3.61:1. → docs/reference.md, Today cards
 
 ## Render rules
 
@@ -341,7 +340,7 @@ Status is never conveyed by color alone.
 
 ## Known gaps: open
 
-Numbers are permanent. Closed: 1, 2 and 16 (→ docs/history.md, Known gaps: closed).
+Numbers are permanent. Closed: 1, 2, 16 and 26 (→ docs/history.md, Known gaps: closed).
 
 - **3.** Qualified vs ordinary dividend tax is not derivable and is not shipped. → docs/reference.md, Known gaps
 - **4.** No cut can ever be detected on a `variable` payer, and a name near the 0.50 threshold could flip kind. → docs/reference.md, Known gaps
@@ -364,9 +363,9 @@ Numbers are permanent. Closed: 1, 2 and 16 (→ docs/history.md, Known gaps: clo
 - **22.** No live scan row with a chart or checks had rendered when phase 24 shipped. → docs/reference.md, Known gaps
 - **23.** The site header is wider than a phone (819px at 390). → docs/reference.md, Known gaps
 - **24.** Small leftovers noticed in phase 24: two stale README lines and a dead branch in `chanStage4Html()`. → docs/reference.md, Known gaps
-- **25.** Chart axis labels use the library's style; an undeployed Worker can still spend on `/api/daily`. → docs/reference.md, Known gaps
-- **26.** No live sector percents: that needs a Worker field. → docs/reference.md, Known gaps
-- **27.** The phase 25 brief, stale and sector states were seen on fixtures only. → docs/reference.md, Known gaps
+- **25.** Chart axis labels use the library's style. → docs/reference.md, Known gaps
+- **27.** Most brief states, and every sector or trend state but `previous`, are fixture-only. → docs/reference.md, Known gaps
+- **28.** A brief written on a day with no session replaces the last session's 06:00 one from then on. → docs/reference.md, Known gaps
 
 ## Never built, and next
 

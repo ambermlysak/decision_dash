@@ -1389,8 +1389,15 @@ only when it is not the current one. **A decision deadline alone carries its wee
   Sectors, *How this page works* (one fold, six short paragraphs, the last being this run's own facts).
 - **Top line** (`todayCardTop()`): the batch's fetch date and time, the last session, every payload's source tag
   once. `todayCardOwn()` gives a section its own time only when its data is from another session or past its TTL.
-- **Market line:** stance pill, VIX, 10Y, SPY against its 200-day, days to CPI, days to Fed. The VIX term
-  structure is VIX's hover. Futures and the PPI/PCE countdown are no longer shown.
+- **Market line:** stance pill, VIX, 10Y, futures before the open, SPY, QQQ, days to CPI, days to Fed. The VIX term
+  structure is VIX's hover. The PPI/PCE countdown is no longer shown.
+  - **SPY and QQQ** (`todayCardTrend()`) read the snapshot's `trend[]`: `symbol, price, changePct, marketTime,
+    sessionDate, sessionState, sma50, sma200, above50, above200, smaThrough, droppedNoClose[], reason`. The words come
+    only from `above50` / `above200`; null prints *50-day n/p* with the reason. Exactly at an average ships as `false`
+    and reads *below*. Any `sessionState` but `current` adds the session date. No `trend` key (older Worker) or a failed
+    snapshot: the old SPY chip from the daily-close macro record.
+  - **Futures** (`ES=F`, `NQ=F` day change) show on a trading day before 06:30 PT, by the queue's clock. That phase
+    starts at midnight on this page; it does not know when pre-market trading starts.
 - **Brief states** (`todayCardBriefState()`; the reason is the line's hover):
 
 | state | the card says |
@@ -1405,11 +1412,12 @@ only when it is not the current one. **A decision deadline alone carries its wee
 | `field-absent` | *Not published* |
 | `generating` | *Being written*; on a Worker that sends `snapshotStale`, *Not written yet* |
 | `refused` (`eod.complete === false`) | *Could not be generated* |
-| `other-day` | *Not written* or *Due …*, then *last written <date>* |
+| `other-day`, older than the last session | *Not written*, *Due …* or *No session*, then *last written <date>* |
+| no record today, one from the last session | that brief in full, an amber date label beside the time, today's status line above it |
 | `undated` | *Day not confirmed*, with the record |
 | `held` | *Held in this browser*, with the record |
 | `unknown-schema` | *Not read: schema N* |
-| `no-session` | one line replaces the four cards: *No session today: weekend* or *NYSE holiday* |
+| `no-session` | *No session today: weekend* or *NYSE holiday* above the four cards; a card with no last-session brief says *No session* |
 | 07:15 `degraded` | *Some sources were down*, with the record |
 | 07:15 `truncated` / `refused` / `generation-failed` | *Cut off, so discarded* / *The Worker declined* / *Generation failed* |
 | 07:15 `inconsistent` | *Record flags disagree* |
@@ -1417,17 +1425,34 @@ only when it is not the current one. **A decision deadline alone carries its wee
 
 - **The points are the body's first two sentences**, cut at a sentence end followed by a capital. *Full brief* holds
   the whole text, the 07:15 record's inputs and flags, the write time and the source line.
+- **The last session's brief** (Amber, 2027-01-01). `briefSlotStates()` attaches `last` to a slot that has nothing for
+  today: the newer of the wire's record and the browser's, if its PT date is `prevTradingDayIso(today)`. The card is
+  drawn with `data-past` and a `.tddate` label; *Full brief* gives its own written time, and says *kept in this browser*
+  when `/daily` no longer serves it. A refused close recap still shows the last session's under *Could not be generated*.
+- **`dd:brief-slots`** is now `{days: {<PT date>: {<slot>: record}}}`, newest four dates. The old `{ptDate, slots}` reads
+  the same. Four are kept because, until the NYSE calendar arrives, a holiday counts as a session, and a write at that
+  moment must not drop the real last session.
 - **`loading` changed meaning on 2027-01-01.** That Worker sends `loading: true` whenever no briefing is stored and
   starts nothing. `snapshotStale` in the payload is how this page tells the two Workers apart.
 - **Act on:** `todayCardQueue()` and `todayCardPrint()` draw `buildQueue()`'s rows in its order. Open *Why* panels live
   in `state.queueOpenSyms` and `state.printTapeOpenSyms`. A cut chip opens as the same card; its *Why* click folds it.
+- **Cards from table rows** (Amber, 2027-01-01): `todayCardOf()` opens a card beneath a row of Near a level, Your movers or
+  Coming up (watchlist stocks only). A stock in *Act on* gets the same card or cards; any other gets `todayCardQueue()` on
+  its own `buildQueue().scored` row, with *not ranked* or *below the fill cap* under *Why*. Open rows are in
+  `state.todayRowOpen`; their *Why* panels in `state.rowWhySyms`. The ticker in such a row is plain text; the card links.
 - **Coming up** is the calendar's five items plus the Diversify events. An ex-dividend already in the five is not
   repeated.
 - **Radar's add** was one click until phase 25; it is now *+ watch*, the spend wording, then *add*.
-- **Sectors:** `/api/market/sectors?cached=1`. The percents were saved with the text by the 06:00 PT job, so they are
-  normally the previous session's. `todayCardSectorDay()` names the write day only if that session had opened by then.
-  Colour runs to 50% of the hue at that record's largest absolute move; worst measured text contrast 5.15:1
-  (full green), 7.13:1 (full red). Tiles sort best to worst; a missing percent is last, with a dash.
+- **Sectors** (`todayCardTiles()`): percents from the snapshot's `sectors[]`: `symbol, name, price, changePct, marketTime,
+  sessionDate, sessionState, reason`. The label (`todayCardTileDay()`): all `current`, none; all `closed`, *<date> close*;
+  `previous`, *<date> session*, amber on a trading day from 06:50 PT; mixed, the oldest one's label plus how many tiles
+  differ. A null tile is a dash with its reason; eleven nulls are one line.
+  - Without the key the tiles use the generated read's percents, labelled *<date> session · written <time>*.
+    `todayCardSectorDay()` names the write day only if that session had opened by then.
+  - The text behind a tile is the generated read, matched on `etf`, with *written <date, time>* when it is stale or was
+    written about another session than the tile's.
+  - Colour runs to 50% of the hue at the set's largest absolute move; worst measured text contrast 5.15:1 (full green),
+    7.13:1 (full red). Tiles sort best to worst; a missing percent is last.
 - **Channels:** watchlist rows are expected to carry today's bar from 06:50 PT, 20 minutes after the open (Amber,
   2027-01-01). The top line's *last session* still changes at 06:30.
 
@@ -1459,7 +1484,7 @@ only when it is not the current one. **A decision deadline alone carries its wee
 
 - **trading_dash, 2027-01-01:** `GET /api/daily` only reads, and carries `snapshotStale`. The sector read is generated by
   the morning job or `?refresh=1`, kept two days and marked stale after four hours. This repo never sends `?refresh=1`.
-  Whether that Worker is deployed was not checked from here.
+  Seen deployed on 2027-01-01: `/api/daily` carried `snapshotStale`, and the snapshot carried `sectors` and `trend`.
 
 ## Contrast: why the ink tiers are what they are
 
@@ -1708,6 +1733,8 @@ WCAG 1.4.3 excludes inactive UI components.
 
 > **Drawn differently since phase 25** (Amber, 2026-12-31): four fixed cards and no timeline. Where a line below says
 > *stack*, *timeline*, *footer* or `.po-finding`, the state is the same and its wording is in *Today cards* above.
+> **Reversed on 2027-01-01:** "a record from another PT date is never a card" and "one PT date at a time" in the bank.
+> The last session's brief is shown, dated. See *Today cards*.
 
 - **FOUR slots, in session order: 06:00 open → 07:15 post-open read → 11:30
   pulse → 13:15 close.** Phases 8–16 built and measured the stack with three;
@@ -1980,8 +2007,11 @@ These are stated, not fixed. Each is a real limit of the built surfaces.
 22. **No live scan row with a chart or checks has rendered** (phase 24). The 2026-12-31 record held one row (OKTA) and carried neither `series` nor `checks`; it shows *checks after the next scan* and *chart after the next scan*. Verified on fixtures only. The same holds for a live `turn_confirmed` watchlist card and for live ceiling-side cards.
 23. **The site header is wider than a phone.** At a 390px viewport it needs 819px, so phones lay the whole page out at 819px and scale it down. It predates phase 21; the Channels board itself fits 390px.
 24. **Noticed in phase 24, not changed:** README says Names has 6 columns (it has 7) and lists three session briefs (there are four); `chanStage4Html()` keeps a scan-row branch (`_chanScan`) that nothing reaches now.
-25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. And `GET /api/daily`, sent with the key on load to a Worker older than trading_dash's 2027-01-01 change, lets the Worker start a briefing generation when the close recap is missing after 13:00 PT on a weekday, or the morning snapshot is missing, incomplete or over 12 hours old, which the "nothing spends on load" rule does not mention. *Closed 2027-01-01:* the "bars through" rows just after the open; see *Today cards*.
-26. **No live sector percents (phase 25).** The heatmap draws the saved record, normally the previous session's moves,
-    and says so. Live percents need the Worker to publish quotes for the eleven sector funds on a route that cannot spend.
-27. **Seen on fixtures only (phase 25):** every brief state except a written record and one from another day,
-    `snapshotStale: true`, and a populated sector record. No live Worker response with `snapshotStale` has been read here.
+25. **Noticed in the date work (phase 24.7), not changed.** The price chart's axis labels use the chart library's own style; only its crosshair date uses ours. *Closed 2027-01-01:* the read-only `/api/daily` is deployed. *Closed 2027-01-01:* the "bars through" rows just after the open; see *Today cards*.
+26. **CLOSED 2027-01-01:** live sector percents come from the snapshot.
+27. **Seen on fixtures only:** every brief state except a record of today, one from the last session and an empty slot;
+    `snapshotStale: true`; a populated generated sector read; and, in the snapshot's `sectors` and `trend`, every state
+    but `previous` with both averages below.
+28. **A brief written on a day with no session** (the 06:00 one of Jan 1, 2027) replaces the last session's in the Worker.
+    From the next day it is not from a session, so the 06:00 card shows only *last written Jan 1*, unless this browser
+    kept the last session's.

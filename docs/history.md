@@ -270,6 +270,8 @@ Gap numbers are the permanent ones; open gaps are in `docs/reference.md`.
 
 16. **~~trading_dash's CLAUDE.md said the stretch block is null~~ — CLOSED 2026-12-18** (trading_dash `81bd8fc`): its doc now says the block is an object whose fields are all null, which is what its code ships. This page still tests both shapes.
 
+26. **~~No live sector percents~~ — CLOSED 2027-01-01 (phase 26).** The snapshot carries `sectors`, and the tiles read it.
+
 ## Phase 24 — the Channels card board (2026-12-31)
 
 Amber asked for the tab to read in plain words with far less text: the old one was a table plus five
@@ -361,6 +363,27 @@ were found to be normally the previous session's, and Amber chose a dated heatma
 
 **Found while building:** a heat strength of 65% put full green at 3.61:1; the first fixture missed it because its
 largest move was red. Removing an old stylesheet comment left a stray `*/` that disabled the rule after it.
+
+## Phase 26 — live sectors, SPY and QQQ, last-session briefs, cards from rows (2027-01-01)
+
+The follow-up to phase 25, after trading_dash added `sectors` and `trend` to the snapshot. Both were seen in a live
+response that day. `buildQueue()` was not touched.
+
+**Decisions (Amber, 2027-01-01):** SPY and QQQ against their averages on the market line; futures back before the open; an
+empty brief slot shows the last session's, dated, which reverses phase 8's "another day's record is never a card"; table
+rows open the stock's card; sector tiles show the snapshot's moves, which closes gap 26.
+
+**Checks, spend blocked:**
+- Queue cards, chips, cut names, top-3 line and table counts: the same before and after at six clocks.
+- Row cards: AMZN, APLD and a print-tape CRWV were identical in markup to their Act on cards, apart from which *Why* is
+  open; HD and CRWV outside the queue matched their batch rows. No count moved and no request was added.
+- Briefs: seven arrangements on a trading day, a holiday, a Saturday and a Monday. Every dated card had its label, and
+  `?clock=` wrote nothing.
+- Tiles: 77 compared with the snapshot per clock, 0 different; worst contrast 5.15:1.
+- Cold load: the same 15 requests. Visible ISO dates 0.
+
+**Found while building:** the first version of the two-day brief store kept only today and the last session. Before the
+calendar loads, Jan 1 counts as a session, so a write then would have dropped Dec 31. It now keeps four dates.
 
 ## Specified, never built
 
